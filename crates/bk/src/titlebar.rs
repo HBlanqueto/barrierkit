@@ -329,17 +329,21 @@ impl Component for Titlebar {
         };
 
         let (hidden, widths, button, title_width) = overflow_states;
+        let count = self
+            .toolbar
+            .iter()
+            .filter(
+                |content| matches!(content, ToolbarContent::Item(item) if item.menu_form.is_some()),
+            )
+            .count();
         let overflow = Overflow {
             hidden,
             widths,
             button,
             title: title_width,
-            count: self
-                .toolbar
-                .iter()
-                .filter(|content| matches!(content, ToolbarContent::Item(item) if item.menu_form.is_some()))
-                .count(),
+            count,
             gap: style.item_gap,
+            rendered: (*hidden.read()).min(count),
         };
         let slots = self.toolbar_slots(&style, overflow);
         let title_font = if unified {
@@ -579,9 +583,11 @@ struct Overflow {
     hidden: State<usize>,
     widths: State<Vec<f32>>,
     button: State<f32>,
-    title: State<Option<f32>>,
+    // The title's width with the hidden count of the layout that measured it.
+    title: State<Option<(f32, usize)>>,
     count: usize,
     gap: f32,
+    rendered: usize,
 }
 
 impl Overflow {
@@ -601,40 +607,39 @@ impl Overflow {
     }
 
     fn measure_title(mut self, width: f32) {
-        self.title.set_if_modified(Some(width));
+        self.title.set_if_modified(Some((width, self.rendered)));
         self.fit();
     }
 
-    // One item per layout pass: hiding one widens the title by more than showing it back would take.
+    // Settles in one call, tracking the title's width as items leave and come back: a pass where the title keeps its width would not call it again.
     fn fit(mut self) {
-        let Some(title) = *self.title.peek() else {
+        let Some((mut title, mut hidden)) = *self.title.peek() else {
             return;
         };
-        let hidden = (*self.hidden.peek()).min(self.count);
-        let slack = title - TITLEBAR_TITLE_MIN_WIDTH;
-        let next = if slack < 0.0 && hidden < self.count {
-            hidden + 1
-        } else if hidden > 0 {
-            let back = self
-                .widths
-                .peek()
-                .get(self.count - hidden)
-                .copied()
-                .unwrap_or(f32::MAX);
-            let freed = if hidden == 1 {
-                *self.button.peek() + self.gap
-            } else {
-                0.0
-            };
-            if slack + freed >= back + self.gap {
-                hidden - 1
-            } else {
-                hidden
+        let widths = self.widths.peek().clone();
+        let width = |index: usize| widths.get(index).copied().unwrap_or(f32::MAX);
+        // Before it first shows, the «»» circle is a toolbar item alone: as wide as it is high.
+        let button = self.button.peek().max(TOOLGROUP.height as f32) + self.gap;
+        loop {
+            let slack = title - TITLEBAR_TITLE_MIN_WIDTH;
+            if slack < 0.0 && hidden < self.count {
+                let opens = if hidden == 0 { button } else { 0.0 };
+                title += width(self.count - 1 - hidden) + self.gap - opens;
+                hidden += 1;
+                continue;
             }
-        } else {
-            hidden
-        };
-        self.hidden.set_if_modified(next);
+            if hidden > 0 {
+                let back = width(self.count - hidden) + self.gap;
+                let closes = if hidden == 1 { button } else { 0.0 };
+                if slack + closes >= back {
+                    title += closes - back;
+                    hidden -= 1;
+                    continue;
+                }
+            }
+            break;
+        }
+        self.hidden.set_if_modified(hidden);
     }
 }
 

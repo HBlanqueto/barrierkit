@@ -2,6 +2,7 @@ use freya_core::prelude::*;
 use std::any::TypeId;
 use torin::prelude::{Alignment, Direction, Size};
 
+use crate::buttons::MenuButton;
 use crate::compact::IconButton;
 use crate::controls::ToolGroup;
 use crate::menu::MenuItem;
@@ -28,7 +29,8 @@ impl ToolbarItem {
         Self {
             placement,
             view: view.into_element(),
-            bare_button: TypeId::of::<V>() == TypeId::of::<IconButton>(),
+            bare_button: [TypeId::of::<IconButton>(), TypeId::of::<MenuButton>()]
+                .contains(&TypeId::of::<V>()),
             menu_form: None,
         }
     }
@@ -40,7 +42,6 @@ impl ToolbarItem {
         on_activate: impl Into<Callback<String, ()>>,
     ) -> Self {
         self.menu_form = Some((rows, on_activate.into()));
-        self.bare_button = false;
         self
     }
 
@@ -89,7 +90,7 @@ pub(crate) struct Sections {
     pub trailing: Vec<Element>,
 }
 
-// Adjacent bare buttons share one glass, as SwiftUI groups adjacent toolbar items; a spacer or another view ends the group.
+// Adjacent bare buttons and menus share one glass, as SwiftUI groups adjacent toolbar items; a spacer or another view ends the group.
 #[derive(Default)]
 struct Pieces {
     views: Vec<Element>,

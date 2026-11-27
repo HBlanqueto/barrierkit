@@ -281,7 +281,7 @@ Layout:
 `ToolbarItem::new(placement, view)` or a `ToolbarSpacer` (`bk::views::toolbar`,
 in the prelude) and lays it into the zones above. Call it again for more items;
 they keep the order of the calls. Adjacent items whose view is a bare
-`IconButton` share one `ToolGroup`, one glass, as SwiftUI groups adjacent
+`IconButton` or `MenuButton` share one `ToolGroup`, one glass, as SwiftUI groups adjacent
 toolbar items; a `ToolbarSpacer` or another view starts a new one.
 
 ```rust
@@ -314,7 +314,8 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
   on macOS 27.2), those items leave from the right, one per layout pass, and a
   «»» `MenuButton` in a glass circle takes the place of the first one. Its menu
   lists their rows in toolbar order and sends the chosen id to the item's
-  `on_activate`. An item comes back when it fits again. Items without a menu
+  `on_activate`. An item comes back when it fits again. Items that share a
+  glass leave it one at a time, as Finder's Share, Edit Tags and Action. Items without a menu
   form, the `.left` view and the `Navigation` items never leave.
 - macOS 27.2 (probe `toolbarplace`, 2026-11-22): `.navigation` items follow the
   sidebar toggle before the inline title, `.principal` and `.status` items sit
