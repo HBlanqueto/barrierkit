@@ -241,7 +241,7 @@ impl Scenes {
             windows: open
                 .iter()
                 .filter(|window| scenes[window.scene].kind == Kind::Group)
-                .map(|window| (window.number, scenes[window.scene].options.title.clone()))
+                .map(|window| (window.number, window.controls.shown_title.read().clone()))
                 .collect(),
             active,
             zoom,

@@ -230,6 +230,8 @@ pub struct WindowControls {
     pub focus_bar_height: State<f32>,
     pub(crate) titlebar_height: State<f32>,
     pub(crate) subtitle: State<String>,
+    // The title set since the window opened, which the kit's Window menu lists.
+    pub(crate) shown_title: State<Cow<'static, str>>,
     // Where the sidebar spans the window, left and width: on macOS the full-screen bar leaves a soft edge over it.
     pub(crate) sidebar_span: State<(f32, f32)>,
     pub hud: bool,
@@ -277,6 +279,7 @@ impl WindowControls {
             focus_bar_height: State::create_global(ctdesign::MENUBAR_HEIGHT as f32),
             titlebar_height: State::create_global(0.0),
             subtitle: State::create_global(String::new()),
+            shown_title: State::create_global(options.title.clone()),
             sidebar_span: State::create_global((0.0, 0.0)),
             hud: options.hud,
             panel,
@@ -369,7 +372,12 @@ impl WindowControls {
     }
 
     pub fn set_title(&self, title: impl Into<Cow<'static, str>>) {
-        self.send(WindowCommand::SetTitle(title.into()));
+        let title = title.into();
+        if *self.shown_title.peek() != title {
+            let mut shown = self.shown_title;
+            *shown.write() = title.clone();
+            self.send(WindowCommand::SetTitle(title));
+        }
     }
 
     // Where the system draws the title row, its subtitle; sent only when it changes.

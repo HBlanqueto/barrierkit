@@ -190,6 +190,7 @@ or with the keyboard focus.
 |---|---|
 | `SidebarSection::new(title)` | A section with that title (11 pt, weight 600) |
 | `.child(view)`, `.children(views)` | Adds rows |
+| `.is_expanded(State<bool>)` | SwiftUI's `Section(isExpanded:)`: the section folds and opens with this state, so it can start folded, as Finder's Tags; without it the section starts open and keeps its own state |
 | `.style(f)` | A `SidebarSectionStyle` ([Style](#style)) |
 | `.key(key)` | Diff key |
 

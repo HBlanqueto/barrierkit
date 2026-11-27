@@ -119,6 +119,7 @@ impl Action {
             check,
             icon: None,
             badge: None,
+            alternate: false,
         }
     }
 }

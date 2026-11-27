@@ -445,6 +445,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `sidebar::Sidebar::style` | method | — | — | — | Changes the style of one sidebar | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarItem::style` | method | — | — | — | Changes the style of one sidebar row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarItem::on_eject` | method | — | — | — | Finder's eject button at the row's end | [10](10-sidebar.md#sidebaritem) |
+| `sidebar::SidebarSection::is_expanded` | method | `Section(isExpanded:)` | — | — | Folds and opens the section with a `State<bool>` | [10](10-sidebar.md#sidebarsection) |
 | `sidebar::SidebarSection::style` | method | — | — | — | Changes the style of one sidebar section | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarAccount::style` | method | — | — | — | Changes the style of one account row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SymbolTile::style` | method | — | — | — | Builds the tile again with a style override | [Styles](../../crates/bk/src/styles/sidebar.rs) |
@@ -1242,6 +1243,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `menu::MenuItem::with_id` | method | — | `NSMenuItem.identifier` | `UIMenu.identifier` | The id of a submenu | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::with_shortcut` | method | `.keyboardShortcut(_:modifiers:)` | `NSMenuItem.keyEquivalent` | `UIKeyCommand` | The shortcut of an action, as text such as `"Ctrl+S"` | [7](07-menus-and-popovers.md#shortcuts) |
 | `menu::MenuItem::with_enabled` | method | `.disabled(_:)` | `NSMenuItem.isEnabled` | `UIMenuElement.Attributes.disabled` | Enables or disables an action or a submenu | [7](07-menus-and-popovers.md#menu-items) |
+| `menu::MenuItem::with_alternate` | method | — | `NSMenuItem.isAlternate` | — | Shows the action in place of the one above while its extra modifier is held (macOS only) | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::with_check` | method | `Toggle` | `NSMenuItem.state` | `UIMenuElement.State` | The `CheckState` mark of an action | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::with_icon` | method | `Label` | `NSMenuItem.image` | `UIAction.image` | The icon of an action or a submenu | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::with_badge` | method | `.badge(_:)` | `NSMenuItem.badge` | — | A badge text at the end of an action | [7](07-menus-and-popovers.md#menu-items) |

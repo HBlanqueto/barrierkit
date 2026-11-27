@@ -36,6 +36,7 @@ pub enum MenuItem {
         check: CheckState,
         icon: Option<MenuIcon>,
         badge: Option<Cow<'static, str>>,
+        alternate: bool,
     },
     Submenu {
         id: Option<String>,
@@ -63,6 +64,7 @@ impl MenuItem {
             check: CheckState::None,
             icon: None,
             badge: None,
+            alternate: false,
         }
     }
 
@@ -114,6 +116,14 @@ impl MenuItem {
     pub fn with_enabled(mut self, value: bool) -> Self {
         if let Self::Action { enabled, .. } | Self::Submenu { enabled, .. } = &mut self {
             *enabled = value;
+        }
+        self
+    }
+
+    /// `NSMenuItem.isAlternate`: on macOS the item replaces the one above it while its extra modifier is held; dbusmenu has no alternates, so Linux leaves it out.
+    pub fn with_alternate(mut self, value: bool) -> Self {
+        if let Self::Action { alternate, .. } = &mut self {
+            *alternate = value;
         }
         self
     }

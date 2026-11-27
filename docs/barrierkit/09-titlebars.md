@@ -229,7 +229,7 @@ and the title.
 | Method | Default | Effect |
 |---|---|---|
 | `Titlebar::new()` | — | A bar that reads the title and state from `WindowControls` |
-| `.title(text)` | the window title | Replaces the title shown |
+| `.title(text)` | the window title | Replaces the title shown and, like SwiftUI's `navigationTitle`, becomes the window's title, which the Window menu lists |
 | `.subtitle(text)` | none | SwiftUI's `navigationSubtitle`: in a unified bar the title turns `TOOLBAR_TITLE_SUBTITLED` (13 semibold) over the subtitle in `SUBHEADLINE`; in an expanded bar the title row reads title – subtitle, through `NSWindow.subtitle` where AppKit draws that row |
 | `.shows_title(bool)` | `true` | `false` drops the title and lays the trailing items after the lights, as SwiftUI's `.unified(showsTitle: false)` and `.unifiedCompact(showsTitle: false)` |
 | `.toolbar(content)` | none | Adds a `ToolbarItem` or a `ToolbarSpacer`; call it once per item ([Toolbar items](#toolbar-items)) |

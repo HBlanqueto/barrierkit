@@ -99,6 +99,9 @@ fn layout_items(
     let mut ids = Vec::new();
     for (index, item) in items.iter().enumerate() {
         match item {
+            MenuItem::Action {
+                alternate: true, ..
+            } => {}
             MenuItem::Palette { items } => {
                 let key = format!("{parent_key}:palette{index}");
                 ids.extend(layout_items(items, &key, id_map, snapshot));

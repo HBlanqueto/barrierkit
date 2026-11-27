@@ -41,6 +41,7 @@ enum Entry {
         key: Option<KeyEquivalent>,
         enabled: bool,
         state: State,
+        alternate: bool,
     },
     Submenu {
         title: String,
@@ -138,6 +139,7 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 shortcut,
                 enabled,
                 check,
+                alternate,
                 ..
             } => Some(Entry::Action {
                 id: id.clone(),
@@ -145,6 +147,7 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 key: shortcut.as_deref().and_then(key_equivalent),
                 enabled: *enabled,
                 state: state(check),
+                alternate: *alternate,
             }),
             MenuItem::Submenu {
                 id: Some(id),
@@ -316,6 +319,7 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
             key,
             enabled,
             state,
+            ..
         } => (title, *enabled, Some(id), key.as_ref(), *state),
         Entry::Submenu { title, enabled, .. } => (title, *enabled, None, None, State::Off),
         Entry::Header { title } => (title, false, None, None, State::Off),
@@ -332,6 +336,13 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
     });
     item.setKeyEquivalent(&text(key.map_or("", |key| key.key.as_str())));
     item.setKeyEquivalentModifierMask(key.map_or(NSEventModifierFlags::empty(), modifier_mask));
+    item.setAlternate(matches!(
+        entry,
+        Entry::Action {
+            alternate: true,
+            ..
+        }
+    ));
     let represented = id.map(|id| text(id));
     let (action, target) = match id {
         Some(_) => (Some(sel!(fire:)), Some(&*installed.target as &AnyObject)),

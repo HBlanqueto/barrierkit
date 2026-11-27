@@ -75,6 +75,7 @@ variant does nothing.
 |---|---|---|
 | `.with_shortcut(text)` | `Action` | Shows the shortcut at the right ([Shortcuts](#shortcuts)). It only shows it: the window menu or the app handles the key |
 | `.with_enabled(bool)` | `Action`, `Submenu` | A disabled row is gray and skipped by the keyboard |
+| `.with_alternate(bool)` | `Action` | AppKit's `isAlternate`: on macOS the item replaces the one above it while its extra modifier is held, as Finder's ⌥ items; its shortcut must differ from the item above only by modifiers. dbusmenu has no alternates, so Linux leaves the item out |
 | `.with_check(CheckState)` | `Action` | `None` (default), `Checkbox(bool)`, `Radio(bool)`, `Mixed` or `Minimized`: a check mark, a dot, a dash or the diamond of a minimized window in the leading column. The check, dash and the submenu chevron are strokes of the label color, as in AppKit |
 | `.with_icon(MenuIcon)` | `Action`, `Submenu` | An icon before the label |
 | `.with_badge(text)` | `Action` | A counter at the right, before the shortcut, like `NSMenuItemBadge` |

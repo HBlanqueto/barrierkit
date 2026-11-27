@@ -643,6 +643,7 @@ impl Component for SidebarItem {
 pub struct SidebarSection {
     title: Cow<'static, str>,
     children: Vec<Element>,
+    is_expanded: Option<State<bool>>,
     style: Theme,
     key: DiffKey,
     overrides: Overrides,
@@ -653,10 +654,17 @@ impl SidebarSection {
         Self {
             title: title.into(),
             children: Vec::new(),
+            is_expanded: None,
             style: Theme::tengen(),
             key: DiffKey::None,
             overrides: Overrides::default(),
         }
+    }
+
+    /// SwiftUI's `Section(isExpanded:)`: the section opens and folds with this `State`, as Finder keeps Tags folded.
+    pub fn is_expanded(mut self, expanded: State<bool>) -> Self {
+        self.is_expanded = Some(expanded);
+        self
     }
 
     pub fn style(
@@ -682,7 +690,8 @@ impl Component for SidebarSection {
     forward_key!();
 
     fn render(&self) -> impl IntoElement {
-        let expanded = use_state(|| true);
+        let own = use_state(|| true);
+        let expanded = self.is_expanded.unwrap_or(own);
         let style: SidebarSectionStyle = resolve(&self.style);
         let interaction = use_interaction();
         let state = control_state(interaction, false);

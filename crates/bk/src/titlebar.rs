@@ -208,6 +208,10 @@ impl Component for Titlebar {
             Bar::UnifiedCompact
         };
         crate::compact::use_toolbar_items((!panel && !close_only).then_some(toolbar_style));
+        // SwiftUI's `navigationTitle` is also the window's title, which the Window menu and Mission Control list.
+        if let (Some(controls), Some(title)) = (&controls, &self.title) {
+            controls.set_title(title.clone());
+        }
         let bar_controls = controls.clone();
         use_side_effect_with_deps(&bar, move |bar| {
             if let Some(controls) = &bar_controls {
