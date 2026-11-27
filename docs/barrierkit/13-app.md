@@ -402,13 +402,19 @@ let instance = match launch("com.example.notes") {
 };
 ```
 
-1. `launch` exports `org.freedesktop.Application` at the path made from
+1. `launch` reads the command line as GApplication does for an app that
+   opens files: each argument that does not start with `-` is a file. A path,
+   absolute or relative to the current folder, becomes a `file://` URI; text
+   with a scheme (`https:`, `mailto:`) stays as is.
+2. It exports `org.freedesktop.Application` at the path made from
    `app_id`, with `.` as `/` and `-` as `_` (`/com/example/notes`), and asks
    for the bus name `app_id`.
-2. If the name is free, it returns `Launch::Primary(Instance)`.
-3. If another process owns it, `launch` calls `Activate` on it with its
-   `XDG_ACTIVATION_TOKEN`, and returns `Launch::Forwarded`. The app then exits.
-4. In the first process, `instance.listen()` handles what arrives:
+3. If the name is free, it returns `Launch::Primary(Instance)` and keeps its
+   own files for `listen`.
+4. If another process owns it, `launch` calls `Open(uris)` on it with its
+   files, or `Activate` without files, with its `XDG_ACTIVATION_TOKEN`, and
+   returns `Launch::Forwarded`. The app then exits.
+5. In the first process, `instance.listen()` handles what arrives:
    `Activate` brings the window to the front (xdg-activation, with or without a
    token), `Open(uris)` hands each URI to `on_open_url`
    ([8](08-windows.md#documents-and-file-dialogs)) and then activates, and
@@ -416,16 +422,27 @@ let instance = match launch("com.example.notes") {
    Call `listen()` once, from a component of the window, for example in
    `use_hook`.
 
+**Started by D-Bus.** With `DBusActivatable=true` in its desktop file, a
+launcher calls the app on the bus instead of running `Exec`, and the bus starts
+it with the `Exec` of its D-Bus service file ([Desktop Entry, D-Bus
+Activation](https://specifications.freedesktop.org/desktop-entry/latest/dbus.html)).
+By GLib's convention that line ends in `--gapplication-service`.
+`launch` reports it with `instance.service()`, and `run()` then opens no
+window. The first `Activate`, `Open` or `ActivateAction` opens the first
+window, whose `listen()` takes the request. The process quits 10 s after its
+last window closes unless another one opens, as GLib's service does.
+
 Without a session bus, `launch` returns `Err` and the app runs without a
 single instance. On macOS there is no bus: `launch` takes an exclusive lock on
 `$TMPDIR/<app_id>.lock` and listens on the socket `$TMPDIR/<app_id>.sock`; a second run
-connects to the socket, which is the activation, and returns `Launch::Forwarded`. The
+connects to the socket, which is the activation, sends its files there, and returns `Launch::Forwarded`. The
 first run brings its window to the front and activates the app. `launch` returns `Err`
 when the socket path is too long (about 100 bytes), and the system drops the lock when
 the process ends, so a crash leaves nothing behind. Launch Services already keeps a
 bundled app to one process when it is opened from the Finder or the Dock; the lock also
-covers a bare binary and `open -n`. A second run forwards no action and no files; the files
-the Finder opens reach `on_open_url` through the app delegate.
+covers a bare binary and `open -n`. A second run forwards its files but no action; the files
+the Finder opens reach `on_open_url` through the app delegate. `--gapplication-service` changes
+nothing on macOS: Launch Services starts an app with its window.
 
 ## Status item
 

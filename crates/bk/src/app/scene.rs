@@ -4,7 +4,9 @@ use std::borrow::Cow;
 
 use crate::app::commands::Commands;
 use crate::app::windows::{MAIN_WINDOW, Scene, Scenes, WindowGroup};
-use crate::platform::{RunError, WindowOptions, app_name, open_utility_window, run_window};
+use crate::platform::{
+    RunError, WindowOptions, app_name, open_utility_window, run_service, run_window,
+};
 use crate::styles::Theme;
 
 pub struct Application {
@@ -64,15 +66,22 @@ impl Application {
     }
 
     pub fn run(self) -> Result<(), RunError> {
-        let (options, root) = self.launch()?;
-        run_window(root, options)
+        let id = self.id.clone();
+        let (scenes, launch) = self.launch()?;
+        match crate::app::service_requests() {
+            Some(requests) => run_service(&id, move || scenes.window(launch, None), requests),
+            None => {
+                let (options, root) = scenes.window(launch, None);
+                run_window(root, options)
+            }
+        }
     }
 
-    pub(crate) fn launch(self) -> Result<(WindowOptions, AppComponent), RunError> {
+    pub(crate) fn launch(self) -> Result<(Scenes, usize), RunError> {
         let about = Scene::about(app_name(&self.id));
         let app = self.scene(about);
         let (scenes, launch) = Scenes::new(app_name(&app.id).to_owned(), app.scenes, app.commands);
-        Ok(scenes.window(launch.ok_or(RunError::NoWindow)?, None))
+        Ok((scenes, launch.ok_or(RunError::NoWindow)?))
     }
 }
 

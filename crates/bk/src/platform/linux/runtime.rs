@@ -102,6 +102,7 @@ pub struct Runtime {
     pub(crate) keyboard_layout_index: u32,
     pub keyboard_layout: Option<freya_core::prelude::State<Option<String>>>,
     pub needs_exit: bool,
+    pub(crate) service: Option<crate::platform::linux::window::Service>,
     pub(crate) recover_failed: bool,
     pub request_redraw_all: bool,
     pub(crate) queue: Rc<RefCell<Vec<(ObjectId, crate::platform::Sent)>>>,
@@ -225,7 +226,7 @@ impl Runtime {
         on_signal(&mut self, signal.clone());
         let ran = event_loop.run(None, &mut self, |runtime| {
             runtime.watch_app_folders();
-            if runtime.needs_exit {
+            if runtime.needs_exit || runtime.service_expired() {
                 signal.stop();
             } else if runtime.graphics.lost.get() {
                 while runtime.graphics.lost.get() {
@@ -372,6 +373,7 @@ fn insert_ping(event_loop: &mut EventLoop<Runtime>, shell: &mut Runtime) -> Resu
             for callback in wake.live_callbacks() {
                 callback();
             }
+            shell.open_requested_window();
             shell.process_pending_menu_addresses();
             shell.process_menu_actions();
             shell.poll_all();
@@ -543,6 +545,7 @@ impl Runtime {
             keyboard_layout_index: 0,
             keyboard_layout: None,
             needs_exit: false,
+            service: None,
             recover_failed: false,
             request_redraw_all: false,
             queue,

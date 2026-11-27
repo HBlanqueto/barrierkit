@@ -1775,6 +1775,15 @@ fn serve_loop(event_loop: EventLoop<'static, ()>) -> Result<(), RunError> {
     Ok(())
 }
 
+// macOS has no D-Bus activation: Launch Services starts an app with its window.
+pub(super) fn run_service(
+    window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
+    _requests: std::sync::Arc<std::sync::Mutex<crate::app::Requests>>,
+) -> Result<(), RunError> {
+    let (options, app) = window();
+    run_window(app, options)
+}
+
 pub(super) fn run_window(app: AppComponent, options: WindowOptions) -> Result<(), RunError> {
     let mtm = MainThreadMarker::new().ok_or(RunError::EventLoop("not on the main thread"))?;
     let application = NSApplication::sharedApplication(mtm);

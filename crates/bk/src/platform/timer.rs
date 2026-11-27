@@ -30,6 +30,10 @@ impl WakeHandle {
         self.ping.ping();
     }
 
+    pub(crate) fn is_live(&self) -> bool {
+        !self.invalidated.load(Ordering::Relaxed)
+    }
+
     pub(crate) fn from_ping(ping: Ping) -> Self {
         Self {
             ping,

@@ -1,7 +1,9 @@
 use freya_core::{integration::AppComponent, prelude::State};
 use std::borrow::Cow;
+use std::sync::{Arc, Mutex};
 use std::{cell::RefCell, rc::Rc};
 
+use crate::app::Requests;
 use crate::platform::{
     ObjectId, RunError, calloop::ping::Ping, clipboard::Clipboard, window_style::Bar,
 };
@@ -471,4 +473,13 @@ pub(crate) fn open_utility_window(app: AppComponent, options: WindowOptions) {
 pub fn run_window(app: impl Into<AppComponent>, options: WindowOptions) -> Result<(), RunError> {
     crate::app::record_app_id(&options.app_id);
     super::sys::run_window(app.into(), options)
+}
+
+pub(crate) fn run_service(
+    app_id: &str,
+    window: impl Fn() -> (WindowOptions, AppComponent) + 'static,
+    requests: Arc<Mutex<Requests>>,
+) -> Result<(), RunError> {
+    crate::app::record_app_id(app_id);
+    super::sys::run_service(Box::new(window), requests)
 }

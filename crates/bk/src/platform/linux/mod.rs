@@ -71,4 +71,4 @@ pub(crate) fn app_folders(app_id: &str) -> (PathBuf, PathBuf) {
 #[cfg(feature = "a11y")]
 pub(super) use atspi::Bridge;
 pub(crate) use system::appearance;
-pub(super) use window::run_window;
+pub(super) use window::{run_service, run_window};

@@ -1,3 +1,7 @@
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
 use freya_core::{
     integration::AppComponent,
     prelude::{State, WritableUtils},
@@ -13,6 +17,7 @@ use sctk::{
     },
 };
 
+use crate::app::Requests;
 use crate::platform::{
     ObjectId, RunError,
     app::{AppInstance, InstanceRole},
@@ -119,7 +124,93 @@ pub(crate) fn run_window(app: AppComponent, options: WindowOptions) -> Result<()
     shell.run(conn, event_queue, |_, _| {})
 }
 
+// GLib's service start (`--gapplication-service`): the process quits this long after its last window closes.
+const SERVICE_IDLE: Duration = Duration::from_secs(10);
+
+pub(crate) struct Service {
+    window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
+    requests: Arc<Mutex<Requests>>,
+    idle_since: Option<Instant>,
+    opened: Option<ObjectId>,
+}
+
+pub(crate) fn run_service(
+    window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
+    requests: Arc<Mutex<Requests>>,
+) -> Result<(), RunError> {
+    let Connected {
+        conn,
+        event_queue,
+        runtime: mut shell,
+        ..
+    } = Runtime::connect()?;
+    if let Ok(mut pending) = requests.lock() {
+        pending.service = Some(shell.wake.ping.clone());
+    }
+    shell.service = Some(Service {
+        window,
+        requests,
+        idle_since: None,
+        opened: None,
+    });
+    shell.start_service_idle();
+    shell.wake.ping.ping();
+    shell.run(conn, event_queue, |_, _| {})
+}
+
+fn main_window(surface: &SurfaceWindow) -> bool {
+    matches!(surface.role, SurfaceRole::Window(_))
+        && surface
+            .context
+            .as_ref()
+            .is_none_or(|context| context.parent.is_none())
+}
+
 impl Runtime {
+    fn start_service_idle(&mut self) {
+        if let Some(service) = &mut self.service {
+            service.idle_since = Some(Instant::now());
+            self.timers
+                .borrow_mut()
+                .push((SERVICE_IDLE, Rc::new(|| {})));
+            self.ping.ping();
+        }
+    }
+
+    pub(crate) fn service_expired(&self) -> bool {
+        self.service.as_ref().is_some_and(|service| {
+            service
+                .idle_since
+                .is_some_and(|since| since.elapsed() >= SERVICE_IDLE)
+        }) && !self.surfaces.iter().any(main_window)
+    }
+
+    // A request a live `Instance::listen` took is gone by now; one left has no window to take it, unless the window
+    // opened for an earlier one has not rendered its `listen` yet.
+    pub(crate) fn open_requested_window(&mut self) {
+        let Some(service) = &self.service else {
+            return;
+        };
+        let unheard = service.requests.lock().is_ok_and(|pending| {
+            !(pending.tokens.is_empty() && pending.uris.is_empty() && pending.actions.is_empty())
+                && !pending.wake.as_ref().is_some_and(WakeHandle::is_live)
+        });
+        let opening = service
+            .opened
+            .as_ref()
+            .is_some_and(|id| self.surface_index_by_id(id).is_some());
+        if !unheard || opening {
+            return;
+        }
+        let (options, root) = (service.window)();
+        if let Some(controls) = self.create_window(root, options, None)
+            && let Some(service) = &mut self.service
+        {
+            service.idle_since = None;
+            service.opened = Some(controls.surface_id.clone());
+        }
+    }
+
     pub(super) fn create_window(
         &mut self,
         app: AppComponent,
@@ -535,15 +626,14 @@ impl Runtime {
         let Some(index) = self.surface_index_by_id(&surface_id) else {
             return;
         };
-        let main = |surface: &SurfaceWindow| {
-            matches!(surface.role, SurfaceRole::Window(_))
-                && surface
-                    .context
-                    .as_ref()
-                    .is_none_or(|context| context.parent.is_none())
-        };
-        if main(&self.surfaces[index]) && self.surfaces.iter().filter(|s| main(s)).count() <= 1 {
-            self.needs_exit = true;
+        if main_window(&self.surfaces[index])
+            && self.surfaces.iter().filter(|s| main_window(s)).count() <= 1
+        {
+            if self.service.is_some() {
+                self.start_service_idle();
+            } else {
+                self.needs_exit = true;
+            }
         }
         if let Some(context) = &self.surfaces[index].context
             && context.parent.is_none()
