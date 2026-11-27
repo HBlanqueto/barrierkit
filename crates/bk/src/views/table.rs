@@ -41,6 +41,9 @@ pub struct DisclosureTableRow {
     pub expanded: Option<bool>,
 }
 
+// Each row's place in the hierarchy, and the app's toggle: the row, and whether Option was held.
+type Disclosure = (Vec<DisclosureTableRow>, Callback<(usize, bool), ()>);
+
 /// How a text cell that does not fit is shortened, as SwiftUI's `Text.TruncationMode`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TruncationMode {
@@ -114,7 +117,7 @@ pub struct Table {
     editing: Option<(usize, FieldEditor)>,
     rename_action: Option<Callback<usize, ()>>,
     middle_truncated: Vec<usize>,
-    disclosure: Option<(Vec<DisclosureTableRow>, Callback<usize, ()>)>,
+    disclosure: Option<Disclosure>,
     scroll_bar: bool,
     style: Theme,
     overrides: Overrides,
@@ -214,11 +217,12 @@ impl Table {
     }
 
     /// Indents the first column by each row's level and draws a disclosure chevron on rows with
-    /// children; a press on it calls `on_toggle` with the row, which the app opens or closes.
+    /// children; a press on it calls `on_toggle` with the row, which the app opens or closes, and
+    /// whether Option was held, which opens or closes every folder inside too (NSOutlineView).
     pub fn disclosure_rows(
         mut self,
         rows: Vec<DisclosureTableRow>,
-        on_toggle: impl Into<Callback<usize, ()>>,
+        on_toggle: impl Into<Callback<(usize, bool), ()>>,
     ) -> Self {
         self.disclosure = Some((rows, on_toggle.into()));
         self
@@ -842,7 +846,10 @@ impl Component for Table {
                                         .a11y_role(AccessibilityRole::Button)
                                         .on_press(move |event: Event<PressEventData>| {
                                             event.stop_propagation();
-                                            on_toggle.call(offset + index);
+                                            on_toggle.call((
+                                                offset + index,
+                                                held.peek().contains(Modifiers::ALT),
+                                            ));
                                         })
                                         .child(symbol(
                                             if open {
@@ -1212,11 +1219,7 @@ fn placed(row: Option<Element>, slot: &Slot, progress: f32, row_height: f32) -> 
 }
 
 // The width before the first column's icon: a level's indent plus the chevron's box.
-fn disclosure_lead(
-    disclosure: &Option<(Vec<DisclosureTableRow>, Callback<usize, ()>)>,
-    index: usize,
-    column: usize,
-) -> f32 {
+fn disclosure_lead(disclosure: &Option<Disclosure>, index: usize, column: usize) -> f32 {
     match disclosure {
         Some((rows, _)) if column == 0 => {
             rows.get(index).map_or(0, |row| row.level) as f32 * TABLE.disclosure_indent
