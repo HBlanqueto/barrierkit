@@ -403,11 +403,10 @@ fn native(
 ) -> Option<(objc2::runtime::Sel, &'static str, NSEventModifierFlags)> {
     let (command, none) = (NSEventModifierFlags::Command, NSEventModifierFlags::empty());
     match id {
-        _ if id == TOGGLE_FULL_SCREEN.id => Some((
-            sel!(toggleFullScreen:),
-            "f",
-            command | NSEventModifierFlags::Control,
-        )),
+        // macOS 27 shows full screen on Globe-F (🌐F), as Finder's menu does.
+        _ if id == TOGGLE_FULL_SCREEN.id => {
+            Some((sel!(toggleFullScreen:), "f", NSEventModifierFlags::Function))
+        }
         _ if id == MINIMIZE.id => Some((sel!(performMiniaturize:), "m", command)),
         _ if id == ZOOM.id => Some((sel!(performZoom:), "", none)),
         _ if id == BRING_ALL_TO_FRONT.id => Some((sel!(arrangeInFront:), "", none)),
