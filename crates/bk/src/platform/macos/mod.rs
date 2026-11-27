@@ -317,9 +317,11 @@ impl ChromeLayer {
         } == *wanted
     }
 
-    fn slide(&mut self, (x, y): (i32, i32)) {
-        let (from_x, from_y) = self.wanted.placement.origin;
-        let (dx, dy) = (f64::from(x - from_x), f64::from(from_y - y));
+    // Inside AppKit's layout pass the frames still hold the old window height, so the slide places from the new one.
+    fn slide(&mut self, (x, y): (i32, i32), height: f64) {
+        let strip = self.wanted.placement.size.1 as i32;
+        let dx = f64::from(x - self.wanted.placement.origin.0);
+        let dy = blur::frame((x, y, 0, strip), height).origin.y - self.view.frame().origin.y;
         for view in self.views() {
             let origin = view.frame().origin;
             view.setFrameOrigin(NSPoint::new(origin.x + dx, origin.y + dy));
@@ -1407,7 +1409,7 @@ impl Runtime {
         {
             for (chrome, wanted) in window.chromes.iter_mut().zip(&wanted) {
                 if chrome.only_moves_to(wanted) {
-                    chrome.slide(wanted.placement.origin);
+                    chrome.slide(wanted.placement.origin, height);
                 } else {
                     chrome.resize(wanted.placement, height, scale);
                 }
