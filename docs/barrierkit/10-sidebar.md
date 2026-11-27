@@ -167,7 +167,7 @@ A row with an optional symbol and a one-line label.
 | `.symbol(Symbol)` | none | A bare glyph before the label: the accent, the selected ink on the selected row, as a SwiftUI `Label` in a sidebar `List` |
 | `.symbol_tile(Symbol, tint)` | none | A [`SymbolTile`](#symboltile) of color `tint` before the label, as System Settings draws it |
 | `.tag(State<T>, value)` | not selected | Draws the row as selected while the `State` holds `value`; a press stores `value` in it (SwiftUI `List(selection:)` with `.tag`) |
-| `.on_eject(\|_\| ..)` | none | Finder's eject button at the row's end (`Symbol::Eject` at `SIDEBAR.item_eject_glyph`, 13.5), as on a removable volume; a press runs the callback, not the row's. The label, like every row's, truncates with "…" before it |
+| `.on_eject(\|_\| ..)` | none | Finder's eject button at the row's end (`Symbol::EjectFill` at `SIDEBAR.item_eject_glyph`, 12.1, a 9 pt ink as Finder's), as on a removable volume; a press runs the callback, not the row's. The label, like every row's, truncates with "…" before it |
 | `.emphasized(bool)` | `true` | With `false`, the selection is gray instead of accent and a symbol keeps its tint. Inside a `Sidebar` it turns gray on its own until the sidebar is clicked or focused, and while the keyboard focus is outside it, as in AppKit |
 | `.style(f)` | Tengen | A `SidebarItemStyle` ([Style](#style)) |
 | `.key(key)` | none | Diff key |

@@ -490,7 +490,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 
 | BarrierKit | Kind | SwiftUI | AppKit | UIKit | What it is | Chapter |
 |---|---|---|---|---|---|---|
-| `symbol::Symbol` | enum | ≈ `Image(systemName:)` names | ≈ `NSImage(systemSymbolName:accessibilityDescription:)` names | ≈ `UIImage` | Name of a built-in line icon; 159 variants, listed with their Apple names in [Symbol variants](#symbol-variants) | [4](04-appearance-and-tokens.md#symbols) |
+| `symbol::Symbol` | enum | ≈ `Image(systemName:)` names | ≈ `NSImage(systemSymbolName:accessibilityDescription:)` names | ≈ `UIImage` | Name of a built-in line icon; 162 variants, listed with their Apple names in [Symbol variants](#symbol-variants) | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::SymbolWeight` | enum | `Font.Weight` | `NSFont.Weight` | `UIFont.Weight` | The nine weights of a symbol: `UltraLight` to `Black`; `Regular` by default. Named after UIKit's `UIImage.SymbolWeight`: Freya's `FontWeight` is a number the prelude must not shadow; named `FontWeight` on 2026-11-21 only | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::ImageScale` | enum | `Image.Scale` | `NSImage.SymbolScale` | `UIImage.SymbolScale` | `Small`, `Medium` (default) or `Large`: the size of a symbol next to its text | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::SymbolRenderingMode` | enum | `SymbolRenderingMode` | `NSImage.SymbolConfiguration` | `UIImage.SymbolConfiguration` | `Monochrome` (default) or `Hierarchical` (a dimmed second layer) | [4](04-appearance-and-tokens.md#symbols) |
@@ -559,7 +559,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `Tv` | `tv` | before 2026-11-20; redrawn 2026-11-22 |
 | `Film` | `film` | before 2026-11-20; redrawn 2026-11-22 |
 | `Star` | `star` | before 2026-11-20 |
-| `Clock` | `clock` | before 2026-11-20 |
+| `Clock` | `clock` | before 2026-11-20; redrawn 2026-11-27 |
 | `Bookmark` | `bookmark` | before 2026-11-20; redrawn 2026-11-22 |
 | `ArrowDownToLine` | `arrow.down.to.line` | before 2026-11-20; named `ArrowDown` until 2026-11-21; redrawn 2026-11-22 |
 | `Checkmark` | `checkmark` | before 2026-11-20 |
@@ -603,8 +603,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `MusicNote` | `music.note` | 2026-11-20 |
 | `InternalDrive` | `internaldrive` | 2026-11-20 |
 | `ExternalDrive` | `externaldrive` | 2026-11-20 |
-| `Trash` | `trash` | 2026-11-20 |
-| `Tag` | `tag` | 2026-11-20 |
+| `Trash` | `trash` | 2026-11-20; redrawn 2026-11-27 |
+| `Tag` | `tag` | 2026-11-20; redrawn 2026-11-27 |
 | `SquareAndArrowUp` | `square.and.arrow.up` | 2026-11-20 |
 | `SquareAndArrowDown` | `square.and.arrow.down` | 2026-11-20 |
 | `ArrowUpArrowDown` | `arrow.up.arrow.down` | 2026-11-20 |
@@ -654,6 +654,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `DesktopComputer` | `desktopcomputer` | 2026-11-20 |
 | `PersonCropCircle` | `person.crop.circle` | 2026-11-20 |
 | `Eject` | `eject` | 2026-11-20 |
+| `EjectFill` | `eject.fill` | 2026-11-27 |
+| `AppStore` | `appstore` (private: `Image(_internalSystemName:)`; `Image(systemName:)` and `NSImage(systemSymbolName:)` return nil), Finder's Applications | 2026-11-27 |
 | `ArrowDown` | `arrow.down` | 2026-11-21 |
 | `Link` | `link` | 2026-11-21 |
 | `Pencil` | `pencil` | 2026-11-21 |

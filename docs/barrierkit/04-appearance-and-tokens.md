@@ -195,7 +195,7 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 | Connections and power | `Wifi`, `Bluetooth`, `Network`, `Vpn`, `Lock`, `Bolt`, `Battery` |
 | Row actions | `EllipsisCircle` |
 | Shapes | `Square`, `Circle`, `CapsuleOnRectangle`, `CapsuleOnRectangleFill`, `Dot`, `DiamondFill`, `TriangleLeft`, `TriangleRight`, `TriangleUp`, `TriangleDown` |
-| Sidebar and places | `ArrowDownCircle`, `ICloud`, `InternalDrive`, `ExternalDrive`, `Trash`, `Tag`, `MusicNote`, `DesktopComputer`, `Eject`, `PersonCropCircle` |
+| Sidebar and places | `ArrowDownCircle`, `ICloud`, `InternalDrive`, `ExternalDrive`, `Trash`, `Tag`, `MusicNote`, `DesktopComputer`, `Eject`, `EjectFill`, `AppStore`, `PersonCropCircle` |
 | Share and edit | `SquareAndArrowUp`, `SquareAndArrowDown`, `DocOnDoc`, `Scissors`, `ArrowUturnBackward`, `ArrowUturnForward`, `ArrowClockwise`, `ArrowCounterclockwise` |
 | Find and organize | `ArrowUpArrowDown`, `Line3HorizontalDecrease`, `Heart`, `Flag`, `Key`, `Calendar`, `Envelope`, `PaperPlane`, `Mic`, `Camera`, `GearShape` |
 | Arrows | `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `ArrowUpForward`, `ArrowDownToLine`, `ArrowRightCircle`, `ArrowLeftCircle`, `ArrowUpCircle`, `ChevronRightCircle`, `ChevronLeftCircle` |
@@ -208,7 +208,7 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 | Window menus | `XMarkRectangle`, `PlusRectangle`, `RectangleOnRectangle`, `RectangleDashed`, `MacWindowOnRectangle` |
 | Filled | `HeartFill`, `CameraFill` |
 
-The `*Fill` states, `PersonCropCircle`, `LockFill`, `StopFill` and `Pencil` are solid shapes (the mark is cut out of them). `Wifi`, `MusicNote`, `Scissors`, `HeartFill`, `CameraFill`, `CapsuleOnRectangleFill` and `Ellipsis` are filled and stroked. `StarFill` is a solid star. Every symbol is fitted this way except `Checkmark`, `Star`, `StarFill`, `QuestionMark` and `Dot`: they keep their shapes because the checkbox, the menu check, the rating indicator, the help button and the date picker are sized to them ([Icons macOS uses](../research/macos-icons.md#33-the-65-older-symbols)). The kit caches the SVG of each symbol.
+The `*Fill` states, `PersonCropCircle`, `LockFill`, `StopFill`, `Pencil` and `AppStore` are solid shapes (the mark is cut out of them). `Wifi`, `MusicNote`, `Scissors`, `HeartFill`, `CameraFill`, `CapsuleOnRectangleFill` and `Ellipsis` are filled and stroked. `StarFill` is a solid star. Every symbol is fitted this way except `Checkmark`, `Star`, `StarFill`, `QuestionMark` and `Dot`: they keep their shapes because the checkbox, the menu check, the rating indicator, the help button and the date picker are sized to them ([Icons macOS uses](../research/macos-icons.md#33-the-65-older-symbols)). The kit caches the SVG of each symbol.
 
 Add a symbol in four steps:
 

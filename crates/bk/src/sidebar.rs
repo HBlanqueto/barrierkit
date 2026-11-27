@@ -628,7 +628,7 @@ impl Component for SidebarItem {
                         eject.call(());
                     })
                     .child(symbol(
-                        Symbol::Eject,
+                        Symbol::EjectFill,
                         SIDEBAR.item_eject_glyph,
                         paints.color(ink.resolve(state)),
                     ))
