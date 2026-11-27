@@ -2,6 +2,7 @@ use ctdesign::{ControlSize, Rgba, TABLE};
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use std::path::PathBuf;
+use torin::prelude::{Position, Size};
 
 use crate::app::Shortcut;
 use crate::document::OpenedUrl;
@@ -44,6 +45,17 @@ pub trait ViewModifiers: EventHandlersExt + Sized {
         Self: IntoElement,
     {
         SplitView::without_sidebar(self).inspector(content, presented)
+    }
+
+    /// SwiftUI's `.safeAreaInset(edge: .bottom)`: `bar` floats over the view's bottom, and every vertical `ScrollView` inside insets its content by the bar's height, so the last row scrolls clear of it while rows pass behind.
+    fn safe_area_inset(self, bar: impl IntoElement) -> SafeAreaInset
+    where
+        Self: IntoElement,
+    {
+        SafeAreaInset {
+            content: self.into_element(),
+            bar: bar.into_element(),
+        }
     }
 
     fn alert(self, is_presented: State<bool>, content: impl Fn() -> Alert) -> Self
@@ -266,3 +278,47 @@ pub trait EnvironmentModifiers: IntoElement + Sized {
 }
 
 impl<T: IntoElement> EnvironmentModifiers for T {}
+
+// The height of the bars floating over the bottom of the views around, which their scroll views add below their content.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) struct BottomInset(pub(crate) f32);
+
+#[derive(PartialEq)]
+pub struct SafeAreaInset {
+    content: Element,
+    bar: Element,
+}
+
+impl Component for SafeAreaInset {
+    fn render(&self) -> impl IntoElement {
+        let mut height = use_state(|| 0.0f32);
+        let outer = crate::environment::use_environment::<BottomInset>().0;
+        crate::environment::use_provide_environment(BottomInset(outer + *height.read()));
+        rect()
+            .width(Size::fill())
+            .height(Size::fill())
+            .child(self.content.clone())
+            .child(
+                rect()
+                    .position(Position::new_absolute().bottom(0.0).left(0.0))
+                    .width(Size::fill())
+                    .on_sized(move |event: Event<SizedEventData>| {
+                        height.set_if_modified(event.area.height())
+                    })
+                    .child(if crate::glass::composed_by_compositor() {
+                        crate::platform::backdrop::Declared::hard_bottom_edge()
+                    } else {
+                        bottom_bar_fill(*height.read())
+                    })
+                    .child(self.bar.clone()),
+            )
+    }
+}
+
+// Without a compositor's material the bar paints TopGlass's opaque fill, as the top bar does.
+fn bottom_bar_fill(height: f32) -> Element {
+    let style: crate::styles::TopGlassStyle = crate::styles::resolve(&Theme::tengen());
+    let paints = Paints::current(ControlState::default());
+    let tint = paints.color(style.tint.resolve(ControlState::default()));
+    crate::glass::solid(height, Rgba { a: 1.0, ..tint })
+}

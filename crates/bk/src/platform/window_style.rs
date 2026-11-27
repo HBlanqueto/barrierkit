@@ -46,9 +46,11 @@ pub(crate) enum WireMaterial {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Edge {
     Top = 0,
+    Bottom = 2,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ScrollEdgeEffectStyle {
     Soft = 1,
+    Hard = 2,
 }

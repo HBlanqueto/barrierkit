@@ -77,6 +77,7 @@ pub(super) fn effect(mtm: MainThreadMarker, material: Material, radius: f32) -> 
 pub(super) fn edge_points(edge: Edge) -> ((f64, f64), (f64, f64)) {
     match edge {
         Edge::Top => ((0.5, 1.0), (0.5, 0.0)),
+        Edge::Bottom => ((0.5, 0.0), (0.5, 1.0)),
     }
 }
 
@@ -87,7 +88,7 @@ pub(super) fn edge_rect(
     depth: u32,
 ) -> (i32, i32, i32, i32) {
     match edge {
-        Edge::Top => (x, y, width as i32, depth as i32),
+        Edge::Top | Edge::Bottom => (x, y, width as i32, depth as i32),
     }
 }
 

@@ -123,6 +123,7 @@ are the `MEDIA` tokens of `ctdesign`, fixed for a dark image behind them.
 | `ground()` | The color under the content: the backdrop's average inside a `Backdrop`, the window background outside |
 | `Material::new(corner_radius)` | A layer that fills its parent with the compositor's blurred material ([below](#who-draws-the-blur)), or else an opaque `MEDIA.material_tint` fill and a hairline rim |
 | `TopGlass::new()` | The progressive glass band along the top edge |
+| `.safe_area_inset(bar)` | SwiftUI's `safeAreaInset(edge: .bottom)`: `bar` floats over the view's bottom on a hard scroll edge (the system's material behind the whole bar), and every vertical `ScrollView` inside insets its content by the bar's height, so rows pass behind it and the last one scrolls clear, as Finder's path and status bars. Without a compositor's material the bar paints `TopGlass`'s opaque fill. On macOS the material over the kit's own content does not show that content (the ceiling of [ADR 0118](../decisions.md)) |
 | `use_artwork(path)` | Reads and decodes an image in the background; returns `State<Option<ImageHandle>>`, `None` until it is ready |
 | `use_artwork_from(load)` | The same with bytes from `load: FnOnce() -> Option<Vec<u8>> + Send` |
 

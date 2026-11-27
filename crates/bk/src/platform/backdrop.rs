@@ -101,6 +101,15 @@ impl Declared {
         })
     }
 
+    // SwiftUI's bar over the bottom of a scroll view: the material behind the whole bar, its top a hairline, as Finder's path bar.
+    pub(crate) fn hard_bottom_edge() -> Element {
+        Self::scroll_edge(
+            Edge::Bottom,
+            ScrollEdgeEffectStyle::Hard,
+            crate::glass::layout(Size::fill(), Size::fill(), Position::new_absolute()),
+        )
+    }
+
     pub(crate) fn soft_top_edge(depth: f32) -> Element {
         Self::scroll_edge(
             Edge::Top,

@@ -38,7 +38,7 @@ pub(crate) fn native_glass() -> bool {
     .unwrap_or(false)
 }
 
-fn composed_by_compositor() -> bool {
+pub(crate) fn composed_by_compositor() -> bool {
     !transparency_reduced()
         && try_consume_root_context::<BackdropSupport>().is_some_and(|support| support.0)
 }
@@ -51,7 +51,7 @@ pub(crate) fn material(tint: Rgba, solid: Rgba, opaque: bool) -> Rgba {
     }
 }
 
-fn solid(depth: f32, tint: Rgba) -> Element {
+pub(crate) fn solid(depth: f32, tint: Rgba) -> Element {
     rect()
         .position(Position::new_absolute())
         .width(Size::fill())
