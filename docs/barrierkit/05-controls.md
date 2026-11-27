@@ -613,7 +613,7 @@ spell checking are in [6](06-text-and-editing.md#edit-menu).
 - `auto_focus(true)` takes the focus when the field mounts.
 - `autocorrection_disabled(true)` turns [spell checking](06-text-and-editing.md#spelling) off,
   for text that is not prose, such as a network name.
-- `SearchField` shows a clear button while it has text. `on_navigate` receives ↑, ↓ and Enter
+- `SearchField` shows a clear button while it has text. `on_navigate` receives ↑, ↓, Tab and Enter (Tab for a path field's completion, as Finder's Go to Folder)
   so a result list can follow the keys. `tokens` shows blue rectangles before the text, like the
   filters in Finder; Backspace on an empty field removes the last one.
 - `SecureField` shows one 5.75 dot per character, 8 apart. Enter hands the value to `on_submit` and empties

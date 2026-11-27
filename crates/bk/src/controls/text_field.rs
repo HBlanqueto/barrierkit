@@ -509,9 +509,12 @@ impl Component for SearchField {
         .auto_focus(self.auto_focus)
         .maybe(on_navigate.is_some() || tokens.is_some(), |input| {
             input.on_pre_key_down(move |event: Event<KeyboardEventData>| match &event.key {
-                Key::Named(key @ (NamedKey::ArrowUp | NamedKey::ArrowDown | NamedKey::Enter))
-                    if on_navigate.is_some() =>
-                {
+                Key::Named(
+                    key @ (NamedKey::ArrowUp
+                    | NamedKey::ArrowDown
+                    | NamedKey::Enter
+                    | NamedKey::Tab),
+                ) if on_navigate.is_some() => {
                     event.stop_propagation();
                     if let Some(on_navigate) = &on_navigate {
                         on_navigate.call(*key);
