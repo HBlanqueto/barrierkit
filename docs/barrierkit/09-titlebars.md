@@ -303,9 +303,9 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
 
 - `ToolbarSpacer::flexible()` ends the left side: the `Automatic` items before
   it go next to the `Navigation` items and the ones after it go to the right
-  zone. `ToolbarSpacer::fixed()` adds one gap (`TitlebarStyle::sidebar_padding_x`)
+  zone. `ToolbarSpacer::fixed()` adds one gap (`TitlebarStyle::item_gap`)
   to the zone where it falls.
-- Items in a zone are `sidebar_padding_x` apart. A `.left` view comes first in
+- Items in a zone are `item_gap` (`SETTINGS.toolbar_item_gap`, 6, as NSToolbar spaces Finder's capsules) apart; the bar's ends keep `sidebar_padding_x` (7). A `.left` view comes first in
   the left zone and replaces the sidebar toggle.
 - A bar with toolbar items is the unified one.
 - Overflow, as Finder: `ToolbarItem::menu_form(rows, on_activate)` (AppKit's

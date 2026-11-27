@@ -34,6 +34,8 @@ pub struct TitlebarStyle {
     /// Tengen: `SETTINGS.toolbar_padding_x`. With the traffic lights in the centered bar the side padding is `ctappearance::traffic::inset`
     /// of `height`.
     pub sidebar_padding_x: f32,
+    /// Tengen: `SETTINGS.toolbar_item_gap`, between the toolbar items of a zone: 6, as NSToolbar spaces Finder's capsules, against the 7 of the bar's ends.
+    pub item_gap: f32,
     /// Tengen: `0.0`, between the bar's items.
     pub spacing: f32,
     /// Tengen: `SETTINGS.toolbar_lights_gap`, between the traffic lights and the title when the
@@ -120,6 +122,7 @@ impl ControlStyle for TitlebarStyle {
             sidebar_height: SETTINGS.toolbar_height as f32,
             padding_x: TITLEBAR_PADDING_X,
             sidebar_padding_x: SETTINGS.toolbar_padding_x as f32,
+            item_gap: SETTINGS.toolbar_item_gap as f32,
             spacing: 0.0,
             lights_spacing: SETTINGS.toolbar_lights_gap as f32,
             sidebar_spacing: SETTINGS.toolbar_gap as f32,

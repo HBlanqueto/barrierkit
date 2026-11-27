@@ -339,7 +339,7 @@ impl Component for Titlebar {
                 .iter()
                 .filter(|content| matches!(content, ToolbarContent::Item(item) if item.menu_form.is_some()))
                 .count(),
-            gap: style.sidebar_padding_x,
+            gap: style.item_gap,
         };
         let slots = self.toolbar_slots(&style, overflow);
         let title_font = if unified {
@@ -718,7 +718,7 @@ impl Titlebar {
     }
 
     fn toolbar_slots(&self, style: &TitlebarStyle, overflow: Overflow) -> ToolbarSlots {
-        let gap = style.sidebar_padding_x;
+        let gap = style.item_gap;
         let toolbar = self.fitted_toolbar(overflow);
         let sections = lay_out(&toolbar, gap);
         if self.shows_title {

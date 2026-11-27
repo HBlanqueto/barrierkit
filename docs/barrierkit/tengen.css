@@ -1491,6 +1491,7 @@
   --bk-settings-toolbar-lights-gap: 22;
   --bk-settings-toolbar-height: 52;
   --bk-settings-toolbar-padding-x: 7;
+  --bk-settings-toolbar-item-gap: 6;
   --bk-settings-accents-0-name: blue;
   --bk-settings-accents-0-light-control: var(--bk-accent);
   --bk-settings-accents-0-light-selected-content: var(--bk-selected-content);
