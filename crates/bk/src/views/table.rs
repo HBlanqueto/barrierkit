@@ -428,6 +428,12 @@ impl Component for Table {
         let shown = shown_columns(&hidden.read(), self.columns.len());
         let width_of = move |column: usize| widths.read().get(column).copied().flatten();
 
+        // Finder's Name title starts past the disclosure chevron and the icon, over the names.
+        let title_lead = if self.disclosure.is_some() && !self.icons.is_empty() {
+            TABLE.disclosure_width + TABLE.icon_box + style.icon_spacing
+        } else {
+            0.0
+        };
         let header_cells = shown.iter().enumerate().map(|(position, &index)| {
             let arrow = match sort {
                 Some(order) if order.column == index && order.ascending => Some(Symbol::ChevronUp),
@@ -464,6 +470,12 @@ impl Component for Table {
                         measured.write()[index] = width;
                     }
                 })
+                .padding(Gaps::new(
+                    0.0,
+                    0.0,
+                    0.0,
+                    if position == 0 { title_lead } else { 0.0 },
+                ))
                 .child(cell)
                 .child(handle);
             (width_of(index), content.into_element())
@@ -770,7 +782,8 @@ impl Component for Table {
                                 let fixed = 2.0 * padding_x
                                     + if position > 0 { *column_shift } else { 0.0 }
                                     + if iconed { TABLE.icon_box + gap } else { 0.0 }
-                                    + disclosure_lead(disclosure, index, column);
+                                    + (disclosure_lead(disclosure, index, column) - padding_x)
+                                        .max(0.0);
                                 let room =
                                     measured.get(column).copied().unwrap_or_default() - fixed;
                                 // Before the header measures the column, the text ends in Freya's ellipsis.
@@ -850,6 +863,7 @@ impl Component for Table {
                                                 row.level as f32 * TABLE.disclosure_indent
                                                     + TABLE.disclosure_width,
                                             ))
+                                            .margin(Gaps::new(0.0, 0.0, 0.0, -padding_x))
                                             .main_align(Alignment::End)
                                             .direction(Direction::Horizontal)
                                             .maybe_child(chevron),

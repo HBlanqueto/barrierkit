@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use ctdesign::TABLE;
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Direction, Gaps, Size};
 
@@ -575,7 +576,12 @@ impl Component for Browser {
                     ScrollView::new()
                         .width(Size::flex(1.0))
                         .height(Size::fill())
-                        .children(rows),
+                        .child(
+                            rect()
+                                .width(Size::fill())
+                                .padding(Gaps::new(TABLE.body_inset, 0.0, 0.0, 0.0))
+                                .children(rows),
+                        ),
                 )
                 .child(
                     rect()
