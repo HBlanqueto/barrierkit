@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use freya_core::prelude::*;
+use ragnarok::CursorPoint;
 
 use crate::i18n::text;
 use crate::menu::MenuItem;
@@ -24,23 +25,24 @@ fn context_menu_with<E: EventHandlersExt>(
 ) -> E {
     let on_activate = on_activate.into();
     element.on_secondary_down(move |event: Event<PressEventData>| {
-        let PressEventData::Mouse(mouse) = event.data() else {
-            return;
-        };
-        let on_activate = on_activate.clone();
-        open_popover_menu(
-            items(),
-            PopupAnchor::TopLeft,
-            (
-                mouse.global_location.x.round() as i32,
-                mouse.global_location.y.round() as i32,
-                1,
-                1,
-            ),
-            None,
-            move |id| on_activate.call(id),
-        );
+        if let PressEventData::Mouse(mouse) = event.data() {
+            open_context_menu(items(), mouse.global_location, on_activate.clone());
+        }
     })
+}
+
+pub(crate) fn open_context_menu(
+    items: Vec<MenuItem>,
+    at: CursorPoint,
+    on_activate: Callback<String, ()>,
+) {
+    open_popover_menu(
+        items,
+        PopupAnchor::TopLeft,
+        (at.x.round() as i32, at.y.round() as i32, 1, 1),
+        None,
+        move |id| on_activate.call(id),
+    );
 }
 
 #[derive(Clone, Copy)]

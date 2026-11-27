@@ -1,4 +1,4 @@
-use ctdesign::{CAPTION, COLLECTION, Font, Rgba};
+use ctdesign::{CALLOUT, COLLECTION, Font, HAIRLINE, Rgba};
 
 use crate::style::Palette;
 use crate::styles::button::rounded;
@@ -6,20 +6,27 @@ use crate::styles::{ControlStyle, Role, Shape, ShapeStyle, StateValue};
 
 #[derive(Clone, Debug)]
 pub struct CollectionViewStyle {
-    /// Tengen: `COLLECTION.tile`.
+    /// Tengen: `COLLECTION.tile`, the column pitch of Finder's grid at the default icon size.
     pub tile_width: f32,
+    /// Tengen: `COLLECTION.tile`, the row pitch.
+    pub tile_height: f32,
     /// Tengen: `COLLECTION.icon`.
     pub icon_size: f32,
-    pub spacing: f32,
+    /// Tengen: `COLLECTION.inset`, the margin around the grid.
     pub padding: f32,
+    /// Tengen: `COLLECTION.icon_inset`, how far the icon's backing reaches past the icon.
+    pub icon_padding: f32,
+    /// Tengen: `COLLECTION.label_gap`, from the icon's backing to the name.
     pub label_spacing: f32,
+    /// Tengen: `COLLECTION.label_inset_x`, the name's backing past the text on each side.
     pub label_padding_x: f32,
-    /// Tengen: `RoundedRectangle { radius: COLLECTION.radius, style: Circular }`, the tile and
-    /// the icon area.
+    /// Tengen: `COLLECTION.label_inset_y`, the name's backing above and below the text.
+    pub label_padding_y: f32,
+    /// Tengen: `RoundedRectangle { radius: COLLECTION.radius, style: Circular }`, the icon's
+    /// backing.
     pub shape: Shape,
-    /// Tengen: `RoundedRectangle { radius: COLLECTION.gap, style: Circular }`, the name. A
-    /// `Capsule` rounds the tile by half `tile_width`, the icon area by half `icon_size` and
-    /// the name by half the `line_height` of `font`.
+    /// Tengen: `RoundedRectangle { radius: COLLECTION.radius, style: Circular }`, the name's
+    /// backing. A `Capsule` rounds it by half the `line_height` of `font`.
     pub label_shape: Shape,
     /// Tengen: `Clear`.
     pub icon_background: StateValue<ShapeStyle>,
@@ -27,37 +34,52 @@ pub struct CollectionViewStyle {
     pub selected_icon_background: StateValue<ShapeStyle>,
     /// Tengen: `Clear`.
     pub label_background: StateValue<ShapeStyle>,
-    /// Tengen: `Accent`.
+    /// Tengen: `Role(SelectedContentInactive)`, `Role(SelectedContent)` while the view has focus
+    /// in the active window.
     pub selected_label_background: StateValue<ShapeStyle>,
     /// Tengen: `Role(Label)`.
     pub label: StateValue<ShapeStyle>,
-    /// Tengen: `Role(OnAccent)`.
+    /// Tengen: `Role(Label)`, `Role(OnSelectedContent)` while the view has focus in the active
+    /// window.
     pub selected_label: StateValue<ShapeStyle>,
-    /// Tengen: `CAPTION`.
+    /// Tengen: `Color` of the label color at `COLLECTION.selection`, the rubber band's fill.
+    pub band_background: ShapeStyle,
+    /// Tengen: `Some((Role(SecondaryLabel), HAIRLINE))`, the rubber band's edge.
+    pub band_border: Option<(ShapeStyle, f32)>,
+    /// Tengen: `CALLOUT`, Finder's 12 pt names.
     pub font: Font,
 }
 
 impl ControlStyle for CollectionViewStyle {
     fn tengen() -> Self {
+        let shaded = ShapeStyle::Color(Rgba {
+            a: COLLECTION.selection,
+            ..Palette::current().label
+        });
         Self {
             tile_width: COLLECTION.tile,
+            tile_height: COLLECTION.tile,
             icon_size: COLLECTION.icon,
-            spacing: COLLECTION.gap,
-            padding: COLLECTION.gap,
-            label_spacing: COLLECTION.gap / 2.0,
-            label_padding_x: COLLECTION.gap,
+            padding: COLLECTION.inset,
+            icon_padding: COLLECTION.icon_inset,
+            label_spacing: COLLECTION.label_gap,
+            label_padding_x: COLLECTION.label_inset_x,
+            label_padding_y: COLLECTION.label_inset_y,
             shape: rounded(COLLECTION.radius),
-            label_shape: rounded(COLLECTION.gap),
+            label_shape: rounded(COLLECTION.radius),
             icon_background: StateValue::new(ShapeStyle::Clear),
-            selected_icon_background: StateValue::new(ShapeStyle::Color(Rgba {
-                a: COLLECTION.selection,
-                ..Palette::current().label
-            })),
+            selected_icon_background: StateValue::new(shaded.clone()),
             label_background: StateValue::new(ShapeStyle::Clear),
-            selected_label_background: StateValue::new(ShapeStyle::Accent),
+            selected_label_background: StateValue::new(ShapeStyle::Role(
+                Role::SelectedContentInactive,
+            ))
+            .focused(ShapeStyle::Role(Role::SelectedContent)),
             label: StateValue::new(ShapeStyle::Role(Role::Label)),
-            selected_label: StateValue::new(ShapeStyle::Role(Role::OnAccent)),
-            font: CAPTION,
+            selected_label: StateValue::new(ShapeStyle::Role(Role::Label))
+                .focused(ShapeStyle::Role(Role::OnSelectedContent)),
+            band_background: shaded,
+            band_border: Some((ShapeStyle::Role(Role::SecondaryLabel), HAIRLINE)),
+            font: CALLOUT,
         }
     }
 }

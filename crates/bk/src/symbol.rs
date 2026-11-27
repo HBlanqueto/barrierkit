@@ -93,6 +93,7 @@ pub enum Symbol {
     SquareGrid3x1BelowLineGrid1x2,
     SlidersVertical,
     SidebarLeft,
+    RectangleSplit3x1,
     House,
     Tv,
     Film,
@@ -360,6 +361,9 @@ impl Symbol {
             }
             Self::SidebarLeft => {
                 "M0.6 5.44A2.4 2.4 0 0 1 3 3.04L12.5 3.04A2.4 2.4 0 0 1 14.9 5.44L14.9 10.96A2.4 2.4 0 0 1 12.5 13.36L3 13.36A2.4 2.4 0 0 1 0.6 10.96ZM6.05 3.04L6.05 13.36M2.45 6.1L4.05 6.1M2.45 8.2L4.05 8.2M2.45 10.3L4.05 10.3"
+            }
+            Self::RectangleSplit3x1 => {
+                "M0.6 5.44A2.4 2.4 0 0 1 3 3.04L12.5 3.04A2.4 2.4 0 0 1 14.9 5.44L14.9 10.96A2.4 2.4 0 0 1 12.5 13.36L3 13.36A2.4 2.4 0 0 1 0.6 10.96ZM5.37 3.04L5.37 13.36M10.13 3.04L10.13 13.36"
             }
             Self::House => {
                 "M0.94 7.73L7.81 2.1L14.67 7.73M2.73 6.25L2.73 13.96L12.88 13.96L12.88 6.25M6.43 13.96L6.43 9.62A0.4 0.4 0 0 1 6.83 9.22L8.78 9.22A0.4 0.4 0 0 1 9.18 9.62L9.18 13.96"
@@ -813,6 +817,7 @@ impl Symbol {
             Self::Scissors => (1.5295, 1.1707),
             Self::Shuffle => (1.3945, 1.0854),
             Self::SidebarLeft => (1.4102, 1.0854),
+            Self::RectangleSplit3x1 => (1.4102, 1.0854),
             Self::SidebarRight => (1.4102, 1.0854),
             Self::SlidersVertical => (1.1542, 1.0545),
             Self::SpeakerSlash => (1.0286, 1.2417),

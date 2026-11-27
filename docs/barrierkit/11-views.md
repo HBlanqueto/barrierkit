@@ -362,7 +362,8 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.cell(column, \|row\| view)` | Draws `column` as a view in every row: [views in rows and cells](#views-in-rows-and-cells) |
 | `.sort_order(State<Option<SortOrder>>)` | Shows the arrow on the sorted column; a click on a header writes the [`SortOrder`](#sortorder) the user asks for |
 | `.selection(State<Vec<usize>>)` | The selected rows; a click writes them. Without it rows do not select |
-| `.icons(Vec<Symbol>)` | One symbol per row, drawn before the title of the first column: an icon cell |
+| `.icons(Vec<Image>)` | One image per row, drawn before the title of the first column at the style's `icon_size`: an icon cell. A symbol takes the row's ink; a file's icon (`Image::data`) keeps its colors |
+| `.column_width(column, width)` | The width `column` starts with, like `TableColumn.width(ideal:)`; the user may drag it. Columns without one share the rest |
 | `.primary_action(\|rows: Vec<usize>\| ..)` | Runs on a double click of a row, with the selection, or that row alone without `.selection`, like `NSTableView.doubleAction` |
 | `.scroll_bar(bool)` | `false` hides the scroll bar, like `hasVerticalScroller = false` |
 
@@ -380,7 +381,8 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 
 The table keeps column widths and hidden columns itself and does not report
 them. Rows are `TABLE.row_height` (24) high, striped, and only the visible
-ones are built.
+ones are built. A text cell that does not fit ends in an ellipsis, as
+`NSTableCellView`'s default `byTruncatingTail`.
 
 When the rows overflow, the table draws the scroll bar of
 [`ScrollView`](05-controls.md#scrolling): the legacy one is a 17 wide strip
@@ -532,7 +534,7 @@ The presets are the styles of `NSTableView` and `NSOutlineView`
 ```rust
 Table::new("Files", vec!["Name", "Kind"])
     .rows(rows)
-    .icons(vec![Symbol::Document; 3])
+    .icons(vec![Image::system(Symbol::Document); 3])
     .style(|_| TableStyle::full_width().row_size(ControlSize::Large))
 ```
 
@@ -540,7 +542,12 @@ Table::new("Files", vec!["Name", "Kind"])
 
 ### `CollectionView`
 
-A wrapping grid of icons with names, like `NSCollectionView`.
+A wrapping grid of icons with names, like `NSCollectionView` in Finder's icon
+view. Tiles sit on Finder's grid at its default 64 pt icon, measured on macOS
+26: `COLLECTION.tile` (112) apart both ways, `COLLECTION.inset` (10) from the
+edges, with no gap between them. The view scrolls, as `NSCollectionView`
+inside its `NSScrollView`, so it is not put in a `ScrollView`; the grid fills
+at least the visible height, so a press below the last row reaches it.
 
 ```rust
 CollectionView::new("Documents")
@@ -552,13 +559,32 @@ CollectionView::new("Documents")
 | Method | Effect |
 |---|---|
 | `CollectionView::new(label)` | An empty grid; `label` names it for accessibility |
-| `.item(icon, name)` | A `COLLECTION.tile` (92) wide tile with a 48 icon area |
+| `.item(icon, name)` | A tile with a `COLLECTION.icon` (64) icon area and the name under it |
 | `.selection(State<Vec<usize>>)` | The selected items; a click writes them. Without it items do not select |
 | `.primary_action(\|items: Vec<usize>\| ..)` | Runs on a double click of an item, with the selection, or that item alone without `.selection`; SwiftUI's `primaryAction`, without Return |
+| `.context_menu(\|items: Vec<usize>\| menu, on_activate)` | SwiftUI's `contextMenu(forSelectionType:menu:)`: a secondary click builds the menu for the selection, for the clicked item alone when it is not selected, or for no items on empty space; `on_activate` gets the chosen id |
 
-Clicks select as in [`Table`](#table). A name wraps to `COLLECTION.label_lines`
-(2) lines inside the tile, as `NSCollectionView` and Finder wrap it. A plain click on an item already
-selected writes nothing.
+1. A press on an icon or a name selects as in [`Table`](#table), on the way
+   down. A plain press on an item already selected writes nothing.
+2. A press on empty space clears the selection and starts a rubber band; the
+   items whose icon or name it touches are selected. Shift, Ctrl or Super
+   keep the selection the band started with.
+3. The arrow keys move the selection through the grid; Shift extends it.
+   Typed letters select the first name that starts with them, or the name
+   that follows them alphabetically (`type_select`); a pause of
+   `COLLECTION.type_select_ms` (1000) starts over.
+4. A name takes `COLLECTION.label_lines` (2) lines of `CALLOUT`, centered
+   under the icon, as Finder lays it out (`name_lines`): the first line ends
+   at the last space that fits, or inside a word wider than the tile, and the
+   last line keeps its start and its end around an ellipsis, each half as
+   wide.
+5. The selected item's icon sits on a rounded backing `COLLECTION.icon_inset`
+   (3) larger than the icon, and its name on a rounded backing
+   `COLLECTION.label_inset_x` (4) wider than the text. The name's backing is
+   the selection color while the view has focus in the active window, and
+   gray otherwise, as `NSCollectionView` draws an emphasized selection.
+6. The view takes the focus when the window opens with nothing focused, as
+   AppKit gives the first responder to Finder's view.
 
 ### `select`
 
@@ -580,8 +606,9 @@ fields are in [Styles and themes](../../crates/bk/src/styles/collection_view.rs)
 
 ### `TreeNode`
 
-`TreeNode::new(title).icon(Symbol).expanded(bool).child(TreeNode)`: one node of
-a tree. Its fields `title`, `icon`, `expanded` and `children` are public. A
+`TreeNode::new(title).icon(Image).expanded(bool).expandable(bool).child(TreeNode)`: one node of
+a tree. `.expandable(true)` gives a node its chevron and its column before its
+children are known, as `outlineView(_:isItemExpandable:)`. Its fields `title`, `icon`, `expanded`, `expandable` and `children` are public. A
 node with `expanded(true)` starts open. A path is the list of child indices
 from the root: `[0, 1]` is the second child of the first node.
 
@@ -607,10 +634,17 @@ edge, like `NSTableView.Style.fullWidth`.
 ### `Browser`
 
 `Browser::new(label, nodes).selection(path)`: the tree as columns,
-like Finder's column view (`NSBrowser`). Choosing a node with children opens
-the next column. Columns are `DISCLOSURE.column_width` (200) wide and scroll
-sideways. `.selection(State<Vec<usize>>)` binds the chosen path; without it
-the view keeps its own.
+like Finder's column view (`NSBrowser`). Choosing a node with children, or
+one marked `expandable`, opens the next column. Columns are
+`DISCLOSURE.column_width` (200) wide and scroll sideways.
+`.selection(State<Vec<usize>>)` binds the chosen path; without it the view
+keeps its own.
+
+A browser only shows the children of the nodes on the chosen path, so an app
+that reads a disk fills only those and marks the other folders `expandable`
+(`TreeNode::expandable`): Finder's column view reads a folder when its column
+opens. `.preview(|path| view)` adds a last column with the view when the path
+ends on a node without children, as Finder's preview column.
 
 ### Tree helpers
 

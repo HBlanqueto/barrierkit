@@ -553,6 +553,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `SquareGrid3x1BelowLineGrid1x2` | `square.grid.3x1.below.line.grid.1x2` | 2026-11-27 |
 | `SlidersVertical` | `slider.vertical.3` | before 2026-11-20; redrawn 2026-11-22 |
 | `SidebarLeft` | `sidebar.left` | before 2026-11-20; redrawn 2026-11-22 |
+| `RectangleSplit3x1` | `rectangle.split.3x1` | 2026-11-27 |
 | `House` | `house` | before 2026-11-20; redrawn 2026-11-22 |
 | `Tv` | `tv` | before 2026-11-20; redrawn 2026-11-22 |
 | `Film` | `film` | before 2026-11-20; redrawn 2026-11-22 |
@@ -1461,7 +1462,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::table::Table` | struct | `Table` | `NSTableView` | ≈ `UITableView` | Rows of text or views in sortable, resizable, hideable columns with multiple selection | [11](11-views.md#table) |
 | `views::table::Table::rows`, `selection`, `sort_order` | method | `Table(_:selection:sortOrder:)` | `NSTableView.selectedRowIndexes`, `sortDescriptors` | `UITableView.indexPathsForSelectedRows` | The text of the rows, the `State` of the selected rows, and the `State` of the sorted column, which a header click changes | [11](11-views.md#table) |
 | `views::table::Table::cell` | method | `TableColumn(_:content:)` | `NSTableView.viewFor(tableColumn:row:)` | ≈ `UITableView.cellForRow(at:)` | Draws the cell of a column as a view built from the row index | [11](11-views.md#views-in-rows-and-cells) |
-| `views::table::Table::icons` | method | `Label` in a `TableColumn` | `NSTableCellView.imageView` | `UITableViewCell.imageView` | One symbol per row before the title of the first column | [11](11-views.md#table) |
+| `views::table::Table::icons` | method | `Label` in a `TableColumn` | `NSTableCellView.imageView` | `UITableViewCell.imageView` | One `Image` per row before the title of the first column: a symbol or a file's icon | [11](11-views.md#table) |
+| `views::table::Table::column_width` | method | `TableColumn.width(ideal:)` | `NSTableColumn.width` | — | The width a column starts with; the user may drag it | [11](11-views.md#table) |
 | `views::table::ListRowModifiers` | trait | `View` modifiers | — | — | The `list_row_*` methods of `List` and `Table`; each takes a closure of the row index | [11](11-views.md#list-row-modifiers) |
 | `views::table::ListRows` | struct | — | — | — | The row closures a `List` or `Table` holds for `ListRowModifiers`; an app never builds one | [11](11-views.md#list-row-modifiers) |
 | `views::table::ListRowModifiers::list_row_insets` | method | `.listRowInsets(_:)` | ≈ `NSTableView.intercellSpacing` | `UIView.layoutMargins` | Horizontal padding of the cells of one row; the height stays `row_height` | [11](11-views.md#list-row-modifiers) |
@@ -1476,14 +1478,18 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::collection::CollectionView` | struct | ≈ `LazyVGrid` | `NSCollectionView` | `UICollectionView` | A wrapping grid of icon tiles with names and multiple selection | [11](11-views.md#collectionview) |
 | `views::collection::CollectionView::item`, `selection` | method | `ForEach` in a `LazyVGrid`, `List(selection:)` | `NSCollectionView.selectionIndexPaths` | `UICollectionView.indexPathsForSelectedItems` | Adds a tile with an icon and a name; the `State` of the selected indexes | [11](11-views.md#collectionview) |
 | `views::collection::CollectionView::primary_action`, `views::table::Table::primary_action` | method | `contextMenu(forSelectionType:menu:primaryAction:)` | `NSTableView.doubleAction` | ≈ `UICollectionViewDelegate.collectionView(_:performPrimaryActionForItemAt:)` | Runs on a double click of an item or row, with the selection | [11](11-views.md#collectionview) |
+| `views::collection::CollectionView::context_menu` | method | `contextMenu(forSelectionType:menu:)` | `NSView.menu` | `UICollectionViewDelegate.collectionView(_:contextMenuConfigurationForItemsAt:point:)` | The menu of a secondary click, built for the selection, the clicked item or empty space | [11](11-views.md#collectionview) |
+| `views::collection::name_lines`, `grid_step`, `type_select` | fn | — | `NSLineBreakMode.byTruncatingMiddle`, `NSCollectionView.moveUp(_:)`, `NSTableView.allowsTypeSelect` | — | Finder's name lines, the item an arrow key reaches in the grid, and the item typed letters pick | [11](11-views.md#collectionview) |
 | `views::collection::select` | fn | — | — | — | Click selection rule: plain, Ctrl/Super toggle, Shift range | [11](11-views.md#select) |
 | `views::tree::TreeNode` | struct | — | ≈ `NSTreeNode` | — | A node with title, optional icon and children | [11](11-views.md#treenode) |
-| `views::tree::TreeNode::icon`, `child` | method | the children of `OutlineGroup` | `NSTreeNode.children` | — | The symbol before the title, and a node added under this one | [11](11-views.md#treenode) |
+| `views::tree::TreeNode::icon`, `child` | method | the children of `OutlineGroup` | `NSTreeNode.children` | — | The `Image` before the title, and a node added under this one | [11](11-views.md#treenode) |
+| `views::tree::TreeNode::expandable` | method | `OutlineGroup(children:)` with an empty array | `NSOutlineViewDataSource.outlineView(_:isItemExpandable:)` | — | A node that shows its chevron and column before its children are read | [11](11-views.md#treenode) |
 | `views::tree::OutlineView` | struct | `OutlineGroup` | `NSOutlineView` | ≈ `UICollectionView` | A tree as indented rows with disclosure chevrons | [11](11-views.md#outlineview) |
 | `views::tree::OutlineView::selection`, `views::tree::Browser::selection` | method | `List(selection:)` | `NSOutlineView.selectedRowIndexes`, `NSBrowser.selectionIndexPaths` | — | The `State` of the selected nodes as paths of child indexes; without it the view keeps its own | [11](11-views.md#outlineview) |
 | `views::tree::TreeNode::expanded` | method | `DisclosureGroup(isExpanded:)` | `NSOutlineView.expandItem(_:)` | `UICollectionViewDiffableDataSource.apply` | A node that starts open | [11](11-views.md#treenode) |
 | `views::tree::open_paths` | fn | — | — | — | The paths of the nodes marked expanded | [11](11-views.md#tree-helpers) |
 | `views::tree::Browser` | struct | — | `NSBrowser` | — | A tree as Finder-style columns | [11](11-views.md#browser) |
+| `views::tree::Browser::preview` | method | — | Finder's preview column | — | The last column when the selection ends on a node without children | [11](11-views.md#browser) |
 | `views::tree::visible_rows` | fn | — | — | — | Path and depth of each row shown for a set of open paths | [11](11-views.md#tree-helpers) |
 | `views::tree::node_at` | fn | — | — | — | The node at a path, or `None` | [11](11-views.md#tree-helpers) |
 

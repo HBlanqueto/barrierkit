@@ -23,7 +23,7 @@ use crate::styles::{
     Animation, ControlState, Painted, Paints, Role, ScrollViewStyle, ShapeStyle, StateValue,
     TableStyle, TextStyleScope, Theme, resolve,
 };
-use crate::symbol::{Symbol, stroked_symbol, symbol};
+use crate::symbol::{Image, Symbol, stroked_symbol};
 use crate::views::collection::select;
 use crate::views::split::InitialFocus;
 
@@ -94,7 +94,8 @@ pub struct Table {
     primary_action: Option<Callback<Vec<usize>, ()>>,
     pub(crate) offset: usize,
     pub(crate) scrolled_outside: bool,
-    icons: Vec<Symbol>,
+    icons: Vec<Image>,
+    widths: Vec<Option<f32>>,
     scroll_bar: bool,
     style: Theme,
     overrides: Overrides,
@@ -118,6 +119,7 @@ impl Table {
             offset: 0,
             scrolled_outside: false,
             icons: Vec::new(),
+            widths: Vec::new(),
             scroll_bar: true,
             style: Theme::tengen(),
             overrides: Overrides::default(),
@@ -166,13 +168,22 @@ impl Table {
         self
     }
 
-    pub fn icons(mut self, icons: Vec<Symbol>) -> Self {
+    pub fn icons(mut self, icons: Vec<Image>) -> Self {
         self.icons = icons;
         self
     }
 
     pub fn scroll_bar(mut self, shown: bool) -> Self {
         self.scroll_bar = shown;
+        self
+    }
+
+    /// The width `column` starts with, which the user may drag; columns without one share the rest.
+    pub fn column_width(mut self, column: usize, width: f32) -> Self {
+        if self.widths.len() <= column {
+            self.widths.resize(column + 1, None);
+        }
+        self.widths[column] = Some(width);
         self
     }
 }
@@ -335,7 +346,11 @@ impl Component for Table {
             })
         });
         let mut hidden = use_state(Vec::<usize>::new);
-        let mut widths = use_state(|| vec![None::<f32>; self.columns.len()]);
+        let mut widths = use_state(|| {
+            let mut widths = self.widths.clone();
+            widths.resize(self.columns.len(), None);
+            widths
+        });
         let mut measured = use_state(|| vec![0.0f32; self.columns.len()]);
         let mut drag = use_state(|| None::<(usize, f64, f32)>);
         let mut body_height = use_state(|| 0.0f32);
@@ -686,11 +701,16 @@ impl Component for Table {
                                 Some(value).filter(|name| !name.is_empty()),
                             )
                         }
-                        None => (text(value, *font, look.label).into_element(), None),
+                        None => (
+                            text(value, *font, look.label)
+                                .text_overflow(TextOverflow::Ellipsis)
+                                .into_element(),
+                            None,
+                        ),
                     };
                     let (symbols, inks, size, gap) = icons;
                     let content = match symbols.get(index).filter(|_| column == 0) {
-                        Some(&icon) => rect()
+                        Some(icon) => rect()
                             .direction(Direction::Horizontal)
                             .cross_align(Alignment::Center)
                             .spacing(*gap)
@@ -699,7 +719,11 @@ impl Component for Table {
                                     .width(Size::px(TABLE.icon_box))
                                     .main_align(Alignment::Center)
                                     .direction(Direction::Horizontal)
-                                    .child(symbol(icon, *size, inks[usize::from(selected_row)])),
+                                    .child(
+                                        icon.clone()
+                                            .size(*size)
+                                            .color(inks[usize::from(selected_row)]),
+                                    ),
                             )
                             .child(title)
                             .into_element(),

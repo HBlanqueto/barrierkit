@@ -651,12 +651,17 @@
       "label-row-height": 24.5
     },
     "collection": {
-      "tile": 92,
-      "icon": 48,
-      "gap": 6,
-      "radius": 10,
+      "tile": 112,
+      "icon": 64,
+      "inset": 10,
+      "icon-inset": 3,
+      "label-gap": 3,
+      "label-inset-x": 4,
+      "label-inset-y": 1,
+      "radius": 5,
       "selection": 0.1,
-      "label-lines": 2
+      "label-lines": 2,
+      "type-select-ms": 1000
     },
     "split-panes": {
       "divider": 1,

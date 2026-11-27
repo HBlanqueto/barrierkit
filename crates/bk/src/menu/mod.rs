@@ -161,7 +161,7 @@ impl MenuView {
             let fixed =
                 text_inset + icon_width(icon_column) + m.item_padding_x + trailing_width(item, m);
             let max_label_w = (max_content_width - fixed).max(0.0);
-            let label = truncate_middle(label, max_label_w, m.font_size);
+            let label = truncate_middle(label, max_label_w, |text| measure_text(text, m.font_size));
             let label_w = measure_text(&label, m.font_size);
             let content_w = fixed + label_w;
             content_width = content_width.max(content_w);

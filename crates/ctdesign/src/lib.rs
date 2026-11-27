@@ -1267,10 +1267,15 @@ pub struct TableMetrics {
 pub struct CollectionMetrics {
     pub tile: f32,
     pub icon: f32,
-    pub gap: f32,
+    pub inset: f32,
+    pub icon_inset: f32,
+    pub label_gap: f32,
+    pub label_inset_x: f32,
+    pub label_inset_y: f32,
     pub radius: f32,
     pub selection: f32,
     pub label_lines: f32,
+    pub type_select_ms: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

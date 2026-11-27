@@ -14,16 +14,17 @@ use crate::styles::Painted;
 use crate::styles::{
     ControlState, LayoutDirection, OutlineViewStyle, Paints, StateValue, Theme, resolve,
 };
-use crate::symbol::{Symbol, stroked_symbol, symbol};
+use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::select;
 use crate::views::group::drawer;
 use crate::views::table::row_divider;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct TreeNode {
     pub title: Cow<'static, str>,
-    pub icon: Option<Symbol>,
+    pub icon: Option<Image>,
     pub expanded: bool,
+    pub expandable: bool,
     pub children: Vec<TreeNode>,
 }
 
@@ -33,6 +34,7 @@ impl TreeNode {
             title: title.into(),
             icon: None,
             expanded: false,
+            expandable: false,
             children: Vec::new(),
         }
     }
@@ -42,9 +44,19 @@ impl TreeNode {
         self
     }
 
-    pub fn icon(mut self, icon: Symbol) -> Self {
+    pub fn icon(mut self, icon: Image) -> Self {
         self.icon = Some(icon);
         self
+    }
+
+    /// Marks a node that has children before they are known, as an empty or unread folder.
+    pub fn expandable(mut self, expandable: bool) -> Self {
+        self.expandable = expandable;
+        self
+    }
+
+    fn has_children(&self) -> bool {
+        self.expandable || !self.children.is_empty()
     }
 
     pub fn child(mut self, child: TreeNode) -> Self {
@@ -142,14 +154,14 @@ pub(crate) fn row(
         .a11y_alt(node.title.clone())
         .a11y_builder(move |a11y| a11y.set_selected(selected))
         .maybe_child(lead)
-        .maybe_child(node.icon.map(|glyph| {
+        .maybe_child(node.icon.clone().map(|image| {
             rect()
                 .margin(Gaps::new(0.0, style.spacing, 0.0, 0.0))
-                .child(symbol(
-                    glyph,
-                    style.icon_size,
-                    paints.color(icon.resolve(state)),
-                ))
+                .child(
+                    image
+                        .size(style.icon_size)
+                        .color(paints.color(icon.resolve(state))),
+                )
         }))
         .child(
             rect().width(Size::flex(1.0)).child(
@@ -158,7 +170,7 @@ pub(crate) fn row(
                     style.font,
                     paints.color(label.resolve(state)),
                 )
-                .max_lines(1),
+                .text_overflow(TextOverflow::Ellipsis),
             ),
         )
         .maybe_child(trail)
@@ -278,7 +290,7 @@ impl Component for OutlineView {
                     .width(Size::px(style.lead_width + level))
                     .padding(Gaps::new(0.0, 0.0, 0.0, level))
                     .center()
-                    .maybe(!node.children.is_empty(), |el| {
+                    .maybe(node.has_children(), |el| {
                         el.a11y_role(AccessibilityRole::Button)
                             .on_press(move |event: Event<PressEventData>| {
                                 event.stop_propagation();
@@ -311,7 +323,10 @@ impl Component for OutlineView {
                     && mask.get(row_index + 1).is_some_and(|&next| !next);
                 let title_start = level
                     + style.lead_width
-                    + node.icon.map_or(0.0, |_| style.icon_size + style.spacing);
+                    + node
+                        .icon
+                        .as_ref()
+                        .map_or(0.0, |_| style.icon_size + style.spacing);
                 Some((
                     revealed,
                     rect()
@@ -391,6 +406,7 @@ pub struct Browser {
     label: Cow<'static, str>,
     nodes: Vec<TreeNode>,
     selection: Option<State<Vec<usize>>>,
+    preview: Option<Callback<Vec<usize>, Element>>,
     style: Theme,
     overrides: Overrides,
 }
@@ -401,6 +417,7 @@ impl Browser {
             label: label.into(),
             nodes,
             selection: None,
+            preview: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
@@ -416,6 +433,12 @@ impl Browser {
 
     pub fn selection(mut self, selection: State<Vec<usize>>) -> Self {
         self.selection = Some(selection);
+        self
+    }
+
+    /// The last column when the selection ends on a node without children, as Finder's preview.
+    pub fn preview<V: IntoElement>(mut self, preview: impl Fn(Vec<usize>) -> V + 'static) -> Self {
+        self.preview = Some(Callback::new(move |path| preview(path).into_element()));
         self
     }
 }
@@ -438,10 +461,20 @@ impl Component for Browser {
         for depth in 0..current.len() {
             let prefix = current[..=depth].to_vec();
             match node_at(&self.nodes, &prefix) {
-                Some(node) if !node.children.is_empty() => columns.push((prefix, &node.children)),
+                Some(node) if node.has_children() => columns.push((prefix, &node.children)),
                 _ => break,
             }
         }
+        let preview = self
+            .preview
+            .as_ref()
+            .filter(|_| node_at(&self.nodes, &current).is_some_and(|node| !node.has_children()))
+            .map(|preview| {
+                rect()
+                    .width(Size::px(style.column_width))
+                    .height(Size::fill())
+                    .child(preview.call(current.clone()))
+            });
         let (separator, separator_width) = &style.column_separator;
         let separator_width = *separator_width;
         let views = columns.into_iter().map(|(prefix, nodes)| {
@@ -450,7 +483,7 @@ impl Component for Browser {
                 target.push(index);
                 let chosen =
                     current.get(prefix.len()) == Some(&index) && current.starts_with(&prefix);
-                let trail = (!node.children.is_empty()).then(|| {
+                let trail = node.has_children().then(|| {
                     symbol(
                         Symbol::ChevronRight,
                         style.chevron_size,
@@ -507,7 +540,8 @@ impl Component for Browser {
                         rect()
                             .direction(Direction::Horizontal)
                             .height(Size::fill())
-                            .children(views),
+                            .children(views)
+                            .maybe_child(preview),
                     ),
             );
         self.overrides.apply(root)

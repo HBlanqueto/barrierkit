@@ -149,7 +149,7 @@ impl RowCtx {
         truncate_middle(
             item.label().unwrap_or_default(),
             max_width.max(0.0),
-            m.font_size,
+            |text| measure_text(text, m.font_size),
         )
     }
 

@@ -1,12 +1,16 @@
 use super::*;
+use ctdesign::Font;
 
 pub const MNEMONIC_MARK: char = '\u{2063}';
+
+// The text, its size and weight, and the family when it is measured in the optical face `style::text` draws.
+type WidthKey = (String, u32, FontWeight, Option<&'static str>);
 
 // shortcut: cleared whole when full; a menu needs a few hundred widths, raise it if long menus thrash.
 const REMEMBERED_WIDTHS: usize = 1024;
 
 thread_local! {
-    static WIDTHS: RefCell<HashMap<(String, u32, FontWeight), f32>> = RefCell::new(HashMap::new());
+    static WIDTHS: RefCell<HashMap<WidthKey, f32>> = RefCell::new(HashMap::new());
 }
 
 pub fn strip_mnemonic(label: &str) -> String {
@@ -54,9 +58,27 @@ pub fn measure_text_weight(text: &str, size: f32, weight: FontWeight) -> f32 {
         return 0.0;
     }
     WIDTHS.with(|widths| {
-        let key = (text.to_owned(), size.to_bits(), weight);
+        let key = (text.to_owned(), size.to_bits(), weight, None);
         remembered(&mut widths.borrow_mut(), key, || {
             laid_out(text, size, weight, f32::MAX).max_intrinsic_width()
+        })
+    })
+}
+
+/// The width of `text` as `style::text` draws it in `face`: its optical face and tracking included.
+pub(crate) fn measure_face(text: &str, face: Font) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    let (size, weight) = (face.size as f32, FontWeight::from(i32::from(face.weight)));
+    WIDTHS.with(|widths| {
+        let key = (text.to_owned(), size.to_bits(), weight, Some(face.family));
+        remembered(&mut widths.borrow_mut(), key, || {
+            let (family, spacing) =
+                crate::fonts::optical(crate::fonts::system_family(face.family), size);
+            let families: Vec<Cow<'static, str>> =
+                std::iter::once(family).chain(default_fonts()).collect();
+            shaped(text, size, weight, (&families, spacing), f32::MAX).max_intrinsic_width()
         })
     })
 }
@@ -66,8 +88,8 @@ pub(crate) fn forget_widths() {
 }
 
 fn remembered(
-    widths: &mut HashMap<(String, u32, FontWeight), f32>,
-    key: (String, u32, FontWeight),
+    widths: &mut HashMap<WidthKey, f32>,
+    key: WidthKey,
     measure: impl FnOnce() -> f32,
 ) -> f32 {
     if widths.len() >= REMEMBERED_WIDTHS && !widths.contains_key(&key) {
@@ -82,11 +104,24 @@ pub fn measure_wrapped(text: &str, size: f32, weight: FontWeight, width: f32) ->
 }
 
 fn laid_out(text: &str, size: f32, weight: FontWeight, width: f32) -> Paragraph {
+    shaped(text, size, weight, (&font_families(), None), width)
+}
+
+fn shaped(
+    text: &str,
+    size: f32,
+    weight: FontWeight,
+    (families, spacing): (&[Cow<'static, str>], Option<f32>),
+    width: f32,
+) -> Paragraph {
     let mut paragraph_style = ParagraphStyle::default();
     let mut text_style = TextStyle::default();
     text_style.set_font_size(size);
     text_style.set_font_style(FontStyle::new(weight.into(), Width::NORMAL, Slant::Upright));
-    text_style.set_font_families(&font_families());
+    text_style.set_font_families(families);
+    if let Some(spacing) = spacing {
+        text_style.set_letter_spacing(spacing);
+    }
     paragraph_style.set_text_style(&text_style);
 
     let mut builder = ParagraphBuilder::new(&paragraph_style, crate::fonts::collection());
@@ -96,30 +131,30 @@ fn laid_out(text: &str, size: f32, weight: FontWeight, width: f32) -> Paragraph 
     paragraph
 }
 
-pub(super) fn truncate_middle(text: &str, max_width: f32, font_size: f32) -> String {
-    if max_width <= 0.0 || text.is_empty() || measure_text(text, font_size) <= max_width {
+// AppKit's middle truncation: the start and the end each get half the width left beside the ellipsis.
+pub(crate) fn truncate_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
+    if max_width <= 0.0 || text.is_empty() || measure(text) <= max_width {
         return text.to_string();
     }
     let chars: Vec<char> = text.chars().collect();
-    let shortened = |kept: usize| -> String {
-        let head = kept.div_ceil(2);
-        let tail = chars.len() - (kept - head);
-        chars[..head]
-            .iter()
-            .chain(&['…'])
-            .chain(&chars[tail..])
-            .collect()
-    };
-    let (mut fits, mut overflows) = (0, chars.len());
-    while overflows - fits > 1 {
-        let kept = (fits + overflows) / 2;
-        if measure_text(&shortened(kept), font_size) <= max_width {
-            fits = kept;
-        } else {
-            overflows = kept;
+    let side = (max_width - measure("…")) / 2.0;
+    let longest = |piece: &dyn Fn(usize) -> String| {
+        let (mut fits, mut overflows) = (0, chars.len());
+        while overflows - fits > 1 {
+            let kept = (fits + overflows) / 2;
+            if measure(&piece(kept)) <= side {
+                fits = kept;
+            } else {
+                overflows = kept;
+            }
         }
-    }
-    shortened(fits)
+        fits
+    };
+    let head = longest(&|kept| chars[..kept].iter().collect());
+    let tail = longest(&|kept| chars[chars.len() - kept..].iter().collect());
+    let head: String = chars[..head].iter().collect();
+    let tail: String = chars[chars.len() - tail..].iter().collect();
+    format!("{}…{}", head.trim_end(), tail.trim_start())
 }
 
 #[cfg(test)]
@@ -128,7 +163,7 @@ mod tests {
 
     #[test]
     fn remembered_widths_measure_each_text_once_and_stay_bounded() {
-        let key = |text: usize| (text.to_string(), 13f32.to_bits(), FontWeight::NORMAL);
+        let key = |text: usize| (text.to_string(), 13f32.to_bits(), FontWeight::NORMAL, None);
         let mut widths = HashMap::new();
         for text in 0..REMEMBERED_WIDTHS {
             remembered(&mut widths, key(text), || 1.0);
