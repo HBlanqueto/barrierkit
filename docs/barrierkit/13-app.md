@@ -430,7 +430,14 @@ By GLib's convention that line ends in `--gapplication-service`.
 `launch` reports it with `instance.service()`, and `run()` then opens no
 window. The first `Activate`, `Open` or `ActivateAction` opens the first
 window, whose `listen()` takes the request. The process quits 10 s after its
-last window closes unless another one opens, as GLib's service does.
+last window closes unless another one opens, as GLib's service does; Quit ends
+it at once.
+
+An app that serves a D-Bus interface of its own (a file manager's
+`org.freedesktop.FileManager1`) starts it in `main`, before `run()`, so the bus
+can start the app for it. Its handler calls `instance.open(uris, token)`, which
+does what a forwarded `Open` does from any thread: the URIs reach `on_open_url`,
+and a start by D-Bus activation opens its first window for them.
 
 Without a session bus, `launch` returns `Err` and the app runs without a
 single instance. On macOS there is no bus: `launch` takes an exclusive lock on

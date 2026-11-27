@@ -1657,6 +1657,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `app::launch` | fn | — | — | — | Owns the app's bus name, or forwards the command line's files (`Open`) or the activation to the running instance | [13](13-app.md#single-instance) |
 | `app::Launch` | enum | — | — | — | Result of `launch`: `Primary(Instance)` or `Forwarded` | [13](13-app.md#single-instance) |
 | `app::Instance` | struct | — | ≈ `NSApplicationDelegate.applicationShouldHandleReopen(_:hasVisibleWindows:)` | — | The primary instance; `listen` presents the window and runs forwarded actions | [13](13-app.md#single-instance) |
+| `app::Instance::open` | method | — | ≈ `NSApplicationDelegate.application(_:open:)` | — | Does what a forwarded `Open` does, from any thread: queues URIs for `on_open_url` and activates; for the app's own D-Bus services | [13](13-app.md#single-instance) |
 | `app::Instance::service` | method | — | — | — | True when D-Bus activation started the process (`--gapplication-service`): `run` opens no window until a request asks | [13](13-app.md#single-instance) |
 
 ## Desktop services

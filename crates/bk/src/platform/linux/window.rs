@@ -177,11 +177,13 @@ impl Runtime {
         }
     }
 
+    // Quit ends a service at once, as `g_application_quit` does, instead of waiting out the idle time.
     pub(crate) fn service_expired(&self) -> bool {
         self.service.as_ref().is_some_and(|service| {
-            service
-                .idle_since
-                .is_some_and(|since| since.elapsed() >= SERVICE_IDLE)
+            service.requests.lock().is_ok_and(|pending| pending.quit)
+                || service
+                    .idle_since
+                    .is_some_and(|since| since.elapsed() >= SERVICE_IDLE)
         }) && !self.surfaces.iter().any(main_window)
     }
 

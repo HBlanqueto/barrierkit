@@ -357,7 +357,10 @@ impl Scenes {
             let open = self.0.open.peek();
             match first_edited().and_then(|id| open.iter().find(|w| w.controls.id() == id)) {
                 Some(edited) => edited.controls.close(),
-                None => open.iter().for_each(|window| window.controls.close()),
+                None => {
+                    crate::app::request_quit();
+                    open.iter().for_each(|window| window.controls.close());
+                }
             }
         } else if action == MINIMIZE.id {
             own.minimize();

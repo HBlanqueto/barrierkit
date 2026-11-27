@@ -22,6 +22,7 @@ pub(crate) struct Requests {
     pub(crate) uris: Vec<String>,
     pub(crate) wake: Option<WakeHandle>,
     pub(crate) service: Option<Ping>,
+    pub(crate) quit: bool,
 }
 
 impl Requests {
@@ -47,11 +48,26 @@ pub(crate) fn service_requests() -> Option<Arc<Mutex<Requests>>> {
     SERVICE.get().cloned()
 }
 
+pub(crate) fn request_quit() {
+    if let Some(Ok(mut pending)) = SERVICE.get().map(|requests| requests.lock()) {
+        pending.quit = true;
+    }
+}
+
 impl Instance {
     /// Whether D-Bus activation started the process (`--gapplication-service`): `run` then opens no window until
     /// `Activate`, `Open` or `ActivateAction` asks for one.
     pub fn service(&self) -> bool {
         self.service
+    }
+
+    /// Does what a forwarded `Open` does, from any thread: queues `uris` for `on_open_url` and activates, so a start
+    /// by D-Bus activation opens its first window for them. For the app's own D-Bus services (FileManager1).
+    pub fn open(&self, uris: Vec<String>, activation_token: Option<String>) {
+        if let Ok(mut pending) = self.requests.lock() {
+            pending.uris.extend(uris);
+        }
+        present(&self.requests, activation_token);
     }
 
     pub fn listen(&self) {
