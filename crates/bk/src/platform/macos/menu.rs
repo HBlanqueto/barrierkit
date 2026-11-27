@@ -12,9 +12,9 @@ use objc2_app_kit::{
 use objc2_foundation::{NSBundle, NSObject, NSObjectProtocol, NSString, ns_string};
 
 use super::with_runtime;
-use crate::app::{BRING_ALL_TO_FRONT, HELP, MINIMIZE, QUIT, SETTINGS, TOGGLE_FULL_SCREEN, ZOOM};
+use crate::app::{ABOUT, BRING_ALL_TO_FRONT, HELP, MINIMIZE, QUIT, TOGGLE_FULL_SCREEN, ZOOM};
 use crate::main_menu::{Menu, MenuHandle, field_edit_key};
-use crate::menu::{CheckState, MenuItem, shortcut_keys};
+use crate::menu::{CheckState, MenuItem, normalize_separators, shortcut_keys};
 use crate::status_item::STATUS_ITEM_ACTIVATE;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,8 +50,16 @@ enum Entry {
     Header {
         title: String,
     },
+    Services {
+        title: String,
+    },
     Separator,
 }
+
+const SERVICES: &str = "app-services";
+const HIDE: &str = "app-hide";
+const HIDE_OTHERS: &str = "app-hide-others";
+const SHOW_ALL: &str = "app-show-all";
 
 // AppKit's function-key characters are in the Unicode private use area (NSEvent.h).
 fn key_character(keysym: &str) -> Option<String> {
@@ -139,6 +147,13 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 state: state(check),
             }),
             MenuItem::Submenu {
+                id: Some(id),
+                label,
+                ..
+            } if id == SERVICES => Some(Entry::Services {
+                title: label.to_string(),
+            }),
+            MenuItem::Submenu {
                 label,
                 enabled,
                 items,
@@ -209,6 +224,7 @@ struct Installed {
     target: Retained<Target>,
     handles: HashMap<u64, MenuHandle>,
     shown: Option<Shown>,
+    name: String,
 }
 
 struct Shown {
@@ -224,90 +240,34 @@ fn text(value: &str) -> Retained<NSString> {
     NSString::from_str(value)
 }
 
-fn app_item(
-    mtm: MainThreadMarker,
-    title: &str,
-    action: objc2::runtime::Sel,
-    key: &str,
-    mask: NSEventModifierFlags,
-) -> Retained<NSMenuItem> {
-    // SAFETY: the selectors are NSApplication's own actions, reached through the responder chain.
-    let item = unsafe {
-        NSMenuItem::initWithTitle_action_keyEquivalent(
-            NSMenuItem::alloc(mtm),
-            &text(title),
-            Some(action),
-            &text(key),
-        )
-    };
-    item.setKeyEquivalentModifierMask(mask);
-    item
+// AppKit's Services and Hide items go before Quit, or last when the app has no Quit, as SwiftUI places them.
+fn app_menu_items(own: Option<&Menu>) -> Vec<MenuItem> {
+    let mut items = own.map_or_else(
+        || vec![ABOUT.item(true), MenuItem::Separator, QUIT.item(true)],
+        |menu| menu.items.clone(),
+    );
+    let quit = items
+        .iter()
+        .position(|item| matches!(item, MenuItem::Action { id, .. } if id == QUIT.id))
+        .unwrap_or(items.len());
+    items.splice(
+        quit..quit,
+        [
+            MenuItem::Separator,
+            MenuItem::submenu(crate::i18n::text!("services"), Vec::new()).with_id(SERVICES),
+            MenuItem::Separator,
+            MenuItem::action(HIDE, ""),
+            MenuItem::action(HIDE_OTHERS, crate::i18n::text!("hide-others")),
+            MenuItem::action(SHOW_ALL, crate::i18n::text!("show-all")),
+            MenuItem::Separator,
+        ],
+    );
+    normalize_separators(&mut items);
+    items
 }
 
-// Items 2 and 3 are Settings… and its separator, shown while the window's menu has `SETTINGS`.
-fn app_menu(
-    mtm: MainThreadMarker,
-    app: &NSApplication,
-    target: &Target,
-    name: &str,
-) -> Retained<NSMenu> {
-    let command = NSEventModifierFlags::Command;
-    let menu = NSMenu::new(mtm);
-    let add = |item: Retained<NSMenuItem>| menu.addItem(&item);
-    add(app_item(
-        mtm,
-        &crate::i18n::text!("about-app", app = name),
-        sel!(orderFrontStandardAboutPanel:),
-        "",
-        command,
-    ));
-    add(NSMenuItem::separatorItem(mtm));
-    let settings = app_item(mtm, SETTINGS.title(), sel!(fire:), ",", command);
-    settings.setTag(1);
-    // SAFETY: `fire:` is `Target`'s action and the target lives in `Installed` as long as the menu.
-    unsafe {
-        settings.setRepresentedObject(Some(&text(SETTINGS.id)));
-        settings.setTarget(Some(target));
-    }
-    add(settings);
-    add(NSMenuItem::separatorItem(mtm));
-    let services = NSMenu::initWithTitle(NSMenu::alloc(mtm), &text(crate::i18n::text!("services")));
-    let item = NSMenuItem::new(mtm);
-    item.setTitle(&text(crate::i18n::text!("services")));
-    item.setSubmenu(Some(&services));
-    app.setServicesMenu(Some(&services));
-    add(item);
-    add(NSMenuItem::separatorItem(mtm));
-    add(app_item(
-        mtm,
-        &crate::i18n::text!("hide-app", app = name),
-        sel!(hide:),
-        "h",
-        command,
-    ));
-    add(app_item(
-        mtm,
-        crate::i18n::text!("hide-others"),
-        sel!(hideOtherApplications:),
-        "h",
-        command | NSEventModifierFlags::Option,
-    ));
-    add(app_item(
-        mtm,
-        crate::i18n::text!("show-all"),
-        sel!(unhideAllApplications:),
-        "",
-        command,
-    ));
-    add(NSMenuItem::separatorItem(mtm));
-    add(app_item(
-        mtm,
-        &crate::i18n::text!("quit-app", app = name),
-        sel!(terminate:),
-        "q",
-        command,
-    ));
-    menu
+fn is_app_menu(menu: &Menu) -> bool {
+    holds(menu, ABOUT.id) || holds(menu, QUIT.id)
 }
 
 // The menu bar names the app after its bundle, as AppKit does, and falls back to the app id.
@@ -319,23 +279,24 @@ fn bundle_name() -> Option<String> {
 }
 
 pub(super) fn install(mtm: MainThreadMarker, app: &NSApplication, name: &str) {
-    let name = bundle_name().unwrap_or_else(|| name.to_owned());
     let main = NSMenu::new(mtm);
     main.setAutoenablesItems(false);
     let target = Target::new(mtm, None);
     let item = NSMenuItem::new(mtm);
-    item.setSubmenu(Some(&app_menu(mtm, app, &target, &name)));
+    let app_menu = NSMenu::new(mtm);
+    item.setSubmenu(Some(&app_menu));
     main.addItem(&item);
     app.setMainMenu(Some(&main));
-    MENU.with(|slot| {
-        *slot.borrow_mut() = Some(Installed {
-            mtm,
-            main,
-            target,
-            handles: HashMap::new(),
-            shown: None,
-        });
-    });
+    let installed = Installed {
+        mtm,
+        main,
+        target,
+        handles: HashMap::new(),
+        shown: None,
+        name: bundle_name().unwrap_or_else(|| name.to_owned()),
+    };
+    apply(&installed, &app_menu, 0, &entries(&app_menu_items(None)));
+    MENU.with(|slot| *slot.borrow_mut() = Some(installed));
 }
 
 fn modifier_mask(key: &KeyEquivalent) -> NSEventModifierFlags {
@@ -358,6 +319,7 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
         } => (title, *enabled, Some(id), key.as_ref(), *state),
         Entry::Submenu { title, enabled, .. } => (title, *enabled, None, None, State::Off),
         Entry::Header { title } => (title, false, None, None, State::Off),
+        Entry::Services { title } => (title, true, None, None, State::Off),
         Entry::Separator => return,
     };
     item.setTitle(&text(title));
@@ -389,11 +351,17 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
         }
         item.setKeyEquivalent(&text(key));
         item.setKeyEquivalentModifierMask(mask);
-        if id.is_some_and(|id| id == HELP.id)
-            && let Some(name) = bundle_name()
-        {
-            item.setTitle(&text(&crate::i18n::text!("help-app", app = name)));
+        if let Some(title) = id.and_then(|id| named(id, &installed.name)) {
+            item.setTitle(&text(&title));
         }
+    }
+    if let Entry::Services { title } = entry {
+        let services = item.submenu().unwrap_or_else(|| {
+            let services = NSMenu::initWithTitle(NSMenu::alloc(installed.mtm), &text(title));
+            item.setSubmenu(Some(&services));
+            services
+        });
+        NSApplication::sharedApplication(installed.mtm).setServicesMenu(Some(&services));
     }
     if let Entry::Submenu { title, items, .. } = entry {
         let submenu = item.submenu().unwrap_or_else(|| {
@@ -405,6 +373,16 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
         submenu.setTitle(&text(title));
         apply(installed, &submenu, 0, items);
     }
+}
+
+fn named(id: &str, app: &str) -> Option<String> {
+    Some(match id {
+        _ if id == HELP.id => crate::i18n::text!("help-app", app = app),
+        _ if id == ABOUT.id => crate::i18n::text!("about-app", app = app),
+        _ if id == QUIT.id => crate::i18n::text!("quit-app", app = app),
+        HIDE => crate::i18n::text!("hide-app", app = app),
+        _ => return None,
+    })
 }
 
 // AppKit serves these as a Swift app's: it validates them, adds its alternates and tiling items next to them, and retitles full screen.
@@ -423,6 +401,15 @@ fn native(
         _ if id == ZOOM.id => Some((sel!(performZoom:), "", none)),
         _ if id == BRING_ALL_TO_FRONT.id => Some((sel!(arrangeInFront:), "", none)),
         _ if id == HELP.id && !enabled => Some((sel!(showHelp:), "?", command)),
+        _ if id == ABOUT.id => Some((sel!(orderFrontStandardAboutPanel:), "", none)),
+        _ if id == QUIT.id => Some((sel!(terminate:), "q", command)),
+        HIDE => Some((sel!(hide:), "h", command)),
+        HIDE_OTHERS => Some((
+            sel!(hideOtherApplications:),
+            "h",
+            command | NSEventModifierFlags::Option,
+        )),
+        SHOW_ALL => Some((sel!(unhideAllApplications:), "", none)),
         _ => None,
     }
 }
@@ -430,7 +417,7 @@ fn native(
 fn same_kind(item: &NSMenuItem, entry: &Entry) -> bool {
     match entry {
         Entry::Separator => item.isSeparatorItem(),
-        Entry::Submenu { .. } => item.hasSubmenu(),
+        Entry::Submenu { .. } | Entry::Services { .. } => item.hasSubmenu(),
         Entry::Action { .. } | Entry::Header { .. } => {
             !item.isSeparatorItem() && !item.hasSubmenu()
         }
@@ -470,13 +457,13 @@ fn show_in(installed: &mut Installed, owner: u64) {
         return;
     };
     let (menu, revision) = handle.snapshot();
-    let settings = menu.menus.iter().flat_map(|menu| &menu.items).any(
-        |item| matches!(item, MenuItem::Action { id, enabled: true, .. } if id == SETTINGS.id),
-    );
+    let app_entries = entries(&app_menu_items(
+        menu.menus.iter().find(|menu| is_app_menu(menu)),
+    ));
     let menus: Vec<&Menu> = menu
         .menus
         .iter()
-        .filter(|menu| !holds(menu, QUIT.id))
+        .filter(|menu| !is_app_menu(menu))
         .collect();
     let entries: Vec<Entry> = menus
         .iter()
@@ -494,11 +481,7 @@ fn show_in(installed: &mut Installed, owner: u64) {
             .and_then(|item| item.submenu())
     };
     if let Some(app_menu) = submenu(0) {
-        for index in [2, 3] {
-            if let Some(item) = app_menu.itemAtIndex(index) {
-                item.setHidden(!settings);
-            }
-        }
+        apply(installed, &app_menu, 0, &app_entries);
     }
     // AppKit adds its tiling items to the menu it knows as Window, and the search field to Help.
     let app = NSApplication::sharedApplication(installed.mtm);
@@ -526,6 +509,7 @@ pub(super) fn status_menu(
         target: target.clone(),
         handles: HashMap::new(),
         shown: None,
+        name: String::new(),
     };
     apply(&installed, &main, 0, &entries(items));
     main

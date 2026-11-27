@@ -3,6 +3,8 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use torin::prelude::{Alignment, Content, Direction, Gaps, Size};
 
+use ctdesign::COLLECTION;
+
 use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{control_state, track_modifiers, use_held_modifiers, use_interaction};
 use crate::style::text;
@@ -14,6 +16,7 @@ pub struct CollectionView {
     label: Cow<'static, str>,
     items: Vec<(Element, Cow<'static, str>)>,
     selection: Option<State<Vec<usize>>>,
+    primary_action: Option<Callback<Vec<usize>, ()>>,
     style: Theme,
     overrides: Overrides,
 }
@@ -24,6 +27,7 @@ impl CollectionView {
             label: label.into(),
             items: Vec::new(),
             selection: None,
+            primary_action: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
@@ -44,6 +48,12 @@ impl CollectionView {
 
     pub fn selection(mut self, selection: State<Vec<usize>>) -> Self {
         self.selection = Some(selection);
+        self
+    }
+
+    /// Runs on a double click of an item with the selection, or only that item without `.selection`.
+    pub fn primary_action(mut self, action: impl Into<Callback<Vec<usize>, ()>>) -> Self {
+        self.primary_action = Some(action.into());
         self
     }
 }
@@ -83,7 +93,14 @@ impl Component for CollectionView {
         let tiles = self.items.iter().enumerate().map(|(index, (icon, name))| {
             let selection = self.selection;
             let is_selected = chosen.contains(&index);
+            let on_open = self.primary_action.clone().map(|action| {
+                Callback::new(move |()| {
+                    action
+                        .call(selection.map_or_else(|| vec![index], |chosen| chosen.peek().clone()))
+                })
+            });
             Tile {
+                on_open,
                 icon: icon.clone(),
                 name: name.clone(),
                 selected: is_selected,
@@ -118,6 +135,7 @@ struct Tile {
     name: Cow<'static, str>,
     selected: bool,
     on_press: Callback<(), ()>,
+    on_open: Option<Callback<(), ()>>,
     style: Theme,
 }
 
@@ -129,6 +147,7 @@ impl Component for Tile {
         let paints = Paints::current(state);
         let selected = self.selected;
         let on_press = self.on_press.clone();
+        let on_open = self.on_open.clone();
         let (icon_background, label_background, label) = if selected {
             (
                 &style.selected_icon_background,
@@ -163,6 +182,13 @@ impl Component for Tile {
             .spacing(style.label_spacing)
             .corner_radius(radius)
             .on_press(move |_| on_press.call(()))
+            .map(on_open, |tile, on_open| {
+                tile.on_mouse_down(move |event: Event<MouseEventData>| {
+                    if EventsCombos::<()>::pressed(event.global_location).is_double() {
+                        on_open.call(());
+                    }
+                })
+            })
             .child(
                 rect()
                     .width(Size::px(style.icon_size))
@@ -182,11 +208,18 @@ impl Component for Tile {
                     ))
                     .corner_radius(label_radius)
                     .painted(&paints, label_background)
-                    .child(text(
-                        self.name.clone(),
-                        style.font,
-                        paints.color(label.resolve(state)),
-                    )),
+                    .child(
+                        text(
+                            self.name.clone(),
+                            style.font,
+                            paints.color(label.resolve(state)),
+                        )
+                        .max_width(Size::px(
+                            style.tile_width - 2.0 * (style.padding + style.label_padding_x),
+                        ))
+                        .max_lines(COLLECTION.label_lines as usize)
+                        .text_overflow(TextOverflow::Ellipsis),
+                    ),
             );
         interaction.focus_ring(tile, radius.top_left())
     }

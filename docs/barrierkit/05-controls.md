@@ -340,7 +340,7 @@ as a popover menu below the button.
 
 | Item | Build | Reports |
 |---|---|---|
-| `MenuButton` | `MenuButton::new(label, items)`, `MenuButton::system_image(label, Symbol, items)` (only the symbol, borderless, like the «⋯» of a list row, lit under the pointer like `PopUpButton`; `label` names it for screen readers), `.label_style(LabelStyle::TitleAndIcon)` (the symbol before the label, on the bezel), `.style(\|s\| ..)` | `.on_activate(\|id: String\| ..)` |
+| `MenuButton` | `MenuButton::new(label, items)`, `MenuButton::system_image(label, Symbol, items)` (only the symbol, borderless, like the «⋯» of a list row, lit under the pointer like `PopUpButton`; `label` names it for screen readers), `.label_style(LabelStyle::TitleAndIcon)` (the symbol before the label, on the bezel), `.menu_indicator(Visibility::Visible)` (the chevron after the symbol alone, as a toolbar `Menu`), `.style(\|s\| ..)`. In a `Titlebar` it takes the toolbar's height, symbol size and ink, as an `IconButton` there | `.on_activate(\|id: String\| ..)` |
 | `ComboButton` | `ComboButton::new(label, items)`, `.style(\|s\| ..)` | `.on_press(\|_\| ..)` for the label, `.on_activate(\|id: String\| ..)` for the menu |
 | `HelpLink` | `HelpLink::new()`, `.style(\|s\| ..)` | `.on_press(\|_\| ..)` |
 | `ControlGroup` | `ControlGroup::new(label)`, `.child(..)`, `.style(\|s\| ..)` | — (its children report) |

@@ -1269,6 +1269,7 @@ pub struct CollectionMetrics {
     pub gap: f32,
     pub radius: f32,
     pub selection: f32,
+    pub label_lines: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

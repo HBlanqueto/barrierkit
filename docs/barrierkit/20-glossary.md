@@ -1024,6 +1024,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `buttons::MenuButton` | struct | `Menu` | `≈ NSPopUpButton` | ≈ `UIButton.showsMenuAsPrimaryAction` | Button with a chevron that opens an action menu (pull-down) | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::system_image` | function | `Menu(_:systemImage:)` | — | `UIMenu` | A menu button that shows only a symbol | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::label_style` | method | `.labelStyle(_:)` | — | — | Shows the symbol alone or before the label | [5](05-controls.md#menu-buttons) |
+| `buttons::MenuButton::menu_indicator` | method | `.menuIndicator(_:)` | — | — | `Visible` draws the down chevron after an icon-only label, as a toolbar `Menu` | [5](05-controls.md#menu-buttons) |
 | `buttons::LabelStyle` | enum | `LabelStyle` (`.iconOnly`, `.titleAndIcon`) | — | — | How a menu button with a symbol shows it | [5](05-controls.md#menu-buttons) |
 | `buttons::ComboButton` | struct | `≈ Menu` | `NSComboButton` | ≈ `UIButton` | Main action plus a chevron that opens a menu | [5](05-controls.md#menu-buttons) |
 | `buttons::HelpLink` | struct | `HelpLink` | `≈ NSButton.BezelStyle.helpButton` | — | Round "?" help button | [5](05-controls.md#menu-buttons) |
@@ -1467,6 +1468,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::table::toggle_column` | fn | — | — | — | Hides or shows a column, keeping at least one visible | [11](11-views.md#table-helpers) |
 | `views::collection::CollectionView` | struct | ≈ `LazyVGrid` | `NSCollectionView` | `UICollectionView` | A wrapping grid of icon tiles with names and multiple selection | [11](11-views.md#collectionview) |
 | `views::collection::CollectionView::item`, `selection` | method | `ForEach` in a `LazyVGrid`, `List(selection:)` | `NSCollectionView.selectionIndexPaths` | `UICollectionView.indexPathsForSelectedItems` | Adds a tile with an icon and a name; the `State` of the selected indexes | [11](11-views.md#collectionview) |
+| `views::collection::CollectionView::primary_action`, `views::table::Table::primary_action` | method | `contextMenu(forSelectionType:menu:primaryAction:)` | `NSTableView.doubleAction` | ≈ `UICollectionViewDelegate.collectionView(_:performPrimaryActionForItemAt:)` | Runs on a double click of an item or row, with the selection | [11](11-views.md#collectionview) |
 | `views::collection::select` | fn | — | — | — | Click selection rule: plain, Ctrl/Super toggle, Shift range | [11](11-views.md#select) |
 | `views::tree::TreeNode` | struct | — | ≈ `NSTreeNode` | — | A node with title, optional icon and children | [11](11-views.md#treenode) |
 | `views::tree::TreeNode::icon`, `child` | method | the children of `OutlineGroup` | `NSTreeNode.children` | — | The symbol before the title, and a node added under this one | [11](11-views.md#treenode) |
@@ -1559,7 +1561,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `app::use_dismiss_window` | fn | `EnvironmentValues.dismissWindow` | — | `UIApplication.requestSceneSessionDestruction(_:options:errorHandler:)` | Hook that returns the `DismissWindowAction` | [8](08-windows.md#scenes) |
 | `app::Commands` | struct | `Commands`, `TextEditingCommands` | `NSApplication.mainMenu` | `UIMenuBuilder`, `UIMenu.Identifier.edit` | The standard menus of the app; `.menu`, `.group`, `.text_editing` | [13](13-app.md#standard-menus) |
 | `app::CommandGroup` | struct | `CommandGroup` | — | `UIMenuBuilder` | Items placed before, after or in place of a standard group | [13](13-app.md#standard-menus) |
-| `app::CommandGroupPlacement` | enum | `CommandGroupPlacement` | — | `UIMenu.Identifier` | The standard groups: `AppInfo`, `AppSettings`, `AppTermination`, `NewItem`, `SaveItem`, `UndoRedo`, `Pasteboard`, `TextEditing`, `WindowSize`, `SingleWindowList`, `WindowArrangement`, `WindowList`, `Help` | [13](13-app.md#standard-menus) |
+| `app::CommandGroupPlacement` | enum | `CommandGroupPlacement` | — | `UIMenu.Identifier` | The standard groups: `AppInfo`, `AppSettings`, `AppTermination`, `NewItem`, `SaveItem`, `UndoRedo`, `Pasteboard`, `TextEditing`, `Toolbar` (the View menu), `WindowSize`, `SingleWindowList`, `WindowArrangement`, `WindowList`, `Help` | [13](13-app.md#standard-menus) |
 
 ## Actions and shortcuts
 

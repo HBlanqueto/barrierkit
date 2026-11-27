@@ -654,7 +654,8 @@
       "icon": 48,
       "gap": 6,
       "radius": 10,
-      "selection": 0.1
+      "selection": 0.1,
+      "label-lines": 2
     },
     "split-panes": {
       "divider": 1,

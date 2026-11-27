@@ -168,7 +168,7 @@ The menus, in order, and the groups you can place items in:
 | the app name | `AppInfo`, `AppSettings`, `AppTermination` | About *App*, Settings…, Quit *App* |
 | File | `NewItem`, `SaveItem` | New Window, Close |
 | Edit | `UndoRedo`, `Pasteboard`, `TextEditing` | Undo, Redo; Cut, Copy, Paste, Delete, Select All; Find ▸ (only with `.text_editing()`) |
-| View | | Enter Full Screen |
+| View | `Toolbar` | Enter Full Screen |
 | your `.menu(..)` menus | | |
 | Window | `WindowSize`, `SingleWindowList`, `WindowArrangement`, `WindowList` | Minimize, Zoom; one item per `Window` scene; Bring All to Front; one item per open window |
 | Help | `Help` | *App* Help |
@@ -203,8 +203,11 @@ Otherwise they reach the app's `use_menu_action`. The kit routes no other
 command to the focused view ([ADR 0085](../decisions.md)), so Delete, Find and
 Help start disabled until the app serves them.
 
-On macOS the menus are AppKit's: the app menu carries the bundle name,
-Settings… and Services; Enter Full Screen, Minimize, Zoom, Bring All to Front
+On macOS the menus are AppKit's: the app menu carries the bundle name and the
+items of the app's first menu (About, Settings…, the app's own items, Quit),
+and AppKit's Services, Hide, Hide Others and Show All go right before Quit, or
+last when `.group(CommandGroup::replacing(AppTermination, vec![]))` removes it,
+as Finder's menu has no Quit; Enter Full Screen, Minimize, Zoom, Bring All to Front
 and a Help the app does not serve are AppKit's own items, so AppKit adds Fill,
 Center, Move & Resize and Full Screen Tile to Window and a search field to Help
 (ADR 0115).

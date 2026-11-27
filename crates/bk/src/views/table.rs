@@ -91,6 +91,7 @@ pub struct Table {
     pub(crate) list_rows: ListRows,
     sort_order: Option<State<Option<SortOrder>>>,
     selection: Option<State<Vec<usize>>>,
+    primary_action: Option<Callback<Vec<usize>, ()>>,
     pub(crate) offset: usize,
     pub(crate) scrolled_outside: bool,
     icons: Vec<Symbol>,
@@ -113,6 +114,7 @@ impl Table {
             list_rows: ListRows::default(),
             sort_order: None,
             selection: None,
+            primary_action: None,
             offset: 0,
             scrolled_outside: false,
             icons: Vec::new(),
@@ -155,6 +157,12 @@ impl Table {
 
     pub fn selection(mut self, selection: State<Vec<usize>>) -> Self {
         self.selection = Some(selection);
+        self
+    }
+
+    /// Runs on a double click of a row with the selection, or only that row without `.selection`.
+    pub fn primary_action(mut self, action: impl Into<Callback<Vec<usize>, ()>>) -> Self {
+        self.primary_action = Some(action.into());
         self
     }
 
@@ -561,11 +569,20 @@ impl Component for Table {
             }
             None => ItemSize::from(row_height),
         };
+        let selection = self.selection;
+        let offset = self.offset;
+        let on_open = self.primary_action.clone().map(|action| {
+            Callback::new(move |index: usize| {
+                action.call(
+                    selection.map_or_else(|| vec![offset + index], |chosen| chosen.peek().clone()),
+                )
+            })
+        });
         let data = (
             self.rows.clone(),
             self.cells.clone(),
             (selected.clone(), chosen),
-            on_select.clone(),
+            (on_select.clone(), on_open),
             looks,
             metrics,
             shown.clone(),
@@ -614,7 +631,7 @@ impl Component for Table {
                 rows,
                 views,
                 (selected, chosen),
-                on_select,
+                (on_select, on_open),
                 looks,
                 metrics,
                 shown,
@@ -729,6 +746,13 @@ impl Component for Table {
                         let (fill, (before, after)) = separator;
                         row_divider(fill.clone(), *before, *after)
                     }))
+                    .map(on_open.clone(), |row, on_open| {
+                        row.on_mouse_down(move |event: Event<MouseEventData>| {
+                            if EventsCombos::<()>::pressed(event.global_location).is_double() {
+                                on_open.call(index);
+                            }
+                        })
+                    })
                     .on_press(move |_| {
                         let mut clicked = clicked;
                         clicked.set(Some(index));

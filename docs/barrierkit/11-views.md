@@ -363,6 +363,7 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.sort_order(State<Option<SortOrder>>)` | Shows the arrow on the sorted column; a click on a header writes the [`SortOrder`](#sortorder) the user asks for |
 | `.selection(State<Vec<usize>>)` | The selected rows; a click writes them. Without it rows do not select |
 | `.icons(Vec<Symbol>)` | One symbol per row, drawn before the title of the first column: an icon cell |
+| `.primary_action(\|rows: Vec<usize>\| ..)` | Runs on a double click of a row, with the selection, or that row alone without `.selection`, like `NSTableView.doubleAction` |
 | `.scroll_bar(bool)` | `false` hides the scroll bar, like `hasVerticalScroller = false` |
 
 1. A click on a header asks for a new order with
@@ -553,8 +554,10 @@ CollectionView::new("Documents")
 | `CollectionView::new(label)` | An empty grid; `label` names it for accessibility |
 | `.item(icon, name)` | A `COLLECTION.tile` (92) wide tile with a 48 icon area |
 | `.selection(State<Vec<usize>>)` | The selected items; a click writes them. Without it items do not select |
+| `.primary_action(\|items: Vec<usize>\| ..)` | Runs on a double click of an item, with the selection, or that item alone without `.selection`; SwiftUI's `primaryAction`, without Return |
 
-Clicks select as in [`Table`](#table). A plain click on an item already
+Clicks select as in [`Table`](#table). A name wraps to `COLLECTION.label_lines`
+(2) lines inside the tile, as `NSCollectionView` and Finder wrap it. A plain click on an item already
 selected writes nothing.
 
 ### `select`

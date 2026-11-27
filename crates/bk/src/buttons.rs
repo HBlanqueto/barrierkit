@@ -1,4 +1,3 @@
-use ctdesign::SYMBOL;
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
@@ -19,6 +18,7 @@ use crate::styles::{
     Theme, resolve,
 };
 use crate::symbol::{Symbol, stroked_symbol, symbol};
+use crate::views::table::Visibility;
 
 pub(crate) fn open_menu_below(
     items: Vec<MenuItem>,
@@ -49,6 +49,7 @@ pub struct MenuButton {
     label: Cow<'static, str>,
     image: Option<Symbol>,
     label_style: LabelStyle,
+    menu_indicator: Visibility,
     items: Vec<MenuItem>,
     on_activate: Option<Callback<String, ()>>,
     style: Theme,
@@ -61,6 +62,7 @@ impl MenuButton {
             label: label.into(),
             image: None,
             label_style: LabelStyle::IconOnly,
+            menu_indicator: Visibility::Automatic,
             items,
             on_activate: None,
             style: Theme::tengen(),
@@ -89,6 +91,12 @@ impl MenuButton {
         self
     }
 
+    /// `Visible` adds the chevron after an icon-only label, as a toolbar `Menu` shows it; a titled button always has it.
+    pub fn menu_indicator(mut self, visibility: Visibility) -> Self {
+        self.menu_indicator = visibility;
+        self
+    }
+
     pub fn on_activate(mut self, callback: impl Into<Callback<String, ()>>) -> Self {
         self.on_activate = Some(callback.into());
         self
@@ -108,6 +116,7 @@ impl Component for MenuButton {
         let items = self.items.clone();
         let on_activate = self.on_activate.clone();
         let icon_only = self.image.is_some() && self.label_style == LabelStyle::IconOnly;
+        let indicator = icon_only && self.menu_indicator == Visibility::Visible;
         let radius = style
             .shape
             .corner_radius(style.height, style.height, ambient());
@@ -128,7 +137,10 @@ impl Component for MenuButton {
             })
             .maybe(icon_only, |button| {
                 button
-                    .width(Size::px(style.height))
+                    .maybe(!indicator, |button| button.width(Size::px(style.height)))
+                    .maybe(indicator, |button| {
+                        button.padding(Gaps::new(0.0, style.padding_x, 0.0, style.padding_x))
+                    })
                     .main_align(Alignment::Center)
                     .painted(&paints, &style.icon_only_background)
             })
@@ -145,7 +157,14 @@ impl Component for MenuButton {
             .map(self.image.filter(|_| icon_only), |button, image| {
                 button.child(symbol(
                     image,
-                    SYMBOL.grid,
+                    style.icon_size,
+                    paints.color(style.chevron.resolve(state)),
+                ))
+            })
+            .maybe(indicator, |button| {
+                button.child(symbol(
+                    Symbol::ChevronDown,
+                    style.chevron_size,
                     paints.color(style.chevron.resolve(state)),
                 ))
             })

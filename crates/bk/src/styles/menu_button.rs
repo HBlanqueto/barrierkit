@@ -1,4 +1,4 @@
-use ctdesign::{BODY, BUTTON, Font, SETTINGS, SPACE_1};
+use ctdesign::{BODY, BUTTON, Font, ICON_BUTTON, SETTINGS, SPACE_1, SYMBOL, TOOLGROUP};
 
 use crate::styles::button::continuous_rounded;
 use crate::styles::{
@@ -10,8 +10,10 @@ use crate::styles::{
 /// a `MenuButtonStyle`.
 #[derive(Clone, Debug)]
 pub struct MenuButtonStyle {
-    /// Tengen: `BUTTON.height`.
+    /// Tengen: `BUTTON.height`; in a toolbar `TOOLGROUP.height`, as an `IconButton` there.
     pub height: f32,
+    /// Tengen: `SYMBOL.grid`; in a toolbar `ICON_BUTTON.toolbar_icon`. The symbol of an `IconOnly` button.
+    pub icon_size: f32,
     /// Tengen: `BUTTON.padding_x`.
     pub padding_x: f32,
     /// Tengen: `SPACE_1`.
@@ -27,7 +29,7 @@ pub struct MenuButtonStyle {
     pub icon_only_background: StateValue<ShapeStyle>,
     /// Tengen: `Role(Label)`.
     pub label: StateValue<ShapeStyle>,
-    /// Tengen: `Role(SecondaryLabel)`.
+    /// Tengen: `Role(SecondaryLabel)`; in a toolbar `Role(Label)`. Also the symbol of an `IconOnly` button.
     pub chevron: StateValue<ShapeStyle>,
     /// Tengen: `None`.
     pub border: Option<(ShapeStyle, f32)>,
@@ -41,8 +43,18 @@ pub struct MenuButtonStyle {
 
 impl ControlStyle for MenuButtonStyle {
     fn tengen() -> Self {
+        let toolbar = crate::compact::toolbar_style().is_some();
         Self {
-            height: BUTTON.height,
+            height: if toolbar {
+                TOOLGROUP.height as f32
+            } else {
+                BUTTON.height
+            },
+            icon_size: if toolbar {
+                ICON_BUTTON.toolbar_icon
+            } else {
+                SYMBOL.grid
+            },
             padding_x: BUTTON.padding_x,
             chevron_gap: SPACE_1,
             chevron_size: SETTINGS.dropdown_chevron_glyph as f32,
@@ -52,7 +64,11 @@ impl ControlStyle for MenuButtonStyle {
             icon_only_background: StateValue::new(ShapeStyle::Clear)
                 .pressed(ShapeStyle::Color(pressed_palette().bezel)),
             label: StateValue::new(ShapeStyle::Role(Role::Label)),
-            chevron: StateValue::new(ShapeStyle::Role(Role::SecondaryLabel)),
+            chevron: StateValue::new(ShapeStyle::Role(if toolbar {
+                Role::Label
+            } else {
+                Role::SecondaryLabel
+            })),
             border: None,
             shadows: Vec::new(),
             opacity: 1.0,

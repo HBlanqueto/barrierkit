@@ -74,6 +74,7 @@ pub enum CommandGroupPlacement {
     UndoRedo,
     Pasteboard,
     TextEditing,
+    Toolbar,
     WindowSize,
     SingleWindowList,
     WindowArrangement,
@@ -167,10 +168,12 @@ impl Commands {
                 text!("menu-edit"),
                 group(&[UndoRedo, Pasteboard, TextEditing]),
             ),
-            Menu::new(
-                text!("menu-view"),
-                vec![TOGGLE_FULL_SCREEN.item(layout.zoom)],
-            ),
+            Menu::new(text!("menu-view"), {
+                let mut items = group(&[Toolbar]);
+                items.extend([MenuItem::Separator, TOGGLE_FULL_SCREEN.item(layout.zoom)]);
+                normalize_separators(&mut items);
+                items
+            }),
         ];
         menus.extend(self.menus.iter().cloned());
         menus.push(Menu::new(text!("menu-window"), self.window_items(layout)));
@@ -261,7 +264,7 @@ fn standard_group(
             .map(|action| action.item(false))
             .collect(),
         )],
-        TextEditing => Vec::new(),
+        TextEditing | Toolbar => Vec::new(),
         WindowSize => vec![MINIMIZE.item(true), ZOOM.item(layout.zoom)],
         SingleWindowList => layout
             .window_scenes
