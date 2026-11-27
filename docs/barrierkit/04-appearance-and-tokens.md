@@ -190,7 +190,7 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 | Navigation | `ChevronRight`, `ChevronLeft`, `ChevronUp`, `ChevronDown`, `ChevronUpDown`, `ChevronDoubleRight`, `GoBackward`, `GoForward` |
 | Actions | `MagnifyingGlass`, `XMark`, `Plus`, `Minus`, `Ellipsis`, `Checkmark`, `Expand`, `QuestionMark` |
 | Media | `Play`, `Pause`, `Shuffle`, `ChevronLeftForwardSlashChevronRight`, `Backward`, `Forward`, `SpeakerWave`, `Captions`, `Film`, `Tv` |
-| Layout | `ListBullet`, `SquareGrid`, `SlidersVertical`, `SidebarLeft` |
+| Layout | `ListBullet`, `SquareGrid`, `SquareGrid3x1BelowLineGrid1x2`, `SlidersVertical`, `SidebarLeft` |
 | Places and things | `House`, `Folder`, `Document`, `Star`, `StarFill`, `Clock`, `Bookmark`, `CircleHalf`, `Accessibility`, `Display`, `MenubarDockRectangle`, `Photo`, `Flower`, `Moon`, `Bell`, `Bed`, `Person`, `Briefcase`, `Printer`, `Phone`, `SquareOnSquare`, `Keyboard` |
 | Connections and power | `Wifi`, `Bluetooth`, `Network`, `Vpn`, `Lock`, `Bolt`, `Battery` |
 | Row actions | `EllipsisCircle` |

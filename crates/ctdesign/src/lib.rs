@@ -801,6 +801,7 @@ pub struct IconButtonMetrics {
     pub icon: f32,
     pub toolbar_icon: f32,
     pub toolbar_stroke: f32,
+    pub toolbar_popup_chevron: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1407,6 +1408,7 @@ pub struct SidebarMetrics {
     pub item_icon: u32,
     pub item_glyph: f32,
     pub item_glyph_stroke: f32,
+    pub item_eject_glyph: f32,
     pub app_icon: u32,
     pub item_tile_radius: f32,
     pub section_height: u32,

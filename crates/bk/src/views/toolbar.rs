@@ -4,6 +4,7 @@ use torin::prelude::{Alignment, Direction, Size};
 
 use crate::compact::IconButton;
 use crate::controls::ToolGroup;
+use crate::menu::MenuItem;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolbarItemPlacement {
@@ -17,8 +18,9 @@ pub enum ToolbarItemPlacement {
 #[derive(Clone, PartialEq)]
 pub struct ToolbarItem {
     placement: ToolbarItemPlacement,
-    view: Element,
+    pub(crate) view: Element,
     bare_button: bool,
+    pub(crate) menu_form: Option<(Vec<MenuItem>, Callback<String, ()>)>,
 }
 
 impl ToolbarItem {
@@ -27,7 +29,23 @@ impl ToolbarItem {
             placement,
             view: view.into_element(),
             bare_button: TypeId::of::<V>() == TypeId::of::<IconButton>(),
+            menu_form: None,
         }
+    }
+
+    /// `NSToolbarItem.menuFormRepresentation`: when the unified bar runs out of room, items with one leave it right to left for its «»» menu, as these rows (one per control of a group); the chosen id goes to `on_activate`.
+    pub fn menu_form(
+        mut self,
+        rows: Vec<MenuItem>,
+        on_activate: impl Into<Callback<String, ()>>,
+    ) -> Self {
+        self.menu_form = Some((rows, on_activate.into()));
+        self.bare_button = false;
+        self
+    }
+
+    pub(crate) fn with_view(self, view: Element) -> Self {
+        Self { view, ..self }
     }
 }
 

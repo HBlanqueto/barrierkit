@@ -14,12 +14,14 @@ pub struct MenuButtonStyle {
     pub height: f32,
     /// Tengen: `SYMBOL.grid`; in a toolbar `ICON_BUTTON.toolbar_icon`. The symbol of an `IconOnly` button.
     pub icon_size: f32,
-    /// Tengen: `BUTTON.padding_x`.
+    /// Tengen: `BUTTON.padding_x`; in a toolbar none, as its `ToolGroup` slot sets the room.
     pub padding_x: f32,
-    /// Tengen: `SPACE_1`.
+    /// Tengen: `SPACE_1`; in a toolbar none, as Finder's view and group items.
     pub chevron_gap: f32,
     /// Tengen: `SETTINGS.dropdown_chevron_glyph`.
     pub chevron_size: f32,
+    /// Tengen: `ICON_BUTTON.toolbar_popup_chevron`, the up-and-down chevron of a button that does not pull down.
+    pub popup_chevron_size: f32,
     /// Tengen: `RoundedRectangle { radius: BUTTON.radius, style: Continuous }`.
     pub shape: Shape,
     /// Tengen: `Role(ControlBackground)`, pressed `Color(PressedPalette.bezel)`.
@@ -55,9 +57,10 @@ impl ControlStyle for MenuButtonStyle {
             } else {
                 SYMBOL.grid
             },
-            padding_x: BUTTON.padding_x,
-            chevron_gap: SPACE_1,
+            padding_x: if toolbar { 0.0 } else { BUTTON.padding_x },
+            chevron_gap: if toolbar { 0.0 } else { SPACE_1 },
             chevron_size: SETTINGS.dropdown_chevron_glyph as f32,
+            popup_chevron_size: ICON_BUTTON.toolbar_popup_chevron,
             shape: continuous_rounded(BUTTON.radius),
             background: StateValue::new(ShapeStyle::Role(Role::ControlBackground))
                 .pressed(ShapeStyle::Color(pressed_palette().bezel)),

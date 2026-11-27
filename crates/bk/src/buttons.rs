@@ -50,6 +50,7 @@ pub struct MenuButton {
     image: Option<Symbol>,
     label_style: LabelStyle,
     menu_indicator: Visibility,
+    pulls_down: bool,
     items: Vec<MenuItem>,
     on_activate: Option<Callback<String, ()>>,
     style: Theme,
@@ -63,6 +64,7 @@ impl MenuButton {
             image: None,
             label_style: LabelStyle::IconOnly,
             menu_indicator: Visibility::Automatic,
+            pulls_down: true,
             items,
             on_activate: None,
             style: Theme::tengen(),
@@ -94,6 +96,12 @@ impl MenuButton {
     /// `Visible` adds the chevron after an icon-only label, as a toolbar `Menu` shows it; a titled button always has it.
     pub fn menu_indicator(mut self, visibility: Visibility) -> Self {
         self.menu_indicator = visibility;
+        self
+    }
+
+    /// `false` makes it a pop-up, as Finder's view item: its indicator is the up-and-down chevron.
+    pub fn pulls_down(mut self, pulls_down: bool) -> Self {
+        self.pulls_down = pulls_down;
         self
     }
 
@@ -162,9 +170,14 @@ impl Component for MenuButton {
                 ))
             })
             .maybe(indicator, |button| {
+                let (indicator, size) = if self.pulls_down {
+                    (Symbol::ChevronDown, style.chevron_size)
+                } else {
+                    (Symbol::ChevronUpDown, style.popup_chevron_size)
+                };
                 button.child(symbol(
-                    Symbol::ChevronDown,
-                    style.chevron_size,
+                    indicator,
+                    size,
                     paints.color(style.chevron.resolve(state)),
                 ))
             })

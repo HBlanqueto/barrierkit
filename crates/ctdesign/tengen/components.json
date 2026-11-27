@@ -63,7 +63,8 @@
       "radius": "radius.sm",
       "icon": 16,
       "toolbar-icon": 21,
-      "toolbar-stroke": 1.3
+      "toolbar-stroke": 1.3,
+      "toolbar-popup-chevron": 16
     },
     "toolbar-search-width": 325,
     "gauge": {
@@ -899,6 +900,7 @@
       },
       "titlebar": {
         "padding-x": 10,
+        "title-min-width": 160,
         "expanded-title": {"height": 28, "gap": 15, "toolbar-bottom": 8},
         "toolbar-start": {"unified": 16, "compact": 22, "expanded": 11},
         "fullscreen-start": {"unified": 22, "compact": 14, "expanded": 11},
@@ -967,6 +969,7 @@
           "icon": 16,
           "glyph": 21,
           "glyph-stroke": 1.4,
+          "eject-glyph": 13.5,
           "app-icon": 20,
           "tile-radius": 4.5,
           "ink": "sidebar-ink",

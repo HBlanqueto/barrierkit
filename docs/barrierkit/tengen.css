@@ -240,6 +240,7 @@
   --bk-icon-button-icon: 16;
   --bk-icon-button-toolbar-icon: 21;
   --bk-icon-button-toolbar-stroke: 1.3;
+  --bk-icon-button-toolbar-popup-chevron: 16;
   --bk-toolbar-search-width: 325;
   --bk-gauge-size: 44;
   --bk-gauge-stroke: 4;
@@ -1335,6 +1336,7 @@
   --bk-window-traffic-lights-glyphs-zoom-exit-triangles-0: 7 7 7 2 2 7;
   --bk-window-traffic-lights-glyphs-zoom-exit-triangles-1: 7 7 12 7 7 12;
   --bk-window-titlebar-padding-x: 10;
+  --bk-window-titlebar-title-min-width: 160;
   --bk-window-titlebar-expanded-title-height: 28;
   --bk-window-titlebar-expanded-title-gap: 15;
   --bk-window-titlebar-expanded-title-toolbar-bottom: 8;
@@ -1409,6 +1411,7 @@
   --bk-window-sidebar-item-icon: 16;
   --bk-window-sidebar-item-glyph: 21;
   --bk-window-sidebar-item-glyph-stroke: 1.4;
+  --bk-window-sidebar-item-eject-glyph: 13.5;
   --bk-window-sidebar-item-app-icon: 20;
   --bk-window-sidebar-item-tile-radius: 4.5;
   --bk-window-sidebar-item-ink: var(--bk-sidebar-ink);

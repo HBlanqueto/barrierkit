@@ -308,8 +308,14 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
 - Items in a zone are `sidebar_padding_x` apart. A `.left` view comes first in
   the left zone and replaces the sidebar toggle.
 - A bar with toolbar items is the unified one.
-- There is no overflow: the bar does not measure its items, so items that do
-  not fit are clipped, not moved to a menu.
+- Overflow, as Finder: `ToolbarItem::menu_form(rows, on_activate)` (AppKit's
+  `menuFormRepresentation`) lets an item leave the unified bar. When the title
+  would get narrower than `TITLEBAR_TITLE_MIN_WIDTH` (160, measured in Finder
+  on macOS 27.2), those items leave from the right, one per layout pass, and a
+  «»» `MenuButton` in a glass circle takes the place of the first one. Its menu
+  lists their rows in toolbar order and sends the chosen id to the item's
+  `on_activate`. An item comes back when it fits again. Items without a menu
+  form, the `.left` view and the `Navigation` items never leave.
 - macOS 27.2 (probe `toolbarplace`, 2026-11-22): `.navigation` items follow the
   sidebar toggle before the inline title, `.principal` and `.status` items sit
   in the center, and `.primaryAction` and `.automatic` items trail in the order

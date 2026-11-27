@@ -444,6 +444,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `traffic::TrafficLights::style` | method | — | — | — | Changes the style of one set of traffic lights | [Styles](../../crates/bk/src/styles/traffic_lights.rs) |
 | `sidebar::Sidebar::style` | method | — | — | — | Changes the style of one sidebar | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarItem::style` | method | — | — | — | Changes the style of one sidebar row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
+| `sidebar::SidebarItem::on_eject` | method | — | — | — | Finder's eject button at the row's end | [10](10-sidebar.md#sidebaritem) |
 | `sidebar::SidebarSection::style` | method | — | — | — | Changes the style of one sidebar section | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarAccount::style` | method | — | — | — | Changes the style of one account row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SymbolTile::style` | method | — | — | — | Builds the tile again with a style override | [Styles](../../crates/bk/src/styles/sidebar.rs) |
@@ -488,7 +489,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 
 | BarrierKit | Kind | SwiftUI | AppKit | UIKit | What it is | Chapter |
 |---|---|---|---|---|---|---|
-| `symbol::Symbol` | enum | ≈ `Image(systemName:)` names | ≈ `NSImage(systemSymbolName:accessibilityDescription:)` names | ≈ `UIImage` | Name of a built-in line icon; 158 variants, listed with their Apple names in [Symbol variants](#symbol-variants) | [4](04-appearance-and-tokens.md#symbols) |
+| `symbol::Symbol` | enum | ≈ `Image(systemName:)` names | ≈ `NSImage(systemSymbolName:accessibilityDescription:)` names | ≈ `UIImage` | Name of a built-in line icon; 159 variants, listed with their Apple names in [Symbol variants](#symbol-variants) | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::SymbolWeight` | enum | `Font.Weight` | `NSFont.Weight` | `UIFont.Weight` | The nine weights of a symbol: `UltraLight` to `Black`; `Regular` by default. Named after UIKit's `UIImage.SymbolWeight`: Freya's `FontWeight` is a number the prelude must not shadow; named `FontWeight` on 2026-11-21 only | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::ImageScale` | enum | `Image.Scale` | `NSImage.SymbolScale` | `UIImage.SymbolScale` | `Small`, `Medium` (default) or `Large`: the size of a symbol next to its text | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::SymbolRenderingMode` | enum | `SymbolRenderingMode` | `NSImage.SymbolConfiguration` | `UIImage.SymbolConfiguration` | `Monochrome` (default) or `Hierarchical` (a dimmed second layer) | [4](04-appearance-and-tokens.md#symbols) |
@@ -549,6 +550,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `Forward` | `forward.fill` | before 2026-11-20; redrawn 2026-11-22 |
 | `ListBullet` | `list.bullet` | before 2026-11-20 |
 | `SquareGrid` | `square.grid.2x2` ≈ | before 2026-11-20 |
+| `SquareGrid3x1BelowLineGrid1x2` | `square.grid.3x1.below.line.grid.1x2` | 2026-11-27 |
 | `SlidersVertical` | `slider.vertical.3` | before 2026-11-20; redrawn 2026-11-22 |
 | `SidebarLeft` | `sidebar.left` | before 2026-11-20; redrawn 2026-11-22 |
 | `House` | `house` | before 2026-11-20; redrawn 2026-11-22 |
@@ -973,7 +975,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctdesign::DIALOG_PADDING`, `DIALOG_ALERT_WIDTH`, `DIALOG_SOLID_LIGHT`, `DIALOG_SOLID_DARK`, `DIALOG_SOLID_SCRIM_LIGHT`, `DIALOG_ALERT_STACK_SPACING`, `DIALOG_ALERT_HELP_SIZE`, `DIALOG_ALERT_HELP_INSET`, `DIALOG_ALERT_BADGE`, `DIALOG_ALERT_CAUTION`, `DIALOG_ALERT_CAUTION_SIZE`, `DIALOG_ALERT_CAUTION_AT`, `DIALOG_ALERT_PADDING`, `DIALOG_ALERT_SPACING`, `DIALOG_ALERT_ICON`, `DIALOG_ALERT_ICON_GAP`, `DIALOG_ALERT_LINE_HEIGHT`, `DIALOG_BUTTON_WIDTH`, `DIALOG_SHEET_WIDTH`, `DIALOG_SHEET_HEIGHT`, `POPUP`, `PANEL_GLOW_DEPTH`, `FRAME_LINE_WIDTH` | constant | — | — | — | Pop-up corners, dialog padding, the alert's width, padding, spacing, icon and line height, the dialog button width, the size of a sheet window, panel glow depth, the width of the window's frame lines | [4](04-appearance-and-tokens.md#windows-and-titlebars) |
 | `ctdesign::SHADOW`, `SHADOW_DARK` | constant | — | ≈ `NSShadow` | ≈ `NSShadow` | Sheet shadows in light and dark | [4](04-appearance-and-tokens.md#windows-and-titlebars) |
 | `ctdesign::WINDOW_SHADOW_LIGHT`, `WINDOW_SHADOW_DARK`, `WINDOW_SHADOW_SPREAD` | constant | — | — | — | The compositor's window shadows in light and dark, and how far the box reaches beyond the frame | [4](04-appearance-and-tokens.md#windows-and-titlebars) |
-| `ctdesign::TITLEBAR`, `TITLEBAR_CLIENT_HEIGHT`, `TITLEBAR_PADDING_X`, `TITLEBAR_EXPANDED_TITLE_HEIGHT`, `TITLEBAR_EXPANDED_TITLE_GAP`, `TITLEBAR_EXPANDED_TOOLBAR_BOTTOM`, `TITLEBAR_TOOLBAR_START`, `TITLEBAR_FULLSCREEN_START`, `TITLEBAR_SYSTEM_VEIL`, `TITLEBAR_DOUBLE_CLICK` | constant | — | — | — | Titlebar sizes, lights and double click | [4](04-appearance-and-tokens.md#windows-and-titlebars) |
+| `ctdesign::TITLEBAR`, `TITLEBAR_CLIENT_HEIGHT`, `TITLEBAR_PADDING_X`, `TITLEBAR_EXPANDED_TITLE_HEIGHT`, `TITLEBAR_EXPANDED_TITLE_GAP`, `TITLEBAR_EXPANDED_TOOLBAR_BOTTOM`, `TITLEBAR_TOOLBAR_START`, `TITLEBAR_FULLSCREEN_START`, `TITLEBAR_TITLE_MIN_WIDTH`, `TITLEBAR_SYSTEM_VEIL`, `TITLEBAR_DOUBLE_CLICK` | constant | — | — | — | Titlebar sizes, lights, the title's narrowest width before toolbar items overflow, and double click | [4](04-appearance-and-tokens.md#windows-and-titlebars) |
 | `ctdesign::FULLSCREEN_BAR`, `FULLSCREEN_GLASS`, `HUD_BACKGROUND` | constant | — | — | — | Where the content starts under the focus-mode bar, the `TopGlass` band, HUD window background | [4](04-appearance-and-tokens.md#windows-and-titlebars) |
 | `ctdesign::TRAFFIC_LIGHTS_{LIGHT,DARK,DARK_TINT}`, `TRAFFIC_LIGHTS_CONTRAST_*`, `TRAFFIC_GLYPHS`, `TRAFFIC_RING_WIDTH`, `TRAFFIC_MARGIN`, `TRAFFIC_PRESS`, `TRAFFIC_GLYPH_FADE_MS`, `TRAFFIC_CLOSE_MINIMIZE_DARKEN`, `TRAFFIC_ZOOM_LIGHTEN` | constant | — | — | — | Traffic-light looks, glyphs, ring, margin, press and the shifts that derive tinted tones | [4](04-appearance-and-tokens.md#traffic-lights) |
 | `ctdesign::BUTTON`, `ICON_BUTTON`, `SWITCH`, `CHECKBOX`, `SLIDER`, `SLIDER_FAT`, `SLIDER_KEY_STEP`, `KNOB_SHADOW`, `SEGMENTED`, `STEPPER`, `TOOLBAR_SEARCH_WIDTH` | constant | — | — | — | Metrics of buttons, toggles, sliders and toolbar controls | [4](04-appearance-and-tokens.md#control-metrics) |
@@ -1025,6 +1027,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `buttons::MenuButton::system_image` | function | `Menu(_:systemImage:)` | — | `UIMenu` | A menu button that shows only a symbol | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::label_style` | method | `.labelStyle(_:)` | — | — | Shows the symbol alone or before the label | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::menu_indicator` | method | `.menuIndicator(_:)` | — | — | `Visible` draws the down chevron after an icon-only label, as a toolbar `Menu` | [5](05-controls.md#menu-buttons) |
+| `buttons::MenuButton::pulls_down` | method | — | `NSPopUpButton.pullsDown` | — | `false` turns the indicator into the up-and-down chevron of a pop-up | [5](05-controls.md#menu-buttons) |
 | `buttons::LabelStyle` | enum | `LabelStyle` (`.iconOnly`, `.titleAndIcon`) | — | — | How a menu button with a symbol shows it | [5](05-controls.md#menu-buttons) |
 | `buttons::ComboButton` | struct | `≈ Menu` | `NSComboButton` | ≈ `UIButton` | Main action plus a chevron that opens a menu | [5](05-controls.md#menu-buttons) |
 | `buttons::HelpLink` | struct | `HelpLink` | `≈ NSButton.BezelStyle.helpButton` | — | Round "?" help button | [5](05-controls.md#menu-buttons) |
@@ -1099,6 +1102,9 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `date::days_in_month` | fn | — | — | — | Days in a month, with leap years | [5](05-controls.md#date-picker) |
 | `date::typing_is_done` | fn | — | — | — | Whether typed digits complete a date part | [5](05-controls.md#date-picker) |
 | `path_control::PathControl` | struct | — | `NSPathControl` | — | Path parts with icons separated by chevrons | [5](05-controls.md#path-control) |
+| `path_control::PathControl::image_item` | method | — | `NSPathControlItem.image` | — | A part with its own image in its colors | [5](05-controls.md#path-control) |
+| `path_control::PathControl::primary_action` | method | — | `NSPathControl.doubleAction` | — | Runs on a double click of a part, with its index | [5](05-controls.md#path-control) |
+| `path_control::PathControl::context_menu` | method | `.contextMenu` | `NSPathControl.menu` | — | Builds the menu of a secondary click on a part from its index | [5](05-controls.md#path-control) |
 | `image_well::ImageWell` | struct | — | `≈ NSImageView` | `UIImageView` | Editable image well: drop, choose or clear an image | [5](05-controls.md#image-well) |
 | `image_well::is_image` | fn | — | — | — | Whether a path has an image extension | [5](05-controls.md#image-well) |
 
@@ -1358,6 +1364,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `titlebar::Titlebar` | struct | `≈ .toolbar(content:)` | `≈ NSToolbar` | ≈ `UIToolbar` | The title bar the kit draws beside the native lights (`HiddenTitleBar`) or its own (Linux, `Plain`): a left item, toolbar items by placement, title | [9](09-titlebars.md#titlebar) |
 | `titlebar::Titlebar::toolbar` | method | `.toolbar(content:)` | `NSToolbar.insertItem(withItemIdentifier:at:)` | — | Adds one `ToolbarItem` or `ToolbarSpacer`, laid by placement | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarItem` | struct | `ToolbarItem` | `≈ NSToolbarItem` | `≈ UIBarButtonItem` | A view with a `ToolbarItemPlacement` | [9](09-titlebars.md#toolbar-items) |
+| `views::toolbar::ToolbarItem::menu_form` | method | — | `NSToolbarItem.menuFormRepresentation` | — | The rows the item becomes in the overflow «»» menu when the unified bar runs out of room | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarItemPlacement` | enum | `ToolbarItemPlacement` | — | — | Where an item goes: `Automatic`, `Principal`, `Navigation`, `PrimaryAction`, `Status` | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarSpacer` | struct | `ToolbarSpacer` (`SpacerSizing` as `fixed()` and `flexible()`) | `NSToolbarItem.Identifier.space`, `.flexibleSpace` | `UIBarButtonItem.SystemItem.fixedSpace`, `.flexibleSpace` | A gap of one padding or the split between the navigation side and the trailing side | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarContent` | enum | `ToolbarContent` | — | — | What `Titlebar::toolbar` accepts: an item or a spacer | [9](09-titlebars.md#toolbar-items) |

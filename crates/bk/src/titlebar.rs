@@ -3,16 +3,22 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use crate::buttons::MenuButton;
+use crate::controls::ToolGroup;
+use crate::i18n::text;
+use crate::menu::MenuItem;
+use crate::symbol::Symbol;
 use crate::traffic::TrafficLights;
 use crate::views::split::{BarOverhang, SidebarToggle};
 use crate::views::table::Visibility;
-use crate::views::toolbar::{ToolbarContent, lay_out, row};
+use crate::views::toolbar::{ToolbarContent, ToolbarItem, ToolbarItemPlacement, lay_out, row};
 use ctappearance::window::{
     TitlebarAction, WindowBehavior, double_click_action, green_action, read_window_behavior,
 };
 use ctdesign::{
     ButtonKind, TITLEBAR_DOUBLE_CLICK, TITLEBAR_EXPANDED_TITLE_GAP, TITLEBAR_EXPANDED_TITLE_HEIGHT,
-    TITLEBAR_EXPANDED_TOOLBAR_BOTTOM, TITLEBAR_FULLSCREEN_START, TITLEBAR_TOOLBAR_START,
+    TITLEBAR_EXPANDED_TOOLBAR_BOTTOM, TITLEBAR_FULLSCREEN_START, TITLEBAR_TITLE_MIN_WIDTH,
+    TITLEBAR_TOOLBAR_START,
 };
 use ctdesign::{SIDEBAR, SUBHEADLINE, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP};
 use freya_core::prelude::*;
@@ -209,6 +215,12 @@ impl Component for Titlebar {
             }
         });
         let content_widths = use_state(|| (0.0f32, 0.0f32));
+        let overflow_states = (
+            use_state(|| 0),
+            use_state(Vec::new),
+            use_state(|| 0.0),
+            use_state(|| None),
+        );
         let (status, title, fixed) = match (&self.preview, &controls) {
             (Some(preview), _) => (preview.status, preview.title.clone(), preview.fixed),
             (None, Some(controls)) => (
@@ -312,7 +324,20 @@ impl Component for Titlebar {
             )
         };
 
-        let slots = self.toolbar_slots(&style);
+        let (hidden, widths, button, title_width) = overflow_states;
+        let overflow = Overflow {
+            hidden,
+            widths,
+            button,
+            title: title_width,
+            count: self
+                .toolbar
+                .iter()
+                .filter(|content| matches!(content, ToolbarContent::Item(item) if item.menu_form.is_some()))
+                .count(),
+            gap: style.sidebar_padding_x,
+        };
+        let slots = self.toolbar_slots(&style, overflow);
         let title_font = if unified {
             style.sidebar_title_font
         } else {
@@ -417,6 +442,7 @@ impl Component for Titlebar {
                 status.fullscreen,
                 drag,
                 background,
+                overflow,
             )
         } else {
             let native_gap = native_lights.then(|| {
@@ -543,10 +569,154 @@ enum Lights {
     Absent,
 }
 
+// The unified bar keeps its title `TITLEBAR_TITLE_MIN_WIDTH` wide, as Finder: items with a menu form leave it from the right for a «»» menu.
+#[derive(Clone, Copy)]
+struct Overflow {
+    hidden: State<usize>,
+    widths: State<Vec<f32>>,
+    button: State<f32>,
+    title: State<Option<f32>>,
+    count: usize,
+    gap: f32,
+}
+
+impl Overflow {
+    fn measure_item(mut self, index: usize, width: f32) {
+        if self.widths.peek().get(index) != Some(&width) {
+            let mut widths = self.widths.write();
+            let len = widths.len().max(index + 1);
+            widths.resize(len, 0.0);
+            widths[index] = width;
+        }
+        self.fit();
+    }
+
+    fn measure_button(mut self, width: f32) {
+        self.button.set_if_modified(width);
+        self.fit();
+    }
+
+    fn measure_title(mut self, width: f32) {
+        self.title.set_if_modified(Some(width));
+        self.fit();
+    }
+
+    // One item per layout pass: hiding one widens the title by more than showing it back would take.
+    fn fit(mut self) {
+        let Some(title) = *self.title.peek() else {
+            return;
+        };
+        let hidden = (*self.hidden.peek()).min(self.count);
+        let slack = title - TITLEBAR_TITLE_MIN_WIDTH;
+        let next = if slack < 0.0 && hidden < self.count {
+            hidden + 1
+        } else if hidden > 0 {
+            let back = self
+                .widths
+                .peek()
+                .get(self.count - hidden)
+                .copied()
+                .unwrap_or(f32::MAX);
+            let freed = if hidden == 1 {
+                *self.button.peek() + self.gap
+            } else {
+                0.0
+            };
+            if slack + freed >= back + self.gap {
+                hidden - 1
+            } else {
+                hidden
+            }
+        } else {
+            hidden
+        };
+        self.hidden.set_if_modified(next);
+    }
+}
+
+fn holds(item: &MenuItem, id: &str) -> bool {
+    match item {
+        MenuItem::Action { id: own, .. } => own == id,
+        MenuItem::Submenu { items, .. } | MenuItem::Palette { items } => {
+            items.iter().any(|item| holds(item, id))
+        }
+        MenuItem::Header { .. } | MenuItem::Separator => false,
+    }
+}
+
+fn overflow_item(
+    forms: Vec<(Vec<MenuItem>, Callback<String, ()>)>,
+    overflow: Overflow,
+) -> ToolbarContent {
+    let items = forms.iter().flat_map(|(rows, _)| rows.clone()).collect();
+    let menu = MenuButton::system_image(text!("more-items"), Symbol::ChevronDoubleRight, items)
+        .on_activate(move |id: String| {
+            let owner = forms
+                .iter()
+                .find(|(rows, _)| rows.iter().any(|row| holds(row, &id)));
+            if let Some((_, on_activate)) = owner {
+                on_activate.call(id);
+            }
+        });
+    ToolbarContent::Item(ToolbarItem::new(
+        ToolbarItemPlacement::PrimaryAction,
+        rect()
+            .on_sized(move |event: Event<SizedEventData>| {
+                overflow.measure_button(event.area.width())
+            })
+            .child(ToolGroup::new().child(menu)),
+    ))
+}
+
 impl Titlebar {
-    fn toolbar_slots(&self, style: &TitlebarStyle) -> ToolbarSlots {
+    // The last `overflow.hidden` items with a menu form leave; the «»» menu takes the place of the first of them.
+    fn fitted_toolbar(&self, overflow: Overflow) -> Vec<ToolbarContent> {
+        let shown = overflow.count.saturating_sub(*overflow.hidden.read());
+        let menu_forms = |content: &ToolbarContent| match content {
+            ToolbarContent::Item(item) => item.menu_form.clone(),
+            ToolbarContent::Spacer(_) => None,
+        };
+        let hidden_rows: Vec<_> = self
+            .toolbar
+            .iter()
+            .filter_map(menu_forms)
+            .skip(shown)
+            .collect();
+        let mut index = 0;
+        self.toolbar
+            .iter()
+            .filter_map(|content| {
+                let ToolbarContent::Item(item) = content else {
+                    return Some(content.clone());
+                };
+                if item.menu_form.is_none() {
+                    return Some(content.clone());
+                }
+                let at = index;
+                index += 1;
+                if at == shown {
+                    return Some(overflow_item(hidden_rows.clone(), overflow));
+                }
+                (at < shown).then(|| {
+                    ToolbarContent::Item(
+                        item.clone().with_view(
+                            rect()
+                                .on_sized(move |event: Event<SizedEventData>| {
+                                    overflow.measure_item(at, event.area.width())
+                                })
+                                .child(item.view.clone())
+                                .into_element(),
+                        ),
+                    )
+                })
+            })
+            .collect()
+    }
+
+    fn toolbar_slots(&self, style: &TitlebarStyle, overflow: Overflow) -> ToolbarSlots {
         let gap = style.sidebar_padding_x;
-        let sections = lay_out(&self.toolbar, gap);
+        let toolbar = self.fitted_toolbar(overflow);
+        let sections = lay_out(&toolbar, gap);
         if self.shows_title {
             ToolbarSlots {
                 navigation: row(sections.navigation, gap),
@@ -580,6 +750,7 @@ impl Titlebar {
         fullscreen: bool,
         drag: impl Fn(Event<MouseEventData>) + 'static,
         background: Fill,
+        overflow: Overflow,
     ) -> (Element, f32) {
         let occupied = crate::sidebar::sidebar_control().map_or(0.0, |control| control.occupied());
         let height = style.sidebar_height;
@@ -655,6 +826,9 @@ impl Titlebar {
             .main_align(style.sidebar_title_alignment.clone())
             .probe("titlebar-title")
             .on_mouse_down(drag)
+            .on_sized(move |event: Event<SizedEventData>| {
+                overflow.measure_title(event.area.width())
+            })
             .maybe_child(principal.is_none().then_some(title_label));
 
         let root = rect()

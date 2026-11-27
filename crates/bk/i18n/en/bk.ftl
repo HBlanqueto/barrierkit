@@ -14,6 +14,7 @@ cancel = Cancel
 no-results = No Results
 suggestions = Suggestions
 recents = Recents
+eject = Eject
 language = Language
 language-automatic = Automatic
 language-applies-on-reopen = Applies the next time the app opens.

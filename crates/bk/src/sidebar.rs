@@ -6,12 +6,13 @@ use ctdesign::{
 };
 use freya_core::prelude::*;
 use std::borrow::Cow;
-use torin::prelude::{Alignment, Area, Direction, Gaps, Position, Size};
+use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 
 use crate::ProbeExt;
 use crate::adornments::Avatar;
 use crate::animation::with_animation;
 use crate::focus::{FocusState, Focused, use_focus_state};
+use crate::i18n::text;
 use crate::interaction::{control_state, use_interaction};
 use crate::platform::WindowControls;
 use crate::scroll::ScrollView;
@@ -421,6 +422,7 @@ pub struct SidebarItem {
     selected: bool,
     style: Theme,
     on_select: Option<Callback<(), ()>>,
+    on_eject: Option<Callback<(), ()>>,
     probe: Option<&'static str>,
     key: DiffKey,
     overrides: Overrides,
@@ -441,6 +443,7 @@ impl SidebarItem {
             selected: false,
             style: Theme::tengen(),
             on_select: None,
+            on_eject: None,
             probe: None,
             key: DiffKey::None,
             overrides: Overrides::default(),
@@ -462,6 +465,12 @@ impl SidebarItem {
         self.selected = *selection.read() == value;
         let mut selection = selection;
         self.on_select = Some(Callback::new(move |_| selection.set(value.clone())));
+        self
+    }
+
+    /// Finder's eject button at the row's end, as on a removable volume; the label truncates before it.
+    pub fn on_eject(mut self, callback: impl Into<Callback<(), ()>>) -> Self {
+        self.on_eject = Some(callback.into());
         self
     }
 
@@ -532,6 +541,7 @@ impl Component for SidebarItem {
             .width(Size::fill())
             .height(Size::px(style.height))
             .direction(Direction::Horizontal)
+            .content(Content::flex())
             .cross_align(Alignment::Center)
             .spacing(style.spacing)
             .padding(Gaps::new(
@@ -605,8 +615,24 @@ impl Component for SidebarItem {
                     })
                     .text(self.label.clone())
                     .color(theme::color(paints.color(ink.resolve(state))))
-                    .max_lines(1),
+                    .width(Size::flex(1.0))
+                    .max_lines(1)
+                    .text_overflow(TextOverflow::Ellipsis),
             )
+            .maybe_child(self.on_eject.clone().map(|eject| {
+                rect()
+                    .a11y_role(AccessibilityRole::Button)
+                    .a11y_alt(text!("eject"))
+                    .on_press(move |event: Event<PressEventData>| {
+                        event.stop_propagation();
+                        eject.call(());
+                    })
+                    .child(symbol(
+                        Symbol::Eject,
+                        SIDEBAR.item_eject_glyph,
+                        paints.color(ink.resolve(state)),
+                    ))
+            }))
             .map(self.probe, ProbeExt::probe);
         self.overrides
             .apply(interaction.focus_ring(row, corner_radius.top_left()))
