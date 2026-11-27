@@ -378,7 +378,7 @@ MenuButton::new("Sort", items).style(|s| MenuButtonStyle { shape: Shape::Capsule
 | Item | Module | Build | Behavior |
 |---|---|---|---|
 | `ToolGroup` | `controls` | `ToolGroup::new()`, `.child(..)`, `.children(..)`, `.style(\|s\| ..)` | Puts each child in a 34.5 × 38 slot (36 × 24 in the compact bar, 38 × 28 in the expanded one) on a capsule background; only the compact bar draws separators, 1 × 14 |
-| `ToolbarSearch` | `compact` | `ToolbarSearch::new(value, placeholder)`, `.collapsed(bool)`, `.style(\|s\| ..)` | A 325 wide `SearchField` (`TOOLBAR_SEARCH_WIDTH`, SwiftUI `.searchable` on macOS 27.2). Collapsed, it shows a magnifying-glass `IconButton` until pressed or while the text is not empty, and grows into the field and back as Finder's ([Animations](14-animations.md#what-animates-in-the-kit)) |
+| `ToolbarSearch` | `compact` | `ToolbarSearch::new(value, placeholder)`, `.collapsed(bool)`, `.is_presented(State<bool>)` (SwiftUI's `isPresented`: `true` opens and focuses a collapsed field, as a Find shortcut does; it turns `false` when the field closes), `.style(\|s\| ..)` | A 325 wide `SearchField` (`TOOLBAR_SEARCH_WIDTH`, SwiftUI `.searchable` on macOS 27.2). Collapsed, it shows a magnifying-glass `IconButton` until pressed or while the text is not empty, and grows into the field and back as Finder's ([Animations](14-animations.md#what-animates-in-the-kit)) |
 | `ToolbarOverflow` | `compact` | `ToolbarOverflow::new(items)`, `.on_activate(\|id: String\| ..)`, `.style(\|s\| ..)` | A `»` `IconButton` that opens the items as a menu |
 
 Where they sit in the title bar is in [9](09-titlebars.md).

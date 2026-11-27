@@ -1041,6 +1041,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `buttons::mail_uri` | fn | — | — | — | Builds a percent-encoded `mailto:?body=` URI | [5](05-controls.md#menu-buttons) |
 | `controls::ToolGroup` | struct | `ToolbarItemGroup` | `NSToolbarItemGroup` | `UIBarButtonItemGroup` | Toolbar items in 36 slots; capsule with separators | [5](05-controls.md#toolbar-controls) |
 | `compact::ToolbarSearch` | struct | `≈ .searchable(text:placement:prompt:)` | `NSSearchToolbarItem` | ≈ `UISearchController` | Toolbar search field, optionally collapsed to an icon | [5](05-controls.md#toolbar-controls) |
+| `compact::ToolbarSearch::is_presented` | method | `.searchable(text:isPresented:)` | `NSSearchToolbarItem.beginSearchInteraction()` | — | Opens and focuses a collapsed field while the `State` is `true` | [5](05-controls.md#toolbar-controls) |
 | `compact::ToolbarOverflow` | struct | — | — | — | Chevron button that lists extra toolbar items in a menu | [5](05-controls.md#toolbar-controls) |
 
 ## Toggles and choices

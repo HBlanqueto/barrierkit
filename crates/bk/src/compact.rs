@@ -494,6 +494,7 @@ pub struct ToolbarSearch {
     value: State<String>,
     placeholder: Cow<'static, str>,
     collapsed: bool,
+    presented: Option<State<bool>>,
     style: Theme,
     overrides: Overrides,
 }
@@ -504,9 +505,16 @@ impl ToolbarSearch {
             value,
             placeholder: placeholder.into(),
             collapsed: false,
+            presented: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
+    }
+
+    /// SwiftUI's `searchable(text:isPresented:)`: a collapsed field opens and focuses while this `State` holds `true`, as Finder's ⌘F does, and sets it back to `false` when it closes.
+    pub fn is_presented(mut self, presented: State<bool>) -> Self {
+        self.presented = Some(presented);
+        self
     }
 
     pub fn style(
@@ -528,7 +536,8 @@ forward_overrides!(ToolbarSearch);
 impl Component for ToolbarSearch {
     fn render(&self) -> impl IntoElement {
         let style: ToolbarSearchStyle = resolve(&self.style);
-        let mut opened = use_state(|| false);
+        let own = use_state(|| false);
+        let mut opened = self.presented.unwrap_or(own);
         let open = !self.collapsed || *opened.read() || !self.value.read().is_empty();
         let on_glass = toolbar_glass();
         // Finder's morph is a critically damped spring each way, measured on macOS 27 (chapter 14).
@@ -537,7 +546,7 @@ impl Component for ToolbarSearch {
         } else {
             TOOLBAR_SEARCH_COLLAPSE_MS
         };
-        let progress = crate::animation::use_animated(
+        let progress = crate::animation::use_animated_own(
             f32::from(u8::from(open)),
             crate::styles::Animation::Spring {
                 duration_ms: u64::from(duration_ms),
@@ -573,19 +582,23 @@ impl Component for ToolbarSearch {
                     ..style
                 })
             });
-        let width = self
-            .collapsed
-            .then_some(TOOLGROUP.height as f32)
-            .map_or(style.width, |circle| {
-                circle + (style.width - circle) * progress
-            });
+        // The capsule grows from the toolbar's circle; glass rects are whole points, so the frames are too.
+        let circle = TOOLGROUP.height as f32;
+        let (width, glass_height) = if self.collapsed {
+            (
+                (circle + (style.width - circle) * progress).round(),
+                circle + (height - circle) * progress,
+            )
+        } else {
+            (style.width, height)
+        };
         let root = rect()
             .width(Size::px(width))
             .overflow(Overflow::Clip)
             .maybe_child(on_glass.then(|| {
                 crate::platform::backdrop::Declared::glass(
-                    height / 2.0,
-                    (width, height),
+                    glass_height / 2.0,
+                    (width, glass_height),
                     (0.0, 0.0),
                     crate::platform::backdrop::GlassLook::default(),
                 )
