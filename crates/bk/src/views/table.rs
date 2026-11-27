@@ -1,4 +1,4 @@
-use ctdesign::{Font, HAIRLINE, Rgba, TABLE};
+use ctdesign::{DISCLOSURE, Font, HAIRLINE, Rgba, TABLE};
 use freya_animation::prelude::use_animation_transition;
 use freya_components::scrollviews::{
     ItemSize, ScrollController as Inner, VirtualItem, VirtualScrollView,
@@ -23,7 +23,7 @@ use crate::styles::{
     Animation, ControlState, Painted, Paints, Role, ScrollViewStyle, ShapeStyle, StateValue,
     TableStyle, TextStyleScope, Theme, resolve,
 };
-use crate::symbol::{Image, Symbol, stroked_symbol};
+use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{FieldEditor, select};
 use crate::views::split::InitialFocus;
 
@@ -31,6 +31,14 @@ use crate::views::split::InitialFocus;
 pub struct SortOrder {
     pub column: usize,
     pub ascending: bool,
+}
+
+/// A row of a hierarchical table: its depth, and whether it is open (`Some(true)`), closed
+/// (`Some(false)`) or has no children (`None`), as SwiftUI's `DisclosureTableRow`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DisclosureTableRow {
+    pub level: usize,
+    pub expanded: Option<bool>,
 }
 
 /// How a text cell that does not fit is shortened, as SwiftUI's `Text.TruncationMode`.
@@ -106,6 +114,7 @@ pub struct Table {
     editing: Option<(usize, FieldEditor)>,
     rename_action: Option<Callback<usize, ()>>,
     middle_truncated: Vec<usize>,
+    disclosure: Option<(Vec<DisclosureTableRow>, Callback<usize, ()>)>,
     scroll_bar: bool,
     style: Theme,
     overrides: Overrides,
@@ -133,6 +142,7 @@ impl Table {
             editing: None,
             rename_action: None,
             middle_truncated: Vec::new(),
+            disclosure: None,
             scroll_bar: true,
             style: Theme::tengen(),
             overrides: Overrides::default(),
@@ -200,6 +210,17 @@ impl Table {
     /// Runs on Return with exactly one row selected and no row being edited, as Finder starts a rename.
     pub fn rename_action(mut self, action: impl Into<Callback<usize, ()>>) -> Self {
         self.rename_action = Some(action.into());
+        self
+    }
+
+    /// Indents the first column by each row's level and draws a disclosure chevron on rows with
+    /// children; a press on it calls `on_toggle` with the row, which the app opens or closes.
+    pub fn disclosure_rows(
+        mut self,
+        rows: Vec<DisclosureTableRow>,
+        on_toggle: impl Into<Callback<usize, ()>>,
+    ) -> Self {
+        self.disclosure = Some((rows, on_toggle.into()));
         self
     }
 
@@ -567,7 +588,11 @@ impl Component for Table {
             style.icon_size,
             style.icon_spacing,
             self.editing.clone(),
-            (self.middle_truncated.clone(), measured.read().clone()),
+            (
+                self.middle_truncated.clone(),
+                measured.read().clone(),
+                self.disclosure.clone(),
+            ),
         );
         let motion = use_hook(|| {
             Rc::new(RefCell::new(RowMotion {
@@ -740,11 +765,12 @@ impl Component for Table {
                                 )
                             }
                             None => {
-                                let (symbols, _, _, gap, _, (middle, measured)) = icons;
+                                let (symbols, _, _, gap, _, (middle, measured, disclosure)) = icons;
                                 let iconed = column == 0 && symbols.get(index).is_some();
                                 let fixed = 2.0 * padding_x
                                     + if position > 0 { *column_shift } else { 0.0 }
-                                    + if iconed { TABLE.icon_box + gap } else { 0.0 };
+                                    + if iconed { TABLE.icon_box + gap } else { 0.0 }
+                                    + disclosure_lead(disclosure, index, column);
                                 let room =
                                     measured.get(column).copied().unwrap_or_default() - fixed;
                                 // Before the header measures the column, the text ends in Freya's ellipsis.
@@ -761,7 +787,7 @@ impl Component for Table {
                                 )
                             }
                         };
-                        let (symbols, inks, size, gap, editing, _) = icons;
+                        let (symbols, inks, size, gap, editing, (_, _, disclosure)) = icons;
                         let title = match editing
                             .as_ref()
                             .filter(|(row, _)| *row == index && column == 0)
@@ -788,6 +814,50 @@ impl Component for Table {
                                 .child(title)
                                 .into_element(),
                             None => title,
+                        };
+                        let content = match disclosure.as_ref().filter(|_| column == 0) {
+                            Some((rows, on_toggle)) => {
+                                let row = rows.get(index).copied().unwrap_or(DisclosureTableRow {
+                                    level: 0,
+                                    expanded: None,
+                                });
+                                let on_toggle = on_toggle.clone();
+                                let chevron = row.expanded.map(|open| {
+                                    rect()
+                                        .width(Size::px(TABLE.disclosure_width))
+                                        .center()
+                                        .a11y_role(AccessibilityRole::Button)
+                                        .on_press(move |event: Event<PressEventData>| {
+                                            event.stop_propagation();
+                                            on_toggle.call(offset + index);
+                                        })
+                                        .child(symbol(
+                                            if open {
+                                                Symbol::ChevronDown
+                                            } else {
+                                                Symbol::ChevronRight
+                                            },
+                                            DISCLOSURE.chevron,
+                                            inks[usize::from(selected_row)],
+                                        ))
+                                });
+                                rect()
+                                    .direction(Direction::Horizontal)
+                                    .cross_align(Alignment::Center)
+                                    .child(
+                                        rect()
+                                            .width(Size::px(
+                                                row.level as f32 * TABLE.disclosure_indent
+                                                    + TABLE.disclosure_width,
+                                            ))
+                                            .main_align(Alignment::End)
+                                            .direction(Direction::Horizontal)
+                                            .maybe_child(chevron),
+                                    )
+                                    .child(content)
+                                    .into_element()
+                            }
+                            None => content,
                         };
                         let value = rect()
                             .width(Size::fill())
@@ -1125,6 +1195,21 @@ fn placed(row: Option<Element>, slot: &Slot, progress: f32, row_height: f32) -> 
         .interactive(slot.row.is_some())
         .maybe_child(row)
         .into_element()
+}
+
+// The width before the first column's icon: a level's indent plus the chevron's box.
+fn disclosure_lead(
+    disclosure: &Option<(Vec<DisclosureTableRow>, Callback<usize, ()>)>,
+    index: usize,
+    column: usize,
+) -> f32 {
+    match disclosure {
+        Some((rows, _)) if column == 0 => {
+            rows.get(index).map_or(0, |row| row.level) as f32 * TABLE.disclosure_indent
+                + TABLE.disclosure_width
+        }
+        _ => 0.0,
+    }
 }
 
 fn cursor_row(selected: &[usize], clicked: Option<usize>) -> Option<usize> {
