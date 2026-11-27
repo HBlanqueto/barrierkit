@@ -5,7 +5,7 @@ pub use alert::AlertStyle;
 pub use collection_view::CollectionViewStyle;
 pub use content_unavailable_view::ContentUnavailableViewStyle;
 use ctappearance::backdrop::Backdrop as Tinted;
-pub use ctdesign::Rgba;
+pub use ctdesign::{ACCENT_SWATCHES, Rgba};
 use ctdesign::{
     BEZEL_CONTRAST_DARK, BEZEL_CONTRAST_DARK_TINT, BEZEL_CONTRAST_LIGHT, BEZEL_DARK,
     BEZEL_DARK_TINT, BEZEL_LIGHT, BezelPalette, DISABLED_CONTRAST_DARK,
