@@ -226,7 +226,7 @@ Why: the kit gives apps the look and behavior of their desktop, as SwiftUI does 
 Rejected: Freya or Skia shaders for the system's materials (a second implementation that drifts from the system); Swift or SwiftUI code inside the kit (a second language and build step for what AppKit already gives). Swift is to be considered again only for an effect that exists only in SwiftUI, such as `glassEffectID`, `glassEffectUnion` and `glassEffectTransition`.
 Pending: the ceilings measured on 2026-11-23:
 - a held knob's lens fills with the track;
-- the scroll edge under the bar over kit content;
+- the scroll edge under the bar over kit content (2026-11-27: not a ceiling: a within-window material does blur the kit's Metal content once its edge has the bar's height; measured under `safe_area_inset`'s bottom bar, the top bar not yet rechecked);
 - the glass morph transitions.
 
 The press feedback on macOS 26 is not verified.

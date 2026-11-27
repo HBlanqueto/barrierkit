@@ -306,7 +306,8 @@ impl Component for SafeAreaInset {
                         height.set_if_modified(event.area.height())
                     })
                     .child(if crate::glass::composed_by_compositor() {
-                        crate::platform::backdrop::Declared::hard_bottom_edge()
+                        // The bar sizes itself from its content, so the edge takes the height it measured.
+                        crate::platform::backdrop::Declared::hard_bottom_edge(*height.read())
                     } else {
                         bottom_bar_fill(*height.read())
                     })
