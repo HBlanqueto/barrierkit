@@ -685,19 +685,22 @@ impl Component for Alert {
                         .spacing(style.spacing)
                         .padding(Gaps::new(inset, inset, 0.0, inset))
                         .maybe_child(icon)
-                        .child(text(
-                            self.title.clone(),
-                            style.title_font,
-                            paints.color(style.title.resolve(state)),
-                        ))
                         .child(
+                            text(
+                                self.title.clone(),
+                                style.title_font,
+                                paints.color(style.title.resolve(state)),
+                            )
+                            .max_lines(None),
+                        )
+                        .maybe_child((!self.message.is_empty()).then(|| {
                             text(
                                 self.message.clone(),
                                 style.message_font,
                                 paints.color(style.message.resolve(state)),
                             )
-                            .max_lines(None),
-                        ),
+                            .max_lines(None)
+                        })),
                 )
                 .maybe_child(self.accessory.clone().map(|view| {
                     rect()

@@ -883,7 +883,7 @@ Alert::new("Forget this network?", "You will have to type the password again.")
 
 | Method | Default | Effect |
 |---|---|---|
-| `Alert::new(title, message)` | — | Title in `HEADLINE`, message below |
+| `Alert::new(title, message)` | — | Title in `HEADLINE`, message below; both wrap, and an empty message takes no room, as `NSAlert`'s message and informative text |
 | `.confirm(label, callback)` | "OK", nothing | The primary button, on the right; Enter presses it |
 | `.cancel(label, callback)` | "Cancel", nothing | The other button; Escape presses it |
 | `.single_button()` | off | Only the confirm button, across the alert's width, as an `NSAlert` given one button (Finder's "The name is already taken"); Escape still dismisses the alert |
