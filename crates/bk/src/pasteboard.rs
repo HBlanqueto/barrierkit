@@ -46,7 +46,7 @@ impl Transferable for Vec<PathBuf> {
     }
 }
 
-/// The system clipboard, or a private board an app names; Linux holds text only on the system one.
+/// The system clipboard, or a private board an app names; Linux holds text, rich text and files on the system one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pasteboard(Option<Cow<'static, str>>);
 

@@ -27,6 +27,9 @@ use crate::portal::file_uri;
 
 const HTML: &str = "text/html";
 const PNG: &str = "image/png";
+// GNOME's clipboard type for files: "copy" or "cut", then one URI per line (Nautilus, Thunar and Caja read it).
+const GNOME_COPIED_FILES: &str = "x-special/gnome-copied-files";
+const FILE_MIMES: [&str; 2] = [URI_LIST, GNOME_COPIED_FILES];
 pub(super) const TEXT_MIMES: [&str; 3] = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING"];
 const MAX_RECEIVED: u64 = 16 << 20;
 
@@ -128,10 +131,10 @@ impl Runtime {
 
 #[derive(Default)]
 struct Shared {
-    own: Option<String>,
-    own_html: Option<String>,
+    own: Option<DragPayload>,
     to_publish: bool,
     foreign: Option<Arc<OnceLock<String>>>,
+    foreign_files: Option<Arc<OnceLock<String>>>,
 }
 
 #[derive(Clone)]
@@ -170,13 +173,33 @@ impl Clipboard {
         Box::new(self.clone())
     }
 
-    pub(crate) fn set_rich(&self, text: String, html: String) {
+    pub(crate) fn set(&self, payload: DragPayload) {
         if let Ok(mut shared) = self.shared.lock() {
-            shared.own = Some(text);
-            shared.own_html = Some(html);
+            shared.own = Some(payload);
             shared.to_publish = true;
         }
         self.ping.ping();
+    }
+
+    /// What the board holds: this app's own payload, else another app's files, else its text.
+    pub(crate) fn payload(&self) -> Option<DragPayload> {
+        let shared = self.shared.lock().ok()?;
+        if let Some(own) = &shared.own {
+            return Some(own.clone());
+        }
+        let files = shared
+            .foreign_files
+            .as_ref()
+            .and_then(|list| list.get())
+            .map(|list| uri_list_paths(list))
+            .filter(|paths| !paths.is_empty());
+        files.map(DragPayload::Files).or_else(|| {
+            shared
+                .foreign
+                .as_ref()
+                .and_then(|text| text.get())
+                .map(|text| DragPayload::Text(text.clone()))
+        })
     }
 
     pub(crate) fn take_publish(&self) -> bool {
@@ -189,7 +212,7 @@ impl Clipboard {
         self.shared
             .lock()
             .ok()
-            .and_then(|shared| shared.own.clone())
+            .and_then(|shared| shared.own.as_ref().map(DragPayload::text))
     }
 
     pub(crate) fn clear_own(&self) {
@@ -209,7 +232,7 @@ impl ClipboardProvider for Clipboard {
     fn get_contents(&mut self) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         let shared = self.shared.lock().map_err(|_| "clipboard poisoned")?;
         if let Some(own) = &shared.own {
-            return Ok(own.clone());
+            return Ok(own.text());
         }
         Ok(shared
             .foreign
@@ -224,8 +247,7 @@ impl ClipboardProvider for Clipboard {
         text: String,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut shared = self.shared.lock().map_err(|_| "clipboard poisoned")?;
-        shared.own = Some(text);
-        shared.own_html = None;
+        shared.own = Some(DragPayload::Text(text));
         shared.to_publish = true;
         drop(shared);
         self.ping.ping();
@@ -250,7 +272,9 @@ impl Runtime {
         if !std::mem::take(&mut shared.to_publish) {
             return;
         }
-        let html = shared.own_html.is_some().then_some(HTML);
+        let Some(mimes) = shared.own.as_ref().map(DragPayload::clipboard_mimes) else {
+            return;
+        };
         drop(shared);
         let Some(data) = self.clipboard_device.as_mut() else {
             return;
@@ -258,19 +282,17 @@ impl Runtime {
         let Some(device) = &data.device else {
             return;
         };
-        let source = data
-            .manager
-            .create_copy_paste_source(&self.qh, TEXT_MIMES.into_iter().chain(html));
+        let source = data.manager.create_copy_paste_source(&self.qh, mimes);
         source.set_selection(device, self.last_input_serial.get());
         data.source = Some(source);
     }
 }
 
-fn receive_text(offer: &SelectionOffer) -> Option<Arc<OnceLock<String>>> {
+fn receive(offer: &SelectionOffer, mimes: &[&str]) -> Option<Arc<OnceLock<String>>> {
     let mime = offer.with_mime_types(|offered| {
-        TEXT_MIMES
-            .into_iter()
-            .find(|mime| offered.iter().any(|offered| offered == mime))
+        mimes
+            .iter()
+            .find(|mime| offered.iter().any(|offered| offered == *mime))
     })?;
     offer.receive(mime.to_string()).ok().map(read_in_background)
 }
@@ -335,9 +357,11 @@ impl DataDeviceHandler for Runtime {
             .as_ref()
             .and_then(|data| data.device.as_ref())
             .and_then(|device| device.data().selection_offer());
-        let foreign = offer.as_ref().and_then(receive_text);
+        let foreign = offer.as_ref().and_then(|offer| receive(offer, &TEXT_MIMES));
+        let foreign_files = offer.as_ref().and_then(|offer| receive(offer, &FILE_MIMES));
         if let Ok(mut shared) = self.clipboard.shared.lock() {
             shared.foreign = foreign;
+            shared.foreign_files = foreign_files;
         }
     }
 
@@ -414,17 +438,16 @@ impl DataSourceHandler for Runtime {
             });
             return;
         }
-        let own = self.clipboard.shared.lock().ok().and_then(|shared| {
-            if mime == HTML {
-                shared.own_html.clone()
-            } else {
-                shared.own.clone()
-            }
-        });
-        if let Some(text) = own {
+        let own = self
+            .clipboard
+            .shared
+            .lock()
+            .ok()
+            .and_then(|shared| shared.own.as_ref().map(|payload| payload.bytes(&mime)));
+        if let Some(bytes) = own {
             std::thread::spawn(move || {
-                if let Err(error) = pipe.write_all(text.as_bytes()) {
-                    tracing::warn!(%error, "clipboard: could not send the text");
+                if let Err(error) = pipe.write_all(&bytes) {
+                    tracing::warn!(%error, "clipboard: could not send the data");
                 }
             });
         }
@@ -443,7 +466,6 @@ impl DataSourceHandler for Runtime {
             data.source = None;
             if let Ok(mut shared) = self.clipboard.shared.lock() {
                 shared.own = None;
-                shared.own_html = None;
             }
         }
     }
@@ -467,8 +489,25 @@ impl DragPayload {
         }
     }
 
+    fn clipboard_mimes(&self) -> Vec<&'static str> {
+        let gnome = matches!(self, DragPayload::Files(_)).then_some(GNOME_COPIED_FILES);
+        self.mimes().into_iter().chain(gnome).collect()
+    }
+
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.bytes(TEXT_MIMES[0])).into_owned()
+    }
+
     pub(crate) fn bytes(&self, mime: &str) -> Vec<u8> {
         match self {
+            // Finder has no Cut for files, so the board always offers a copy.
+            DragPayload::Files(paths) if mime == GNOME_COPIED_FILES => {
+                std::iter::once("copy".to_owned())
+                    .chain(paths.iter().map(|path| file_uri(path)))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    .into_bytes()
+            }
             DragPayload::Files(paths) if mime == URI_LIST => paths
                 .iter()
                 .map(|path| file_uri(path) + "\r\n")

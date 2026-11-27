@@ -617,10 +617,10 @@ app implements `Transferable` (`payload` and `from_payload`) to travel as one of
 | `Text` | `public.utf8-plain-text` | the Wayland clipboard |
 | `Html { text, html }` | both types | both: `text/html` and the text |
 | `Image(png)` | `public.png` and `public.tiff`; a TIFF alone reads as PNG | not held: `copy` returns false |
-| `Files(paths)` | one `public.file-url` item per path, with the path as text | not held: `copy` returns false |
+| `Files(paths)` | one `public.file-url` item per path, with the path as text | `text/uri-list`, `x-special/gnome-copied-files` (always a copy) and the paths as text |
 | a named board | private to the process, shared with others that use the name | not held: false and `None` |
 
-Linux reads text only. The read has no size cap on macOS: the system already holds the bytes.
+Linux reads files (`text/uri-list` or `x-special/gnome-copied-files`, whose copy or cut is not kept), then text, up to 16 MiB. The read has no size cap on macOS: the system already holds the bytes.
 
 ## Drag and drop
 
