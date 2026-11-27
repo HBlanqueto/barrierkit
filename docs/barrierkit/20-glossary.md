@@ -1476,6 +1476,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::table::Table::icons` | method | `Label` in a `TableColumn` | `NSTableCellView.imageView` | `UITableViewCell.imageView` | One `Image` per row before the title of the first column: a symbol or a file's icon | [11](11-views.md#table) |
 | `views::table::Table::column_width` | method | `TableColumn.width(ideal:)` | `NSTableColumn.width` | — | The width a column starts with; the user may drag it | [11](11-views.md#table) |
 | `views::table::Table::truncation_mode`, `views::table::TruncationMode` | method, enum | `truncationMode(_:)`, `Text.TruncationMode` | `NSLineBreakMode.byTruncatingMiddle` | `NSLineBreakMode` | Shortens a column's text in the middle or at the end | [11](11-views.md#table) |
+| `views::table::Table::context_menu` | method | `contextMenu(forSelectionType:menu:)` | `NSTableView.menu` | ≈ `UITableViewDelegate.tableView(_:contextMenuConfigurationForRowAt:point:)` | The menu of a secondary click, built for the selection, the clicked row or empty space | [11](11-views.md#table) |
 | `views::table::Table::disclosure_rows`, `views::table::DisclosureTableRow` | method, struct | `DisclosureTableRow`, `Table(_:children:)` | `NSOutlineView` with columns | — | Indents a table's first column by level and draws the chevron that opens a row; the app inserts the children | [11](11-views.md#table) |
 | `views::table::ListRowModifiers` | trait | `View` modifiers | — | — | The `list_row_*` methods of `List` and `Table`; each takes a closure of the row index | [11](11-views.md#list-row-modifiers) |
 | `views::table::ListRows` | struct | — | — | — | The row closures a `List` or `Table` holds for `ListRowModifiers`; an app never builds one | [11](11-views.md#list-row-modifiers) |
@@ -1507,6 +1508,9 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::tree::open_paths` | fn | — | — | — | The paths of the nodes marked expanded | [11](11-views.md#tree-helpers) |
 | `views::tree::Browser` | struct | — | `NSBrowser` | — | A tree as Finder-style columns | [11](11-views.md#browser) |
 | `views::tree::Browser::preview` | method | — | Finder's preview column | — | The last column when the selection ends on a node without children | [11](11-views.md#browser) |
+| `views::tree::Browser::primary_action`, `context_menu` | method | `contextMenu(forSelectionType:menu:primaryAction:)` | `NSBrowser.doubleAction`, `NSView.menu` | — | Runs with a node's path on its double click or ⌘↓; builds the menu of its secondary click | [11](11-views.md#browser) |
+| `views::tree::Browser::prefers_default_focus`, `views::table::Table::prefers_default_focus` | method | `prefersDefaultFocus(_:in:)` | `NSWindow.initialFirstResponder` | — | Takes the focus when the window opens with nothing focused | [11](11-views.md#browser) |
+| `views::tree::column_step` | fn | — | `NSBrowser.moveUp(_:)`, `moveRight(_:)` | — | The path an arrow key reaches in a browser | [11](11-views.md#tree-helpers) |
 | `views::tree::visible_rows` | fn | — | — | — | Path and depth of each row shown for a set of open paths | [11](11-views.md#tree-helpers) |
 | `views::tree::node_at` | fn | — | — | — | The node at a path, or `None` | [11](11-views.md#tree-helpers) |
 

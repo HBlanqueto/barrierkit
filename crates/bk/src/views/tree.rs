@@ -1,15 +1,17 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
-use ctdesign::TABLE;
+use ctdesign::{COLLECTION, TABLE};
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Direction, Gaps, Size};
 
 use crate::animation::use_animated;
+use crate::context_menu::open_context_menu;
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{track_modifiers, use_held_modifiers, use_interaction};
-use crate::menu::{measure_face, truncate_middle};
+use crate::menu::{MenuItem, measure_face, truncate_middle};
 use crate::scroll::ScrollView;
 use crate::style::text;
 use crate::styles::Painted;
@@ -17,7 +19,7 @@ use crate::styles::{
     ControlState, LayoutDirection, OutlineViewStyle, Paints, StateValue, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
-use crate::views::collection::{FieldEditor, select};
+use crate::views::collection::{FieldEditor, select, type_select};
 use crate::views::group::drawer;
 use crate::views::table::row_divider;
 
@@ -417,6 +419,8 @@ impl Component for OutlineView {
     }
 }
 
+type ContextMenu = (Callback<Vec<usize>, Vec<MenuItem>>, Callback<String, ()>);
+
 #[derive(PartialEq)]
 pub struct Browser {
     label: Cow<'static, str>,
@@ -424,6 +428,9 @@ pub struct Browser {
     selection: Option<State<Vec<usize>>>,
     preview: Option<Callback<Vec<usize>, Element>>,
     editing: Option<(Vec<usize>, FieldEditor)>,
+    primary_action: Option<Callback<Vec<usize>, ()>>,
+    context_menu: Option<ContextMenu>,
+    default_focus: bool,
     style: Theme,
     overrides: Overrides,
 }
@@ -436,6 +443,9 @@ impl Browser {
             selection: None,
             preview: None,
             editing: None,
+            primary_action: None,
+            context_menu: None,
+            default_focus: false,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
@@ -460,6 +470,29 @@ impl Browser {
         self
     }
 
+    /// Takes the keyboard focus when the window opens with nothing focused, as SwiftUI's
+    /// `prefersDefaultFocus(_:in:)`.
+    pub fn prefers_default_focus(mut self, prefers: bool) -> Self {
+        self.default_focus = prefers;
+        self
+    }
+
+    /// Runs with a node's path on its double click or ⌘↓, as `NSBrowser.doubleAction`.
+    pub fn primary_action(mut self, action: impl Into<Callback<Vec<usize>, ()>>) -> Self {
+        self.primary_action = Some(action.into());
+        self
+    }
+
+    /// A secondary click on a node builds its menu from its path; an empty menu opens nothing.
+    pub fn context_menu(
+        mut self,
+        menu: impl Fn(Vec<usize>) -> Vec<MenuItem> + 'static,
+        on_activate: impl Into<Callback<String, ()>>,
+    ) -> Self {
+        self.context_menu = Some((Callback::new(menu), on_activate.into()));
+        self
+    }
+
     /// The last column when the selection ends on a node without children, as Finder's preview.
     pub fn preview<V: IntoElement>(mut self, preview: impl Fn(Vec<usize>) -> V + 'static) -> Self {
         self.preview = Some(Callback::new(move |path| preview(path).into_element()));
@@ -473,6 +506,16 @@ impl Component for Browser {
     fn render(&self) -> impl IntoElement {
         let style: OutlineViewStyle = resolve(&self.style);
         let interaction = use_interaction();
+        let claimed = use_hook(|| Rc::new(std::cell::Cell::new(false)));
+        let default_focus = self.default_focus;
+        use_after_side_effect(move || {
+            if default_focus
+                && !claimed.replace(true)
+                && freya_core::accessibility::tree::ACCESSIBILITY_ROOT_ID.is_focused()
+            {
+                interaction.request_focus();
+            }
+        });
         let state = ControlState {
             focused: interaction.focused(),
             ..ControlState::default()
@@ -502,6 +545,7 @@ impl Component for Browser {
         let (separator, separator_width) = &style.column_separator;
         let separator_width = *separator_width;
         let editing = &self.editing;
+        let (primary, menu) = (self.primary_action.clone(), self.context_menu.clone());
         let views = columns.into_iter().map(|(prefix, nodes)| {
             let rows = nodes.iter().enumerate().map(|(index, node)| {
                 let mut target = prefix.clone();
@@ -565,7 +609,35 @@ impl Component for Browser {
                     0.0,
                     style.column_padding_x,
                 ))
-                .on_press(move |_| path.set(target.clone()))
+                .on_press({
+                    let target = target.clone();
+                    move |_| path.set(target.clone())
+                })
+                .on_mouse_down({
+                    let (primary, menu) = (primary.clone(), menu.clone());
+                    move |event: Event<MouseEventData>| match event.button {
+                        Some(MouseButton::Left)
+                            if EventsCombos::<()>::pressed(event.global_location).is_double() =>
+                        {
+                            if let Some(primary) = &primary {
+                                primary.call(target.clone());
+                            }
+                        }
+                        Some(MouseButton::Right) => {
+                            if let Some((menu, on_activate)) = &menu {
+                                let items = menu.call(target.clone());
+                                if !items.is_empty() {
+                                    open_context_menu(
+                                        items,
+                                        event.global_location,
+                                        on_activate.clone(),
+                                    );
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                })
                 .into_element()
             });
             rect()
@@ -592,10 +664,59 @@ impl Component for Browser {
                 .content(torin::prelude::Content::flex())
                 .into_element()
         });
+        let nodes = self.nodes.clone();
+        let (key_primary, mut typed) = (
+            self.primary_action.clone(),
+            use_state(|| (String::new(), Instant::now())),
+        );
         let root = interaction
             .attach(rect(), true)
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(&*self.label)
+            .on_key_down(move |event: Event<KeyboardEventData>| {
+                let current = path.peek().clone();
+                let command = event
+                    .modifiers
+                    .intersects(Modifiers::META | Modifiers::CONTROL);
+                let next = match &event.key {
+                    Key::Named(NamedKey::ArrowDown) if command => {
+                        if let Some(primary) = key_primary.as_ref().filter(|_| !current.is_empty())
+                        {
+                            primary.call(current.clone());
+                        }
+                        None
+                    }
+                    Key::Named(key) if !command => column_step(&nodes, &current, *key),
+                    Key::Character(letters)
+                        if !command && !event.modifiers.contains(Modifiers::ALT) =>
+                    {
+                        let (mut buffer, last) = typed.peek().clone();
+                        if last.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64)
+                        {
+                            buffer.clear();
+                        }
+                        if buffer.is_empty() && letters.trim().is_empty() {
+                            return;
+                        }
+                        buffer.push_str(letters);
+                        let parent = &current[..current.len().saturating_sub(1)];
+                        let siblings = match parent {
+                            [] => Some(&nodes[..]),
+                            _ => node_at(&nodes, parent).map(|node| &node.children[..]),
+                        };
+                        let found = siblings.and_then(|siblings| {
+                            type_select(siblings.iter().map(|node| &*node.title), &buffer)
+                        });
+                        typed.set((buffer, Instant::now()));
+                        found.map(|index| [parent, &[index]].concat())
+                    }
+                    _ => None,
+                };
+                if let Some(next) = next {
+                    event.stop_propagation();
+                    path.set(next);
+                }
+            })
             .expanded()
             .child(
                 ScrollView::new()
@@ -613,9 +734,65 @@ impl Component for Browser {
     }
 }
 
+/// Where an arrow key moves a browser's chosen path: ↑ and ↓ within its column, → into the chosen
+/// node's first child, ← back to its column's parent; the first node when nothing is chosen.
+pub fn column_step(nodes: &[TreeNode], path: &[usize], key: NamedKey) -> Option<Vec<usize>> {
+    let Some((&last, parent)) = path.split_last() else {
+        return (!nodes.is_empty() && matches!(key, NamedKey::ArrowDown | NamedKey::ArrowRight))
+            .then(|| vec![0]);
+    };
+    let siblings = match parent {
+        [] => nodes.len(),
+        _ => node_at(nodes, parent)?.children.len(),
+    };
+    match key {
+        NamedKey::ArrowUp => Some([parent, &[last.saturating_sub(1)]].concat()),
+        NamedKey::ArrowDown => {
+            Some([parent, &[(last + 1).min(siblings.saturating_sub(1))]].concat())
+        }
+        NamedKey::ArrowRight => node_at(nodes, path)
+            .filter(|node| !node.children.is_empty())
+            .map(|_| [path, &[0]].concat()),
+        NamedKey::ArrowLeft => (!parent.is_empty()).then(|| parent.to_vec()),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn column_step_moves_within_a_column_and_between_columns() {
+        let nodes = vec![
+            TreeNode::new("a")
+                .child(TreeNode::new("a1"))
+                .child(TreeNode::new("a2")),
+            TreeNode::new("b"),
+        ];
+        assert_eq!(column_step(&nodes, &[], NamedKey::ArrowDown), Some(vec![0]));
+        assert_eq!(
+            column_step(&nodes, &[0], NamedKey::ArrowDown),
+            Some(vec![1])
+        );
+        assert_eq!(
+            column_step(&nodes, &[1], NamedKey::ArrowDown),
+            Some(vec![1])
+        );
+        assert_eq!(
+            column_step(&nodes, &[0], NamedKey::ArrowRight),
+            Some(vec![0, 0])
+        );
+        assert_eq!(column_step(&nodes, &[1], NamedKey::ArrowRight), None);
+        assert_eq!(
+            column_step(&nodes, &[0, 1], NamedKey::ArrowLeft),
+            Some(vec![0])
+        );
+        assert_eq!(
+            column_step(&nodes, &[0, 0], NamedKey::ArrowUp),
+            Some(vec![0, 0])
+        );
+    }
 
     #[test]
     fn selection_mask_marks_shown_rows_whose_path_is_selected() {

@@ -368,13 +368,18 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.truncation_mode(column, TruncationMode::Middle)` | Shortens the text of `column` in the middle, as Finder's Name column; `Tail` is the default |
 | `.editing(row, FieldEditor)`, `.rename_action(\|row\| ..)` | As in [`CollectionView`](#collectionview): the field replaces the first column's text, framed by a 1 pt ring |
 | `.primary_action(\|rows: Vec<usize>\| ..)` | Runs on a double click of a row, with the selection, or that row alone without `.selection`, like `NSTableView.doubleAction` |
+| `.context_menu(\|rows: Vec<usize>\| menu, on_activate)` | As in [`CollectionView`](#collectionview): a secondary click builds the menu for the selection, for the clicked row alone when it is not selected, or for no rows below the last one |
+| `.prefers_default_focus(true)` | SwiftUI's `prefersDefaultFocus(_:in:)`: the table takes the focus when the window opens with nothing focused, as Finder's list view does inside a split view |
 | `.scroll_bar(bool)` | `false` hides the scroll bar, like `hasVerticalScroller = false` |
 
 1. A click on a header asks for a new order with
    [`next_sort`](#table-helpers). The app sorts its rows.
 2. A click selects a row. Ctrl+click or Super+click adds or removes it;
    Shift+click selects the range from the last click
-   ([`select`](#select)). ↑ and ↓ move a single selection.
+   ([`select`](#select)). ↑ and ↓ move the selection and Shift extends it;
+   → opens and ← closes the selected disclosure row, as `NSOutlineView`;
+   ⌘↓ runs `primary_action` on the selection, as Finder's Open; typed
+   letters select a row by its first column, as in `CollectionView`.
 3. The right edge of each header drags to fix the column's width, with a
    minimum of `TABLE.min_column_width` (10, the default `minWidth` of
    `NSTableColumn`). The handle is `TABLE.resize_handle` (6) wide. Columns
@@ -576,7 +581,8 @@ CollectionView::new("Documents")
    items whose icon or name it touches are selected. Shift, Ctrl or Super
    keep the selection the band started with.
 3. The arrow keys move the selection through the grid and scroll it into
-   view; Shift extends it.
+   view; Shift extends it. ⌘↓ runs `primary_action` on the selection, as
+   Finder's Open.
    Typed letters select the first name that starts with them, or the name
    that follows them alphabetically (`type_select`); a pause of
    `COLLECTION.type_select_ms` (1000) starts over.
@@ -666,6 +672,13 @@ ends on a node without children, as Finder's preview column. Titles that do
 not fit are shortened in the middle, as in Finder's columns, and
 `.editing(path, FieldEditor)` draws a field over the node's title.
 
+`.primary_action(|path| ..)` runs on a node's double click or ⌘↓, as
+`NSBrowser.doubleAction`, and `.context_menu(|path| menu, on_activate)` on
+its secondary click; an empty menu opens nothing. The arrow keys move within a
+column and between columns ([`column_step`](#tree-helpers)), typed letters
+pick a node among its siblings, and `.prefers_default_focus(true)` takes the
+focus when the window opens with nothing focused.
+
 ### Tree helpers
 
 | Function | Returns |
@@ -673,6 +686,7 @@ not fit are shortened in the middle, as in Finder's columns, and
 | `visible_rows(nodes, expanded)` | `(path, depth)` for each row shown when the paths in `expanded` are open |
 | `node_at(nodes, path)` | The node at `path`, or `None` |
 | `open_paths(nodes)` | The paths of the nodes marked `expanded` |
+| `column_step(nodes, path, key)` | The path an arrow key reaches in a `Browser`: ↑ and ↓ within the column, → to the first child, ← to the parent; `None` where it cannot move |
 
 ### Style
 

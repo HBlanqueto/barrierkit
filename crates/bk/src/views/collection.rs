@@ -503,6 +503,7 @@ impl Component for CollectionView {
         });
         let editing = self.editing.clone();
         let is_editing = editing.is_some();
+        let primary = self.primary_action.clone();
         let rename_action = self.rename_action.clone();
         let tiles = self.items.iter().enumerate().map(|(index, (icon, name))| {
             let is_selected = chosen.contains(&index);
@@ -634,6 +635,21 @@ impl Component for CollectionView {
                         if let (Some(action), [only]) = (&rename_action, &current[..]) {
                             event.stop_propagation();
                             action.call(*only);
+                        }
+                        None
+                    }
+                    // ⌘↓ opens the selection, as Finder's Open; ⌘↑ and the other ⌘ arrows are the app's.
+                    Key::Named(key)
+                        if event
+                            .modifiers
+                            .intersects(Modifiers::META | Modifiers::CONTROL) =>
+                    {
+                        if let Some(action) = primary
+                            .as_ref()
+                            .filter(|_| *key == NamedKey::ArrowDown && !current.is_empty())
+                        {
+                            event.stop_propagation();
+                            action.call(current.clone());
                         }
                         None
                     }

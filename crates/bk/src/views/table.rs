@@ -1,4 +1,4 @@
-use ctdesign::{DISCLOSURE, Font, HAIRLINE, Rgba, TABLE};
+use ctdesign::{COLLECTION, DISCLOSURE, Font, HAIRLINE, Rgba, TABLE};
 use freya_animation::prelude::use_animation_transition;
 use freya_components::scrollviews::{
     ItemSize, ScrollController as Inner, VirtualItem, VirtualScrollView,
@@ -8,11 +8,11 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
 use crate::animation::{Clock, effective, transaction_at};
-use crate::context_menu::context_menu;
+use crate::context_menu::{context_menu, open_context_menu};
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{control_state, use_interaction};
 use crate::interaction::{track_modifiers, use_held_modifiers};
@@ -24,8 +24,9 @@ use crate::styles::{
     TableStyle, TextStyleScope, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
-use crate::views::collection::{FieldEditor, select};
+use crate::views::collection::{FieldEditor, select, type_select};
 use crate::views::split::InitialFocus;
+use ragnarok::CursorPoint;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SortOrder {
@@ -40,6 +41,8 @@ pub struct DisclosureTableRow {
     pub level: usize,
     pub expanded: Option<bool>,
 }
+
+type ContextMenu = (Callback<Vec<usize>, Vec<MenuItem>>, Callback<String, ()>);
 
 // Each row's place in the hierarchy, and the app's toggle: the row, and whether Option was held.
 type Disclosure = (Vec<DisclosureTableRow>, Callback<(usize, bool), ()>);
@@ -116,6 +119,8 @@ pub struct Table {
     widths: Vec<Option<f32>>,
     editing: Option<(usize, FieldEditor)>,
     rename_action: Option<Callback<usize, ()>>,
+    context_menu: Option<ContextMenu>,
+    default_focus: bool,
     middle_truncated: Vec<usize>,
     disclosure: Option<Disclosure>,
     scroll_bar: bool,
@@ -144,6 +149,8 @@ impl Table {
             widths: Vec::new(),
             editing: None,
             rename_action: None,
+            context_menu: None,
+            default_focus: false,
             middle_truncated: Vec::new(),
             disclosure: None,
             scroll_bar: true,
@@ -225,6 +232,24 @@ impl Table {
         on_toggle: impl Into<Callback<(usize, bool), ()>>,
     ) -> Self {
         self.disclosure = Some((rows, on_toggle.into()));
+        self
+    }
+
+    /// As `CollectionView::context_menu`: a secondary click builds the menu for the selection, the
+    /// clicked row alone when it is not selected, or no rows below the last one.
+    pub fn context_menu(
+        mut self,
+        menu: impl Fn(Vec<usize>) -> Vec<MenuItem> + 'static,
+        on_activate: impl Into<Callback<String, ()>>,
+    ) -> Self {
+        self.context_menu = Some((Callback::new(menu), on_activate.into()));
+        self
+    }
+
+    /// Takes the keyboard focus when the window opens with nothing focused, as SwiftUI's
+    /// `prefersDefaultFocus(_:in:)`; a table in a split view's content column does without it.
+    pub fn prefers_default_focus(mut self, prefers: bool) -> Self {
+        self.default_focus = prefers;
         self
     }
 
@@ -354,7 +379,7 @@ impl Component for Table {
     fn render(&self) -> impl IntoElement {
         let style: TableStyle = resolve(&self.style);
         let interaction = use_interaction();
-        let first_responder = try_consume_context::<InitialFocus>().is_some();
+        let first_responder = self.default_focus || try_consume_context::<InitialFocus>().is_some();
         let claimed = use_hook(|| Rc::new(std::cell::Cell::new(false)));
         use_after_side_effect(move || {
             if first_responder
@@ -412,6 +437,7 @@ impl Component for Table {
         });
         let mut measured = use_state(|| vec![0.0f32; self.columns.len()]);
         let mut drag = use_state(|| None::<(usize, f64, f32)>);
+        let typed = use_state(|| (String::new(), Instant::now()));
         let mut body_height = use_state(|| 0.0f32);
         let clicked = use_state(|| None::<usize>);
         let controller = use_scroll_controller();
@@ -595,6 +621,11 @@ impl Component for Table {
             style.row_radius,
             column_shift,
         );
+        let open_menu = self.context_menu.clone().map(|(menu, on_activate)| {
+            Callback::new(move |(rows, at): (Vec<usize>, CursorPoint)| {
+                open_context_menu(menu.call(rows), at, on_activate.clone())
+            })
+        });
         let icons = (
             self.icons.clone(),
             [
@@ -608,6 +639,7 @@ impl Component for Table {
                 self.middle_truncated.clone(),
                 measured.read().clone(),
                 self.disclosure.clone(),
+                open_menu.clone(),
             ),
         );
         let motion = use_hook(|| {
@@ -781,7 +813,8 @@ impl Component for Table {
                                 )
                             }
                             None => {
-                                let (symbols, _, _, gap, _, (middle, measured, disclosure)) = icons;
+                                let (symbols, _, _, gap, _, (middle, measured, disclosure, _)) =
+                                    icons;
                                 let iconed = column == 0 && symbols.get(index).is_some();
                                 let fixed = 2.0 * padding_x
                                     + if position > 0 { *column_shift } else { 0.0 }
@@ -804,7 +837,7 @@ impl Component for Table {
                                 )
                             }
                         };
-                        let (symbols, inks, size, gap, editing, (_, _, disclosure)) = icons;
+                        let (symbols, inks, size, gap, editing, (_, _, disclosure, _)) = icons;
                         let title = match editing
                             .as_ref()
                             .filter(|(row, _)| *row == index && column == 0)
@@ -929,6 +962,19 @@ impl Component for Table {
                             }
                         })
                     })
+                    .map(icons.5.3.clone(), |row, open_menu| {
+                        let targets = if chosen.contains(&index) {
+                            selected.iter().map(|row| offset + row).collect()
+                        } else {
+                            vec![offset + index]
+                        };
+                        row.on_secondary_down(move |event: Event<PressEventData>| {
+                            event.stop_propagation();
+                            if let PressEventData::Mouse(mouse) = event.data() {
+                                open_menu.call((targets.clone(), mouse.global_location));
+                            }
+                        })
+                    })
                     .on_press(move |_| {
                         let mut clicked = clicked;
                         clicked.set(Some(index));
@@ -950,6 +996,11 @@ impl Component for Table {
 
         let rows = self.rows.len();
         let is_editing = self.editing.is_some();
+        let (disclosure, primary, names) = (
+            self.disclosure.clone(),
+            self.primary_action.clone(),
+            self.rows.clone(),
+        );
         let edited_row = use_reactive(&self.editing.as_ref().map(|(row, _)| *row));
         let body_inset = style.body_inset;
         use_side_effect(move || {
@@ -984,28 +1035,77 @@ impl Component for Table {
                 if is_editing {
                     return;
                 }
-                let down = match event.key {
-                    Key::Named(NamedKey::ArrowDown) => true,
-                    Key::Named(NamedKey::ArrowUp) => false,
+                let held = event.modifiers;
+                let command = held.intersects(Modifiers::META | Modifiers::CONTROL);
+                let from = cursor_row(&selected, *clicked.peek());
+                let choose = |next: usize, extend: bool| {
+                    let mut clicked = clicked;
+                    if let Some(cb) = &on_select {
+                        cb.call(if extend {
+                            select(&selected, next, Modifiers::SHIFT)
+                        } else {
+                            vec![next]
+                        });
+                    }
+                    clicked.set(Some(next));
+                    controller.reveal_y(
+                        next as f32 * row_height,
+                        (next + 1) as f32 * row_height + style.body_inset,
+                    );
+                };
+                match &event.key {
                     Key::Named(NamedKey::Enter) => {
                         if let (Some(action), [only]) = (&rename_action, &selected[..]) {
                             event.stop_propagation();
                             action.call(offset + only);
                         }
-                        return;
                     }
-                    _ => return,
-                };
-                let from = cursor_row(&selected, *clicked.peek());
-                let next = step_selection(from, rows, down);
-                if next != from
-                    && let (Some(next), Some(cb)) = (next, &on_select)
-                {
-                    cb.call(vec![next]);
-                    controller.reveal_y(
-                        next as f32 * row_height,
-                        (next + 1) as f32 * row_height + style.body_inset,
-                    );
+                    // ⌘↓ opens the selection, as Finder's Open; ⌘↑ is the app's to take.
+                    Key::Named(NamedKey::ArrowDown) if command => {
+                        if let Some(action) = primary.as_ref().filter(|_| !selected.is_empty()) {
+                            event.stop_propagation();
+                            action.call(selected.iter().map(|row| offset + row).collect());
+                        }
+                    }
+                    Key::Named(NamedKey::ArrowUp) if command => {}
+                    Key::Named(key @ (NamedKey::ArrowDown | NamedKey::ArrowUp)) => {
+                        let next = step_selection(from, rows, *key == NamedKey::ArrowDown);
+                        if let Some(next) = next.filter(|_| next != from) {
+                            choose(next, held.contains(Modifiers::SHIFT));
+                        }
+                    }
+                    // → opens and ← closes the selected folder, as NSOutlineView.
+                    Key::Named(key @ (NamedKey::ArrowRight | NamedKey::ArrowLeft)) => {
+                        if let (Some((levels, toggle)), [only]) = (&disclosure, &selected[..]) {
+                            let open = levels.get(*only).and_then(|row| row.expanded);
+                            let right = *key == NamedKey::ArrowRight;
+                            if open == Some(!right) {
+                                event.stop_propagation();
+                                toggle.call((offset + only, held.contains(Modifiers::ALT)));
+                            }
+                        }
+                    }
+                    Key::Character(letters) if !command && !held.contains(Modifiers::ALT) => {
+                        let mut typed = typed;
+                        let (mut buffer, last) = typed.peek().clone();
+                        if last.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64)
+                        {
+                            buffer.clear();
+                        }
+                        if buffer.is_empty() && letters.trim().is_empty() {
+                            return;
+                        }
+                        buffer.push_str(letters);
+                        let names = names
+                            .iter()
+                            .map(|row| row.first().map_or("", String::as_str));
+                        let found = type_select(names, &buffer);
+                        typed.set((buffer, Instant::now()));
+                        if let Some(found) = found {
+                            choose(found, false);
+                        }
+                    }
+                    _ => {}
                 }
             })
             .bordered(&paints, style.border.as_ref())
@@ -1014,6 +1114,13 @@ impl Component for Table {
                 rect()
                     .expanded()
                     .overflow(Overflow::Clip)
+                    .map(open_menu, |body, open_menu| {
+                        body.on_secondary_down(move |event: Event<PressEventData>| {
+                            if let PressEventData::Mouse(mouse) = event.data() {
+                                open_menu.call((Vec::new(), mouse.global_location));
+                            }
+                        })
+                    })
                     .on_sized(move |event: Event<SizedEventData>| {
                         body_height.set_if_modified(event.area.height());
                         controller.set_viewport((event.area.width(), event.area.height()));
