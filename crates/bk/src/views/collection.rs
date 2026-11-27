@@ -1,19 +1,22 @@
 use freya_core::prelude::*;
 use ragnarok::CursorPoint;
 use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::ops::Range;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
-use ctdesign::{COLLECTION, FOCUS_RING, Font, HAIRLINE};
+use ctdesign::{COLLECTION, DRAG, FOCUS_RING, Font, HAIRLINE};
 
 use crate::context_menu::open_context_menu;
+use crate::drag::{DragPayload, StartDrag};
 use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{Interaction, track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
-use crate::platform::window_activated;
+use crate::platform::{KitSender, Timers, window_activated};
 use crate::scroll::{ScrollView, use_scroll_controller};
 use crate::style::text;
 use crate::styles::{
@@ -24,6 +27,10 @@ use crate::theme::{color, resolved};
 use crate::views::text_view::{KeyPress, TextView};
 
 type ContextMenu = (Callback<Vec<usize>, Vec<MenuItem>>, Callback<String, ()>);
+pub(crate) type DropDestination = (
+    Callback<usize, bool>,
+    Callback<(Vec<PathBuf>, Option<usize>), ()>,
+);
 
 #[derive(PartialEq)]
 pub struct CollectionView {
@@ -34,6 +41,8 @@ pub struct CollectionView {
     context_menu: Option<ContextMenu>,
     editing: Option<(usize, FieldEditor)>,
     rename_action: Option<Callback<usize, ()>>,
+    draggable: Option<Callback<Vec<usize>, DragPayload>>,
+    drop_destination: Option<DropDestination>,
     sections: Vec<(usize, Cow<'static, str>)>,
     style: Theme,
     overrides: Overrides,
@@ -49,6 +58,8 @@ impl CollectionView {
             context_menu: None,
             editing: None,
             rename_action: None,
+            draggable: None,
+            drop_destination: None,
             sections: Vec::new(),
             style: Theme::tengen(),
             overrides: Overrides::default(),
@@ -106,6 +117,25 @@ impl CollectionView {
     /// Runs on Return with exactly one item selected and no name being edited, as Finder starts a rename.
     pub fn rename_action(mut self, action: impl Into<Callback<usize, ()>>) -> Self {
         self.rename_action = Some(action.into());
+        self
+    }
+
+    /// A press on an item that moves past `DRAG.threshold` starts a system drag of what `payload`
+    /// makes of the selection, or of that item alone without `.selection`.
+    pub fn draggable(mut self, payload: impl Fn(Vec<usize>) -> DragPayload + 'static) -> Self {
+        self.draggable = Some(Callback::new(payload));
+        self
+    }
+
+    /// Files dropped on the view go to `action` with the item under the pointer when `accepts`
+    /// takes it. A drag held over such an item highlights it, and after `DRAG.spring_delay_ms`
+    /// runs the primary action on it, as Finder's spring-loaded folders.
+    pub fn drop_destination(
+        mut self,
+        accepts: impl Fn(usize) -> bool + 'static,
+        action: impl Into<Callback<(Vec<PathBuf>, Option<usize>), ()>>,
+    ) -> Self {
+        self.drop_destination = Some((Callback::new(accepts), action.into()));
         self
     }
 }
@@ -477,9 +507,35 @@ impl Component for CollectionView {
         let mut cursor = use_state(|| None::<usize>);
         let mut typed = use_state(|| (String::new(), Instant::now()));
         let mut band = use_state(|| None::<Band>);
+        let mut drag_start = use_state(|| None::<(CursorPoint, Vec<usize>)>);
+        let mut drop_target = use_state(|| None::<usize>);
+        let mut origin = use_state(|| (0.0f32, 0.0f32));
+        let dropped = use_hook(|| Rc::new(RefCell::new((None::<usize>, Vec::<PathBuf>::new()))));
+        let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
         let section_starts: Vec<usize> = self.sections.iter().map(|(start, _)| *start).collect();
         let grid = Grid::new(&style, *width.read(), self.items.len(), &section_starts);
         let (band_grid, key_grid) = (grid.clone(), grid.clone());
+        let draggable = self.draggable.clone();
+        let kit = KitSender::get();
+        let destination = self.drop_destination.clone();
+        // The accepted item under a drag's window point: the view's place in the window, less the scroll.
+        let hovered = {
+            let grid = grid.clone();
+            let accepts = destination.as_ref().map(|(accepts, _)| accepts.clone());
+            let count = self.items.len();
+            Rc::new(move |cursor: CursorPoint| {
+                let (left, top) = *origin.peek();
+                let (_, offset): (i32, i32) = controller.into();
+                let (x, y) = (cursor.x as f32 - left, cursor.y as f32 - top);
+                let inside =
+                    (0.0..*width.peek()).contains(&x) && (0.0..*viewport.peek()).contains(&y);
+                let y = y - offset as f32;
+                inside
+                    .then(|| grid.hits((x, y, x, y), count).next())
+                    .flatten()
+                    .filter(|&index| accepts.as_ref().is_some_and(|accepts| accepts.call(index)))
+            })
+        };
         let edited_span = use_reactive(
             &self
                 .editing
@@ -505,8 +561,10 @@ impl Component for CollectionView {
         let is_editing = editing.is_some();
         let primary = self.primary_action.clone();
         let rename_action = self.rename_action.clone();
+        let target = *drop_target.read();
         let tiles = self.items.iter().enumerate().map(|(index, (icon, name))| {
             let is_selected = chosen.contains(&index);
+            let dragging = self.draggable.is_some();
             let editor = editing
                 .as_ref()
                 .filter(|(at, _)| *at == index)
@@ -516,7 +574,7 @@ impl Component for CollectionView {
             Tile {
                 icon: icon.clone(),
                 name: name.clone(),
-                selected: is_selected,
+                selected: is_selected || target == Some(index),
                 emphasized,
                 editor,
                 owner: interaction,
@@ -533,6 +591,11 @@ impl Component for CollectionView {
                                 selection.set(select(&current, index, held));
                             }
                             cursor.set(Some(index));
+                            if dragging {
+                                let dragged = selection
+                                    .map_or_else(|| vec![index], |chosen| chosen.peek().clone());
+                                drag_start.set(Some((mouse.global_location, dragged)));
+                            }
                             if let Some(action) = &primary_action
                                 && EventsCombos::<()>::pressed(mouse.global_location).is_double()
                             {
@@ -597,6 +660,16 @@ impl Component for CollectionView {
                 }
             })
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                let pressed = drag_start.peek().clone();
+                if let Some((start, dragged)) = pressed {
+                    if (event.global_location() - start).length() as f32 > DRAG.threshold {
+                        drag_start.set(None);
+                        if let Some(payload) = draggable.as_ref().filter(|_| !dragged.is_empty()) {
+                            kit.send(StartDrag(payload.call(dragged)));
+                        }
+                    }
+                    return;
+                }
                 let Some(mut moved) = band.peek().clone() else {
                     return;
                 };
@@ -620,6 +693,9 @@ impl Component for CollectionView {
                 interaction.release();
                 if band.peek().is_some() {
                     band.set(None);
+                }
+                if drag_start.peek().is_some() {
+                    drag_start.set(None);
                 }
             })
             .on_key_down(move |event: Event<KeyboardEventData>| {
@@ -709,10 +785,53 @@ impl Component for CollectionView {
                     .bordered(&paints, style.band_border.as_ref())
             }));
         // The grid fills the viewport too, so a press below the last row still clears, bands and opens the background menu.
+        let primary = self.primary_action.clone();
         let root = rect()
             .expanded()
             .on_sized(move |event: Event<SizedEventData>| {
                 viewport.set_if_modified(event.area.height());
+                origin.set_if_modified((event.area.min_x(), event.area.min_y()));
+            })
+            .map(destination, |root, (_, action)| {
+                let (over, dropping, left) = (hovered.clone(), dropped.clone(), dropped);
+                let springs = hovers.clone();
+                root.on_global_file_hover(move |event: Event<FileEventData>| {
+                    let target = over(event.cursor);
+                    if target == *drop_target.peek() {
+                        return;
+                    }
+                    drop_target.set(target);
+                    hovers.set(hovers.get() + 1);
+                    let (hover, hovers) = (hovers.get(), hovers.clone());
+                    if let (Some(index), Some(primary)) = (target, primary.clone()) {
+                        Timers::get().after(
+                            Duration::from_millis(DRAG.spring_delay_ms as u64),
+                            move || {
+                                if hovers.get() == hover {
+                                    let mut drop_target = drop_target;
+                                    drop_target.set(None);
+                                    primary.call(vec![index]);
+                                }
+                            },
+                        );
+                    }
+                })
+                .on_file_drop(move |event: Event<FileEventData>| {
+                    let mut dropped = dropping.borrow_mut();
+                    dropped.0 = hovered(event.cursor);
+                    dropped.1.extend(event.file_paths.iter().cloned());
+                })
+                // Each dropped file comes as its own event; the hover's end after them closes the drop.
+                .on_global_file_hover_cancelled(move |_| {
+                    springs.set(springs.get() + 1);
+                    if drop_target.peek().is_some() {
+                        drop_target.set(None);
+                    }
+                    let (target, paths) = std::mem::take(&mut *left.borrow_mut());
+                    if !paths.is_empty() {
+                        action.call((paths, target));
+                    }
+                })
             })
             .child(
                 ScrollView::new()

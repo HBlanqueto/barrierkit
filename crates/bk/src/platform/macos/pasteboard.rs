@@ -4,11 +4,11 @@ use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{
-    NSBitmapImageFileType, NSBitmapImageRep, NSDraggingItem, NSImage, NSPasteboard,
-    NSPasteboardItem, NSPasteboardTypeFileURL, NSPasteboardTypeHTML, NSPasteboardTypePNG,
+    NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSPasteboard, NSPasteboardItem,
+    NSPasteboardNameDrag, NSPasteboardTypeFileURL, NSPasteboardTypeHTML, NSPasteboardTypePNG,
     NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting, NSWorkspace,
 };
-use objc2_foundation::{NSArray, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString, NSURL};
+use objc2_foundation::{NSArray, NSData, NSDictionary, NSString, NSURL};
 
 use crate::drag::DragPayload;
 use crate::portal::file_uri;
@@ -85,7 +85,7 @@ pub(crate) fn write(name: Option<&str>, payload: &DragPayload) -> bool {
     board.writeObjects(&NSArray::from_retained_slice(&writers))
 }
 
-const DRAG_IMAGE: f64 = 32.0;
+pub(crate) const DRAG_IMAGE: f64 = 32.0;
 
 fn drag_image(payload: &DragPayload, index: usize) -> Option<Retained<NSImage>> {
     match payload {
@@ -104,32 +104,14 @@ fn drag_image(payload: &DragPayload, index: usize) -> Option<Retained<NSImage>> 
     }
 }
 
-/// The items of a drag session, each drawn in a square under the pointer at `at` (view coordinates).
-pub(crate) fn dragging_items(
+/// The drag pasteboard holding the payload, and the image a drag shows: the first item's.
+pub(crate) fn drag_board(
     payload: &DragPayload,
-    at: NSPoint,
-) -> Retained<NSArray<NSDraggingItem>> {
-    let frame = NSRect::new(
-        NSPoint::new(at.x - DRAG_IMAGE / 2.0, at.y - DRAG_IMAGE / 2.0),
-        NSSize::new(DRAG_IMAGE, DRAG_IMAGE),
-    );
-    let dragged: Vec<_> = items(payload)
-        .into_iter()
-        .enumerate()
-        .map(|(index, item)| {
-            let writer = ProtocolObject::<dyn NSPasteboardWriting>::from_retained(item);
-            let dragging =
-                NSDraggingItem::initWithPasteboardWriter(NSDraggingItem::alloc(), &writer);
-            let image = drag_image(payload, index);
-            // SAFETY: the contents are an NSImage, which AppKit draws, or nil.
-            unsafe {
-                dragging
-                    .setDraggingFrame_contents(frame, image.as_deref().map(|image| image.as_ref()))
-            };
-            dragging
-        })
-        .collect();
-    NSArray::from_retained_slice(&dragged)
+) -> (Retained<NSPasteboard>, Option<Retained<NSImage>>) {
+    // SAFETY: an AppKit constant string, valid for the life of the process.
+    let name = unsafe { NSPasteboardNameDrag }.to_string();
+    write(Some(&name), payload);
+    (board(Some(&name)), drag_image(payload, 0))
 }
 
 fn png_of_tiff(tiff: &NSData) -> Option<Vec<u8>> {

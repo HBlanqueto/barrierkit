@@ -75,7 +75,8 @@
       "marker": 7
     },
     "drag": {
-      "threshold": 8
+      "threshold": 8,
+      "spring-delay-ms": 500
     },
     "image-well": {
       "size": 64,

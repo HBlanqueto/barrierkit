@@ -249,6 +249,7 @@
   --bk-gauge-arc: 270;
   --bk-gauge-marker: 7;
   --bk-drag-threshold: 8;
+  --bk-drag-spring-delay-ms: 500;
   --bk-image-well-size: 64;
   --bk-image-well-radius: 8;
   --bk-image-well-inset: 4;

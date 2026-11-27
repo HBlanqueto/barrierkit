@@ -816,6 +816,7 @@ pub struct GaugeMetrics {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DragMetrics {
     pub threshold: f32,
+    pub spring_delay_ms: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

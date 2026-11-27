@@ -988,8 +988,10 @@ drag.attach(rect(), || DragPayload::Files(paths.clone()))
 | `URI_LIST` | `"text/uri-list"` |
 
 A type of the app joins in through `Transferable` ([13](13-app.md#clipboard)): `drag.attach(rect(), move || note.payload())`.
-On macOS the drag is an `NSDraggingSession` started from the content view with the mouse event the pointer is making,
-and it shows the image, the file icon or a document symbol under the pointer. Dropping typed data onto the app is not
+On macOS the drag runs inside the next `mouseDragged:` with AppKit's synchronous
+`dragImage:at:offset:event:pasteboard:source:slideBack:`: an `NSDraggingSession` begins on a later run-loop turn,
+which never came in the kit's loop. It shows the image, the first file's icon or a document symbol under the pointer.
+While a drag runs, `platform::modifier_flags()` holds the keys pressed, so a drop reads ⌥ and ⌘. Dropping typed data onto the app is not
 built: only files arrive ([13](13-app.md#drag-and-drop)).
 
 ## Canvas

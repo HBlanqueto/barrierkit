@@ -11,9 +11,9 @@ use objc2::{
     AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
 };
 use objc2_app_kit::{
-    NSApplication, NSApplicationPresentationOptions, NSBackingStoreType, NSDragOperation,
-    NSDraggingContext, NSDraggingDestination, NSDraggingInfo, NSDraggingSession, NSDraggingSource,
-    NSEvent, NSEventModifierFlags, NSGlassEffectContainerView, NSGlassEffectView, NSPanel,
+    NSApplicationPresentationOptions, NSBackingStoreType, NSDragOperation, NSDraggingContext,
+    NSDraggingDestination, NSDraggingInfo, NSDraggingSession, NSDraggingSource, NSEvent,
+    NSEventModifierFlags, NSGlassEffectContainerView, NSGlassEffectView, NSPanel,
     NSPasteboardTypeFileURL, NSResponder, NSSplitView, NSSplitViewDividerStyle, NSTextInputClient,
     NSTrackingArea, NSTrackingAreaOptions, NSView, NSViewFrameDidChangeNotification,
     NSVisualEffectView, NSWindow, NSWindowButton, NSWindowDelegate, NSWindowDidMoveNotification,
@@ -43,6 +43,7 @@ pub(super) struct ViewIvars {
     marked: RefCell<String>,
     routed: RefCell<Vec<u16>>,
     grab: Cell<Option<NSPoint>>,
+    drag: RefCell<Option<crate::drag::DragPayload>>,
 }
 
 define_class!(
@@ -136,6 +137,7 @@ define_class!(
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
             self.ivars().grab.set(None);
+            self.ivars().drag.take();
             self.mouse(event, MouseEventName::MouseUp);
         }
 
@@ -172,6 +174,9 @@ define_class!(
                 let at = NSEvent::mouseLocation();
                 window.setFrameOrigin(NSPoint::new(at.x - grab.x, at.y - grab.y));
                 return;
+            }
+            if let Some(payload) = self.ivars().drag.take() {
+                self.start_drag(&payload, event);
             }
             self.motion(event);
         }
@@ -292,6 +297,7 @@ define_class!(
 
         #[unsafe(method(performDragOperation:))]
         fn perform_drag_operation(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            store_drag_modifiers();
             let cursor = self.drag_position(sender);
             let files = crate::platform::pasteboard::files(&sender.draggingPasteboard());
             let dropped = !files.is_empty();
@@ -391,18 +397,38 @@ fn text_of(string: &AnyObject) -> String {
 }
 
 impl ContentView {
-    // AppKit starts a session only from a mouse event: the drag the pointer is making.
+    // AppKit starts a session only inside the mouse event that makes it, and the kit asks for one
+    // after that event, so the next mouseDragged: starts it.
     pub(super) fn begin_drag(&self, payload: &crate::drag::DragPayload) {
-        let Some(event) = NSApplication::sharedApplication(self.mtm()).currentEvent() else {
+        self.ivars().drag.replace(Some(payload.clone()));
+    }
+
+    // AppKit begins a beginDraggingSessionWithItems:event:source: session on a later run-loop turn,
+    // which never came in this loop; the synchronous drag runs inside the event
+    // (https://lists.apple.com/archives/cocoa-dev/2012/Mar/msg00403.html).
+    #[allow(deprecated)]
+    fn start_drag(&self, payload: &crate::drag::DragPayload, event: &NSEvent) {
+        use crate::platform::pasteboard::{DRAG_IMAGE, drag_board};
+        let (board, image) = drag_board(payload);
+        let Some(image) = image else {
             return;
         };
         let at = self.convertPoint_fromView(event.locationInWindow(), None);
-        let items = crate::platform::pasteboard::dragging_items(payload, at);
-        self.beginDraggingSessionWithItems_event_source(
-            &items,
-            &event,
-            ProtocolObject::from_ref(self),
-        );
+        let corner = NSPoint::new(at.x - DRAG_IMAGE / 2.0, at.y + DRAG_IMAGE / 2.0);
+        // SAFETY: the image, the event and the pasteboard outlive the call, and the view is the drag's source.
+        unsafe {
+            self.dragImage_at_offset_event_pasteboard_source_slideBack(
+                &image,
+                corner,
+                NSSize::ZERO,
+                event,
+                &board,
+                self,
+                true,
+            )
+        };
+        // The drag's loop takes the button's release, so the kit hears it here.
+        self.mouse(event, MouseEventName::MouseUp);
     }
 
     pub(super) fn new(mtm: MainThreadMarker, id: u64, frame: NSRect) -> Retained<Self> {
@@ -412,6 +438,7 @@ impl ContentView {
             marked: RefCell::new(String::new()),
             routed: RefCell::new(Vec::new()),
             grab: Cell::new(None),
+            drag: RefCell::new(None),
         });
         // SAFETY: initWithFrame: is NSView's designated initializer, called once on the allocated object.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -445,6 +472,7 @@ impl ContentView {
         {
             return NSDragOperation::None;
         }
+        store_drag_modifiers();
         self.file(FileEventName::FileHover, self.drag_position(sender), None);
         pump();
         NSDragOperation::Copy
@@ -1124,4 +1152,9 @@ impl Panel {
         unsafe { this.setReleasedWhenClosed(false) };
         this
     }
+}
+
+// AppKit sends no flagsChanged: while a drag runs, so a drop reads the keys held from NSEvent.
+fn store_drag_modifiers() {
+    super::super::input::store_modifier_flags(input::modifiers(NSEvent::modifierFlags_class()));
 }

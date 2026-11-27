@@ -370,6 +370,7 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.primary_action(\|rows: Vec<usize>\| ..)` | Runs on a double click of a row, with the selection, or that row alone without `.selection`, like `NSTableView.doubleAction` |
 | `.context_menu(\|rows: Vec<usize>\| menu, on_activate)` | As in [`CollectionView`](#collectionview): a secondary click builds the menu for the selection, for the clicked row alone when it is not selected, or for no rows below the last one |
 | `.prefers_default_focus(true)` | SwiftUI's `prefersDefaultFocus(_:in:)`: the table takes the focus when the window opens with nothing focused, as Finder's list view does inside a split view |
+| `.draggable(\|rows\| payload)`, `.drop_destination(\|row\| accepts, \|(paths, row)\| ..)` | As in [`CollectionView`](#collectionview), with rows: a pressed row drags the selection when it is selected, and the row under a drag draws selected and springs open |
 | `.scroll_bar(bool)` | `false` hides the scroll bar, like `hasVerticalScroller = false` |
 
 1. A click on a header asks for a new order with
@@ -574,6 +575,8 @@ CollectionView::new("Documents")
 | `.editing(index, FieldEditor)` | Draws the [`FieldEditor`](#fieldeditor) in place of the item's name, in a field `COLLECTION.editor_inset` (3) larger than the text, as Finder's inline rename |
 | `.rename_action(\|index\| ..)` | SwiftUI's `renameAction`: runs on Return with exactly one item selected and no name being edited |
 | `.context_menu(\|items: Vec<usize>\| menu, on_activate)` | SwiftUI's `contextMenu(forSelectionType:menu:)`: a secondary click builds the menu for the selection, for the clicked item alone when it is not selected, or for no items on empty space; `on_activate` gets the chosen id |
+| `.draggable(\|items: Vec<usize>\| payload)` | SwiftUI's `draggable(_:)`: a press on an item that moves past `DRAG.threshold` (8) starts a [system drag](05-controls.md#drag-source) of the [`DragPayload`](05-controls.md#drag-source) made from the selection, or from that item alone without `.selection` |
+| `.drop_destination(\|index\| accepts, \|(paths, index)\| ..)` | SwiftUI's `dropDestination(for:action:)`: files dropped on the view reach the closure with the item under the pointer when `accepts` takes it, or `None` |
 
 1. A press on an icon or a name selects as in [`Table`](#table), on the way
    down. A plain press on an item already selected writes nothing.
@@ -599,6 +602,12 @@ CollectionView::new("Documents")
    gray otherwise, as `NSCollectionView` draws an emphasized selection.
 6. The view takes the focus when the window opens with nothing focused, as
    AppKit gives the first responder to Finder's view.
+7. A drag held over an item that `drop_destination` accepts draws it selected;
+   after `DRAG.spring_delay_ms` (500, macOS's default
+   `com.apple.springing.delay`) it runs `primary_action` on the item, as
+   Finder's spring-loaded folders. Each dropped file comes as its own Freya
+   event; the view gathers them and calls the closure once when the hover
+   ends. The closure reads `platform::modifier_flags()` for the keys held.
 
 ### `FieldEditor`
 

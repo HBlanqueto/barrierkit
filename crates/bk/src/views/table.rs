@@ -1,22 +1,25 @@
-use ctdesign::{COLLECTION, DISCLOSURE, Font, HAIRLINE, Rgba, TABLE};
+use ctdesign::{COLLECTION, DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE};
 use freya_animation::prelude::use_animation_transition;
 use freya_components::scrollviews::{
     ItemSize, ScrollController as Inner, VirtualItem, VirtualScrollView,
 };
 use freya_core::prelude::*;
 use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
 use crate::animation::{Clock, effective, transaction_at};
 use crate::context_menu::{context_menu, open_context_menu};
+use crate::drag::{DragPayload, StartDrag};
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{control_state, use_interaction};
 use crate::interaction::{track_modifiers, use_held_modifiers};
 use crate::menu::{CheckState, MenuItem, measure_face, truncate_middle};
+use crate::platform::{KitSender, Timers};
 use crate::scroll::{use_elastic, use_scroll_bar, use_scroll_controller};
 use crate::style::{continuous_corner, text};
 use crate::styles::{
@@ -24,7 +27,7 @@ use crate::styles::{
     TableStyle, TextStyleScope, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
-use crate::views::collection::{FieldEditor, select, type_select};
+use crate::views::collection::{DropDestination, FieldEditor, select, type_select};
 use crate::views::split::InitialFocus;
 use ragnarok::CursorPoint;
 
@@ -123,6 +126,8 @@ pub struct Table {
     default_focus: bool,
     middle_truncated: Vec<usize>,
     disclosure: Option<Disclosure>,
+    draggable: Option<Callback<Vec<usize>, DragPayload>>,
+    drop_destination: Option<DropDestination>,
     scroll_bar: bool,
     style: Theme,
     overrides: Overrides,
@@ -153,6 +158,8 @@ impl Table {
             default_focus: false,
             middle_truncated: Vec::new(),
             disclosure: None,
+            draggable: None,
+            drop_destination: None,
             scroll_bar: true,
             style: Theme::tengen(),
             overrides: Overrides::default(),
@@ -250,6 +257,23 @@ impl Table {
     /// `prefersDefaultFocus(_:in:)`; a table in a split view's content column does without it.
     pub fn prefers_default_focus(mut self, prefers: bool) -> Self {
         self.default_focus = prefers;
+        self
+    }
+
+    /// As `CollectionView::draggable`: a press on a row that moves past `DRAG.threshold` drags the
+    /// selection when the row is selected, or that row alone.
+    pub fn draggable(mut self, payload: impl Fn(Vec<usize>) -> DragPayload + 'static) -> Self {
+        self.draggable = Some(Callback::new(payload));
+        self
+    }
+
+    /// As `CollectionView::drop_destination`, with the row under the pointer.
+    pub fn drop_destination(
+        mut self,
+        accepts: impl Fn(usize) -> bool + 'static,
+        action: impl Into<Callback<(Vec<PathBuf>, Option<usize>), ()>>,
+    ) -> Self {
+        self.drop_destination = Some((Callback::new(accepts), action.into()));
         self
     }
 
@@ -407,7 +431,12 @@ impl Component for Table {
                 .filter(|row| *row < self.rows.len())
                 .collect()
         }));
-        let chosen: HashSet<usize> = selected.iter().copied().collect();
+        let mut drop_target = use_state(|| None::<usize>);
+        let chosen: HashSet<usize> = selected
+            .iter()
+            .copied()
+            .chain(*drop_target.read())
+            .collect();
         let held = use_held_modifiers();
         let section = offset..offset + self.rows.len();
         let on_select = self.selection.map(|mut selection| {
@@ -439,6 +468,11 @@ impl Component for Table {
         let mut drag = use_state(|| None::<(usize, f64, f32)>);
         let typed = use_state(|| (String::new(), Instant::now()));
         let mut body_height = use_state(|| 0.0f32);
+        let mut body_frame = use_state(|| (0.0f32, 0.0f32, 0.0f32));
+        let mut drag_start = use_state(|| None::<(CursorPoint, Vec<usize>)>);
+        let dropped = use_hook(|| Rc::new(RefCell::new((None::<usize>, Vec::<PathBuf>::new()))));
+        let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
+        let dragging = self.draggable.is_some();
         let clicked = use_state(|| None::<usize>);
         let controller = use_scroll_controller();
         // A table scrolls, so the bar over it takes it as content that scrolls under, as over SwiftUI's List.
@@ -955,12 +989,24 @@ impl Component for Table {
                         let (fill, (before, after)) = separator;
                         row_divider(fill.clone(), *before, *after)
                     }))
-                    .map(on_open.clone(), |row, on_open| {
-                        row.on_mouse_down(move |event: Event<MouseEventData>| {
-                            if EventsCombos::<()>::pressed(event.global_location).is_double() {
+                    .on_mouse_down({
+                        let on_open = on_open.clone();
+                        let dragged: Vec<usize> = if chosen.contains(&index) {
+                            selected.iter().map(|row| offset + row).collect()
+                        } else {
+                            vec![offset + index]
+                        };
+                        move |event: Event<MouseEventData>| {
+                            if dragging && event.button == Some(MouseButton::Left) {
+                                let mut drag_start = drag_start;
+                                drag_start.set(Some((event.global_location, dragged.clone())));
+                            }
+                            if let Some(on_open) = &on_open
+                                && EventsCombos::<()>::pressed(event.global_location).is_double()
+                            {
                                 on_open.call(index);
                             }
-                        })
+                        }
                     })
                     .map(icons.5.3.clone(), |row, open_menu| {
                         let targets = if chosen.contains(&index) {
@@ -1012,6 +1058,27 @@ impl Component for Table {
             }
         });
         let rename_action = self.rename_action.clone();
+        let (draggable, kit) = (self.draggable.clone(), KitSender::get());
+        let destination = self.drop_destination.clone();
+        // The accepted row under a drag's window point: the body's place in the window, less the scroll.
+        let hovered = {
+            let accepts = destination.as_ref().map(|(accepts, _)| accepts.clone());
+            Rc::new(move |cursor: CursorPoint| {
+                let (left, top, width) = *body_frame.peek();
+                let (_, scrolled): (i32, i32) = controller.into();
+                let (x, y) = (cursor.x as f32 - left, cursor.y as f32 - top);
+                let inside = (0.0..width).contains(&x) && (0.0..*body_height.peek()).contains(&y);
+                let row = ((y - body_inset - scrolled as f32) / row_height).floor();
+                (inside && row >= 0.0 && (row as usize) < rows)
+                    .then_some(row as usize)
+                    .filter(|&row| {
+                        accepts
+                            .as_ref()
+                            .is_some_and(|accepts| accepts.call(offset + row))
+                    })
+            })
+        };
+        let spring = self.primary_action.clone();
         let table = track_modifiers(interaction.attach(rect(), true), held)
             .a11y_role(AccessibilityRole::Table)
             .a11y_alt(&*self.label)
@@ -1019,6 +1086,16 @@ impl Component for Table {
             .direction(Direction::Vertical)
             .cursor(drag.read().is_some().then_some(CursorIcon::ColResize))
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                let pressed = drag_start.peek().clone();
+                if let Some((start, dragged)) = pressed {
+                    if (event.global_location() - start).length() as f32 > DRAG.threshold {
+                        drag_start.set(None);
+                        if let Some(payload) = draggable.as_ref() {
+                            kit.send(StartDrag(payload.call(dragged)));
+                        }
+                    }
+                    return;
+                }
                 if let Some((column, origin, start)) = *drag.peek() {
                     let width = (start + (event.global_location().x - origin) as f32)
                         .max(TABLE.min_column_width);
@@ -1029,6 +1106,9 @@ impl Component for Table {
                 interaction.release();
                 if drag.peek().is_some() {
                     drag.set(None);
+                }
+                if drag_start.peek().is_some() {
+                    drag_start.set(None);
                 }
             })
             .on_key_down(move |event: Event<KeyboardEventData>| {
@@ -1121,8 +1201,54 @@ impl Component for Table {
                             }
                         })
                     })
+                    .map(destination, |body, (_, action)| {
+                        let (over, dropping, left) = (hovered.clone(), dropped.clone(), dropped);
+                        let springs = hovers.clone();
+                        body.on_global_file_hover(move |event: Event<FileEventData>| {
+                            let target = over(event.cursor);
+                            if target == *drop_target.peek() {
+                                return;
+                            }
+                            drop_target.set(target);
+                            hovers.set(hovers.get() + 1);
+                            let (hover, hovers) = (hovers.get(), hovers.clone());
+                            if let (Some(row), Some(spring)) = (target, spring.clone()) {
+                                Timers::get().after(
+                                    Duration::from_millis(DRAG.spring_delay_ms as u64),
+                                    move || {
+                                        if hovers.get() == hover {
+                                            let mut drop_target = drop_target;
+                                            drop_target.set(None);
+                                            spring.call(vec![offset + row]);
+                                        }
+                                    },
+                                );
+                            }
+                        })
+                        .on_file_drop(move |event: Event<FileEventData>| {
+                            let mut dropped = dropping.borrow_mut();
+                            dropped.0 = hovered(event.cursor).map(|row| offset + row);
+                            dropped.1.extend(event.file_paths.iter().cloned());
+                        })
+                        // Each dropped file comes as its own event; the hover's end after them closes the drop.
+                        .on_global_file_hover_cancelled(move |_| {
+                            springs.set(springs.get() + 1);
+                            if drop_target.peek().is_some() {
+                                drop_target.set(None);
+                            }
+                            let (target, paths) = std::mem::take(&mut *left.borrow_mut());
+                            if !paths.is_empty() {
+                                action.call((paths, target));
+                            }
+                        })
+                    })
                     .on_sized(move |event: Event<SizedEventData>| {
                         body_height.set_if_modified(event.area.height());
+                        body_frame.set_if_modified((
+                            event.area.min_x(),
+                            event.area.min_y(),
+                            event.area.width(),
+                        ));
                         controller.set_viewport((event.area.width(), event.area.height()));
                         if let Some(frames) = frames {
                             frames.report(frame, event.area);
