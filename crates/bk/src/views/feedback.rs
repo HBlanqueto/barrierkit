@@ -340,6 +340,7 @@ pub struct Alert {
     on_help: Option<Callback<(), ()>>,
     accessory: Option<Element>,
     critical: bool,
+    single: bool,
     presented: Option<State<bool>>,
 }
 
@@ -360,6 +361,7 @@ impl Alert {
             on_help: None,
             accessory: None,
             critical: false,
+            single: false,
             presented: None,
         }
     }
@@ -381,6 +383,12 @@ impl Alert {
 
     pub fn critical(mut self) -> Self {
         self.critical = true;
+        self
+    }
+
+    /// Draws only the confirm button, as an `NSAlert` given one button; Escape still dismisses it.
+    pub fn single_button(mut self) -> Self {
+        self.single = true;
         self
     }
 
@@ -596,13 +604,13 @@ impl Component for Alert {
                         })
                         .into_element()
                 }))
-                .child(cancel_button)
+                .maybe_child((!self.single).then_some(cancel_button))
         } else {
             buttons
                 .direction(Direction::Horizontal)
                 .content(Content::flex())
                 .spacing(style.buttons_spacing)
-                .child(cancel_button)
+                .maybe_child((!self.single).then_some(cancel_button))
                 .child(confirm_button)
         };
         let icon = self.icon.clone().map(|app_icon| {

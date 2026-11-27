@@ -885,6 +885,7 @@ Alert::new("Forget this network?", "You will have to type the password again.")
 | `Alert::new(title, message)` | — | Title in `HEADLINE`, message below |
 | `.confirm(label, callback)` | "OK", nothing | The primary button, on the right; Enter presses it |
 | `.cancel(label, callback)` | "Cancel", nothing | The other button; Escape presses it |
+| `.single_button()` | off | Only the confirm button, across the alert's width, as an `NSAlert` given one button (Finder's "The name is already taken"); Escape still dismisses the alert |
 | `.suppression(State<bool>)` | none | Adds the "Do not show this message again" checkbox bound to the state, like `NSAlert`'s `showsSuppressionButton` |
 | `.destructive()` | off | The primary button takes `ButtonStyle::destructive`, like `NSAlert.hasDestructiveAction` |
 | `.icon(view)` | none | A `DIALOG_ALERT_ICON` (64) square above the title, the application icon in `NSAlert`; the title starts `DIALOG_ALERT_ICON_GAP` (16) under it |
