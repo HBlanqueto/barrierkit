@@ -1,4 +1,4 @@
-use ctdesign::{CALLOUT, COLLECTION, Font, HAIRLINE, Rgba};
+use ctdesign::{CALLOUT, COLLECTION, Font, HAIRLINE, HEADLINE, Rgba, TITLE_3};
 
 use crate::style::Palette;
 use crate::styles::button::rounded;
@@ -48,6 +48,16 @@ pub struct CollectionViewStyle {
     pub band_border: Option<(ShapeStyle, f32)>,
     /// Tengen: `CALLOUT`, Finder's 12 pt names.
     pub font: Font,
+    /// Tengen: `COLLECTION.header_height`, a section's header.
+    pub header_height: f32,
+    /// Tengen: `COLLECTION.header_inset`, from the section's edge to its title.
+    pub header_inset: f32,
+    /// Tengen: `TITLE_3` in bold, as Finder's group titles.
+    pub header_font: Font,
+    /// Tengen: `Role(SecondaryLabel)`.
+    pub header_label: StateValue<ShapeStyle>,
+    /// Tengen: `Role(Separator)`, the line above each section after the first.
+    pub separator: ShapeStyle,
 }
 
 impl ControlStyle for CollectionViewStyle {
@@ -80,6 +90,14 @@ impl ControlStyle for CollectionViewStyle {
             band_background: shaded,
             band_border: Some((ShapeStyle::Role(Role::SecondaryLabel), HAIRLINE)),
             font: CALLOUT,
+            header_height: COLLECTION.header_height,
+            header_inset: COLLECTION.header_inset,
+            header_font: Font {
+                weight: HEADLINE.weight,
+                ..TITLE_3
+            },
+            header_label: StateValue::new(ShapeStyle::Role(Role::SecondaryLabel)),
+            separator: ShapeStyle::Role(Role::Separator),
         }
     }
 }

@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
-use ctdesign::{COLLECTION, FOCUS_RING, Font};
+use ctdesign::{COLLECTION, FOCUS_RING, Font, HAIRLINE};
 
 use crate::context_menu::open_context_menu;
 use crate::elements::{Overrides, forward_overrides};
@@ -34,6 +34,7 @@ pub struct CollectionView {
     context_menu: Option<ContextMenu>,
     editing: Option<(usize, FieldEditor)>,
     rename_action: Option<Callback<usize, ()>>,
+    sections: Vec<(usize, Cow<'static, str>)>,
     style: Theme,
     overrides: Overrides,
 }
@@ -48,6 +49,7 @@ impl CollectionView {
             context_menu: None,
             editing: None,
             rename_action: None,
+            sections: Vec::new(),
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
@@ -85,6 +87,13 @@ impl CollectionView {
         on_activate: impl Into<Callback<String, ()>>,
     ) -> Self {
         self.context_menu = Some((Callback::new(menu), on_activate.into()));
+        self
+    }
+
+    /// Starts a section with a header before the items added next, as SwiftUI's `Section` in a
+    /// grid and Finder's groups.
+    pub fn section(mut self, title: impl Into<Cow<'static, str>>) -> Self {
+        self.sections.push((self.items.len(), title.into()));
         self
     }
 
@@ -238,23 +247,21 @@ pub fn name_lines(
     wrapped
 }
 
-/// The item an arrow key moves to in a grid of `columns`; the first item when none is current.
-pub fn grid_step(
-    current: Option<usize>,
-    count: usize,
-    columns: usize,
-    key: NamedKey,
-) -> Option<usize> {
-    let last = count.checked_sub(1)?;
+/// The item an arrow key moves to through the grid's visual `rows` (item ranges, top to
+/// bottom); the first item when none is current.
+pub fn grid_step(current: Option<usize>, rows: &[Range<usize>], key: NamedKey) -> Option<usize> {
+    let last = rows.last()?.end.checked_sub(1)?;
     let Some(at) = current else {
         return Some(0);
     };
-    let columns = columns.max(1);
+    let row = rows.iter().position(|row| row.contains(&at))?;
+    let column = at - rows[row].start;
+    let beside = |row: &Range<usize>| (row.start + column).min(row.end - 1);
     Some(match key {
         NamedKey::ArrowLeft => at.saturating_sub(1),
         NamedKey::ArrowRight => (at + 1).min(last),
-        NamedKey::ArrowUp => at.checked_sub(columns).unwrap_or(at),
-        NamedKey::ArrowDown if at / columns < last / columns => (at + columns).min(last),
+        NamedKey::ArrowUp => row.checked_sub(1).map_or(at, |above| beside(&rows[above])),
+        NamedKey::ArrowDown => rows.get(row + 1).map_or(at, beside),
         _ => at,
     })
 }
@@ -278,22 +285,42 @@ pub fn type_select<'a>(names: impl Iterator<Item = &'a str> + Clone, typed: &str
 
 type Area = (f32, f32, f32, f32);
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Grid {
-    columns: usize,
     padding: f32,
     tile: (f32, f32),
     icon_box: f32,
     label_top: f32,
     label_inset: f32,
     label_height: f32,
+    // Each visual row: its items and its top; a section's header sits above its first row.
+    rows: Rc<Vec<(Range<usize>, f32)>>,
+    height: f32,
 }
 
 impl Grid {
-    fn new(style: &CollectionViewStyle, width: f32) -> Self {
+    fn new(style: &CollectionViewStyle, width: f32, count: usize, sections: &[usize]) -> Self {
         let icon_box = style.icon_size + 2.0 * style.icon_padding;
+        let columns = (((width - 2.0 * style.padding) / style.tile_width).floor() as usize).max(1);
+        let header = if sections.is_empty() {
+            0.0
+        } else {
+            style.header_height
+        };
+        let starts: Vec<usize> = std::iter::once(0)
+            .chain(sections.iter().copied().filter(|&start| start > 0))
+            .collect();
+        let mut top = style.padding;
+        let mut rows = Vec::new();
+        for (position, &start) in starts.iter().enumerate() {
+            let end = starts.get(position + 1).copied().unwrap_or(count);
+            top += header;
+            for first in (start..end).step_by(columns) {
+                rows.push((first..(first + columns).min(end), top));
+                top += style.tile_height;
+            }
+        }
         Self {
-            columns: (((width - 2.0 * style.padding) / style.tile_width).floor() as usize).max(1),
             padding: style.padding,
             tile: (style.tile_width, style.tile_height),
             icon_box,
@@ -301,13 +328,31 @@ impl Grid {
             label_inset: style.label_padding_x,
             label_height: COLLECTION.label_lines * style.font.line_height as f32
                 + 2.0 * style.label_padding_y,
+            rows: Rc::new(rows),
+            height: top + style.padding,
         }
+    }
+
+    fn rows(&self) -> Vec<Range<usize>> {
+        self.rows.iter().map(|(items, _)| items.clone()).collect()
+    }
+
+    // The left edge and top of the tile of `index`.
+    fn slot(&self, index: usize) -> (f32, f32) {
+        self.rows
+            .iter()
+            .find(|(items, _)| items.contains(&index))
+            .map_or((self.padding, self.padding), |(items, top)| {
+                (
+                    self.padding + (index - items.start) as f32 * self.tile.0,
+                    *top,
+                )
+            })
     }
 
     // The icon's backing and the name's area: what a rubber band must touch to take the item.
     fn targets(&self, index: usize) -> [Area; 2] {
-        let left = self.padding + (index % self.columns) as f32 * self.tile.0;
-        let top = self.padding + (index / self.columns) as f32 * self.tile.1;
+        let (left, top) = self.slot(index);
         let icon_left = left + (self.tile.0 - self.icon_box) / 2.0;
         let label_top = top + self.label_top;
         [
@@ -328,16 +373,12 @@ impl Grid {
 
     // The top and bottom of the row that holds `index`, its margin included at the ends.
     fn row_span(&self, index: usize) -> (f32, f32) {
-        let top = (index / self.columns) as f32 * self.tile.1;
-        (top, top + self.tile.1 + 2.0 * self.padding)
-    }
-
-    fn height(&self, count: usize) -> f32 {
-        2.0 * self.padding + count.div_ceil(self.columns) as f32 * self.tile.1
+        let (_, top) = self.slot(index);
+        (top - self.padding, top + self.tile.1 + self.padding)
     }
 
     fn hits(&self, band: Area, count: usize) -> impl Iterator<Item = usize> {
-        let grid = *self;
+        let grid = self.clone();
         (0..count).filter(move |&index| {
             grid.targets(index)
                 .iter()
@@ -346,6 +387,53 @@ impl Grid {
                 })
         })
     }
+}
+
+// The tiles wrapped in rows, each section under its header; torin 0.5.3 adds a wrapping node's extra
+// rows on top of a fixed height, so the rows wrap inside the grid rather than in it.
+fn sectioned(
+    mut tiles: Vec<Element>,
+    sections: &[(usize, Cow<'static, str>)],
+    style: &CollectionViewStyle,
+) -> Vec<Element> {
+    let wrap = |tiles: Vec<Element>| {
+        rect()
+            .width(Size::fill())
+            .direction(Direction::Horizontal)
+            .content(Content::wrap())
+            .children(tiles)
+            .into_element()
+    };
+    if sections.is_empty() {
+        return vec![wrap(tiles)];
+    }
+    let paints = Paints::current(ControlState::default());
+    let mut parts = Vec::new();
+    for (position, (start, title)) in sections.iter().enumerate().rev() {
+        let rest = tiles.split_off((*start).min(tiles.len()));
+        let header = rect()
+            .width(Size::fill())
+            .height(Size::px(style.header_height))
+            .direction(Direction::Horizontal)
+            .cross_align(Alignment::Center)
+            .padding(Gaps::new(0.0, 0.0, 0.0, style.header_inset))
+            .maybe_child((position > 0).then(|| {
+                rect()
+                    .position(Position::new_absolute().left(0.0).top(0.0))
+                    .width(Size::fill())
+                    .height(Size::px(HAIRLINE))
+                    .painted(&paints, &StateValue::new(style.separator.clone()))
+            }))
+            .child(text(
+                title.clone(),
+                style.header_font,
+                paints.color(style.header_label.resolve(ControlState::default())),
+            ));
+        parts.push(wrap(rest));
+        parts.push(header.into_element());
+    }
+    parts.reverse();
+    parts
 }
 
 #[derive(Clone, PartialEq)]
@@ -389,7 +477,9 @@ impl Component for CollectionView {
         let mut cursor = use_state(|| None::<usize>);
         let mut typed = use_state(|| (String::new(), Instant::now()));
         let mut band = use_state(|| None::<Band>);
-        let grid = Grid::new(&style, *width.read());
+        let section_starts: Vec<usize> = self.sections.iter().map(|(start, _)| *start).collect();
+        let grid = Grid::new(&style, *width.read(), self.items.len(), &section_starts);
+        let (band_grid, key_grid) = (grid.clone(), grid.clone());
         let edited_span = use_reactive(
             &self
                 .editing
@@ -468,7 +558,7 @@ impl Component for CollectionView {
             .a11y_role(AccessibilityRole::Grid)
             .a11y_alt(&*self.label)
             .width(Size::fill())
-            .height(Size::px(grid.height(count).max(*viewport.read())))
+            .height(Size::px(grid.height.max(*viewport.read())))
             .padding(Gaps::new_all(style.padding))
             .on_sized(move |event: Event<SizedEventData>| {
                 width.set_if_modified(event.area.width());
@@ -517,7 +607,8 @@ impl Component for CollectionView {
                 if let Some(mut selection) = selection {
                     let mut next = moved.kept.clone();
                     next.extend(
-                        grid.hits(moved.area(), count)
+                        band_grid
+                            .hits(moved.area(), count)
                             .filter(|hit| !moved.kept.contains(hit)),
                     );
                     selection.set_if_modified(next);
@@ -556,7 +647,7 @@ impl Component for CollectionView {
                             .peek()
                             .filter(|at| current.contains(at))
                             .or(current.last().copied());
-                        grid_step(from, count, grid.columns, *key).map(|next| {
+                        grid_step(from, &key_grid.rows(), *key).map(|next| {
                             if event.modifiers.contains(Modifiers::SHIFT) {
                                 (select(&current, next, Modifiers::SHIFT), next)
                             } else {
@@ -588,18 +679,11 @@ impl Component for CollectionView {
                     event.stop_propagation();
                     selection.set_if_modified(chosen);
                     cursor.set(Some(at));
-                    let (top, bottom) = grid.row_span(at);
+                    let (top, bottom) = key_grid.row_span(at);
                     controller.reveal_y(top, bottom);
                 }
             })
-            // torin 0.5.3 adds a wrapping node's extra rows on top of a fixed height, so the rows wrap inside.
-            .child(
-                rect()
-                    .width(Size::fill())
-                    .direction(Direction::Horizontal)
-                    .content(Content::wrap())
-                    .children(tiles),
-            )
+            .children(sectioned(tiles.collect(), &self.sections, &style))
             .maybe_child(band_area.map(|(left, top, right, bottom)| {
                 rect()
                     .position(Position::new_absolute().left(left).top(top))
@@ -804,27 +888,37 @@ mod tests {
 
     #[test]
     fn grid_step_moves_by_one_across_and_by_a_row_down() {
-        assert_eq!(grid_step(None, 7, 5, NamedKey::ArrowDown), Some(0));
-        assert_eq!(grid_step(Some(4), 7, 5, NamedKey::ArrowRight), Some(5));
-        assert_eq!(grid_step(Some(0), 7, 5, NamedKey::ArrowLeft), Some(0));
-        assert_eq!(grid_step(Some(1), 7, 5, NamedKey::ArrowDown), Some(6));
-        assert_eq!(grid_step(Some(3), 7, 5, NamedKey::ArrowDown), Some(6));
-        assert_eq!(grid_step(Some(6), 7, 5, NamedKey::ArrowDown), Some(6));
-        assert_eq!(grid_step(Some(6), 7, 5, NamedKey::ArrowUp), Some(1));
-        assert_eq!(grid_step(Some(2), 7, 5, NamedKey::ArrowUp), Some(2));
-        assert_eq!(grid_step(None, 0, 5, NamedKey::ArrowDown), None);
+        let rows = [0..5, 5..7];
+        assert_eq!(grid_step(None, &rows, NamedKey::ArrowDown), Some(0));
+        assert_eq!(grid_step(Some(4), &rows, NamedKey::ArrowRight), Some(5));
+        assert_eq!(grid_step(Some(0), &rows, NamedKey::ArrowLeft), Some(0));
+        assert_eq!(grid_step(Some(1), &rows, NamedKey::ArrowDown), Some(6));
+        assert_eq!(grid_step(Some(3), &rows, NamedKey::ArrowDown), Some(6));
+        assert_eq!(grid_step(Some(6), &rows, NamedKey::ArrowDown), Some(6));
+        assert_eq!(grid_step(Some(6), &rows, NamedKey::ArrowUp), Some(1));
+        assert_eq!(grid_step(Some(2), &rows, NamedKey::ArrowUp), Some(2));
+        assert_eq!(grid_step(None, &[], NamedKey::ArrowDown), None);
+    }
+
+    #[test]
+    fn grid_step_crosses_sections_by_visual_row() {
+        let rows = [0..2, 2..7, 7..9];
+        assert_eq!(grid_step(Some(1), &rows, NamedKey::ArrowDown), Some(3));
+        assert_eq!(grid_step(Some(6), &rows, NamedKey::ArrowDown), Some(8));
+        assert_eq!(grid_step(Some(5), &rows, NamedKey::ArrowUp), Some(1));
     }
 
     #[test]
     fn grid_hits_take_the_items_whose_icon_or_name_a_band_touches() {
         let grid = Grid {
-            columns: 5,
             padding: 10.0,
             tile: (112.0, 112.0),
             icon_box: 70.0,
             label_top: 73.0,
             label_inset: 4.0,
             label_height: 32.0,
+            rows: Rc::new(vec![(0..5, 10.0), (5..7, 122.0)]),
+            height: 244.0,
         };
         let across_first_icons: Vec<usize> = grid.hits((20.0, 20.0, 150.0, 30.0), 7).collect();
         assert_eq!(across_first_icons, [0, 1]);

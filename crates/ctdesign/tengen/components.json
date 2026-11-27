@@ -664,7 +664,9 @@
       "selection": 0.1,
       "label-lines": 2,
       "type-select-ms": 1000,
-      "editor-inset": 3
+      "editor-inset": 3,
+      "header-height": 32,
+      "header-inset": 18
     },
     "split-panes": {
       "divider": 1,

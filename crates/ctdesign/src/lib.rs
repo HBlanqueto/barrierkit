@@ -1280,6 +1280,8 @@ pub struct CollectionMetrics {
     pub label_lines: f32,
     pub type_select_ms: f32,
     pub editor_inset: f32,
+    pub header_height: f32,
+    pub header_inset: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

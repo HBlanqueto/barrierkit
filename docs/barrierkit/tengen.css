@@ -1051,6 +1051,8 @@
   --bk-collection-label-lines: 2;
   --bk-collection-type-select-ms: 1000;
   --bk-collection-editor-inset: 3;
+  --bk-collection-header-height: 32;
+  --bk-collection-header-inset: 18;
   --bk-split-panes-divider: 1;
   --bk-split-panes-grab: 5;
   --bk-split-panes-pane-min: 60;
