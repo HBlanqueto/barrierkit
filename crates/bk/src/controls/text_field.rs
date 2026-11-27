@@ -515,7 +515,9 @@ impl Component for SearchField {
                     | NamedKey::Enter
                     | NamedKey::Tab),
                 ) if on_navigate.is_some() => {
+                    // Without prevent_default Freya also moves the focus on Tab.
                     event.stop_propagation();
+                    event.prevent_default();
                     if let Some(on_navigate) = &on_navigate {
                         on_navigate.call(*key);
                     }
