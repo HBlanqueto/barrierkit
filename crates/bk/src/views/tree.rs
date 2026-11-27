@@ -8,6 +8,7 @@ use torin::prelude::{Alignment, Direction, Gaps, Size};
 use crate::animation::use_animated;
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{track_modifiers, use_held_modifiers, use_interaction};
+use crate::menu::{measure_face, truncate_middle};
 use crate::scroll::ScrollView;
 use crate::style::text;
 use crate::styles::Painted;
@@ -15,7 +16,7 @@ use crate::styles::{
     ControlState, LayoutDirection, OutlineViewStyle, Paints, StateValue, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
-use crate::views::collection::select;
+use crate::views::collection::{FieldEditor, select};
 use crate::views::group::drawer;
 use crate::views::table::row_divider;
 
@@ -120,6 +121,7 @@ pub fn node_at<'a>(nodes: &'a [TreeNode], path: &[usize]) -> Option<&'a TreeNode
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn row(
     style: &OutlineViewStyle,
     paints: &Paints,
@@ -128,6 +130,7 @@ pub(crate) fn row(
     selected: bool,
     lead: Option<Element>,
     trail: Option<Element>,
+    title: Option<Element>,
 ) -> Rect {
     let (background, label, icon) = if selected {
         (
@@ -164,14 +167,17 @@ pub(crate) fn row(
                 )
         }))
         .child(
-            rect().width(Size::flex(1.0)).child(
-                text(
-                    node.title.clone(),
-                    style.font,
-                    paints.color(label.resolve(state)),
-                )
-                .text_overflow(TextOverflow::Ellipsis),
-            ),
+            rect()
+                .width(Size::flex(1.0))
+                .child(title.unwrap_or_else(|| {
+                    text(
+                        node.title.clone(),
+                        style.font,
+                        paints.color(label.resolve(state)),
+                    )
+                    .text_overflow(TextOverflow::Ellipsis)
+                    .into_element()
+                })),
         )
         .maybe_child(trail)
 }
@@ -334,23 +340,32 @@ impl Component for OutlineView {
                         .height(Size::px(style.row_height))
                         .padding(Gaps::new(0.0, style.inset, 0.0, style.inset))
                         .child(
-                            row(&style, &paints, state, node, chosen, Some(chevron), None)
-                                .a11y_builder(move |a11y| a11y.set_expanded(open))
-                                .on_press(move |_| {
-                                    let row_of: HashMap<&Vec<usize>, usize> =
-                                        paths.iter().zip(0..).collect();
-                                    let current: Vec<usize> = selected
-                                        .peek()
-                                        .iter()
-                                        .filter_map(|path| row_of.get(path).copied())
+                            row(
+                                &style,
+                                &paints,
+                                state,
+                                node,
+                                chosen,
+                                Some(chevron),
+                                None,
+                                None,
+                            )
+                            .a11y_builder(move |a11y| a11y.set_expanded(open))
+                            .on_press(move |_| {
+                                let row_of: HashMap<&Vec<usize>, usize> =
+                                    paths.iter().zip(0..).collect();
+                                let current: Vec<usize> = selected
+                                    .peek()
+                                    .iter()
+                                    .filter_map(|path| row_of.get(path).copied())
+                                    .collect();
+                                let next: Vec<Vec<usize>> =
+                                    select(&current, row_index, *held.peek())
+                                        .into_iter()
+                                        .map(|index| paths[index].clone())
                                         .collect();
-                                    let next: Vec<Vec<usize>> =
-                                        select(&current, row_index, *held.peek())
-                                            .into_iter()
-                                            .map(|index| paths[index].clone())
-                                            .collect();
-                                    selected.set(next);
-                                }),
+                                selected.set(next);
+                            }),
                         )
                         .maybe_child(style.row_separator.as_ref().filter(|_| divided).map(
                             |paint| {
@@ -407,6 +422,7 @@ pub struct Browser {
     nodes: Vec<TreeNode>,
     selection: Option<State<Vec<usize>>>,
     preview: Option<Callback<Vec<usize>, Element>>,
+    editing: Option<(Vec<usize>, FieldEditor)>,
     style: Theme,
     overrides: Overrides,
 }
@@ -418,6 +434,7 @@ impl Browser {
             nodes,
             selection: None,
             preview: None,
+            editing: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
@@ -433,6 +450,12 @@ impl Browser {
 
     pub fn selection(mut self, selection: State<Vec<usize>>) -> Self {
         self.selection = Some(selection);
+        self
+    }
+
+    /// Draws `editor` in place of the title of the node at `path`, as Finder's inline rename.
+    pub fn editing(mut self, path: Vec<usize>, editor: FieldEditor) -> Self {
+        self.editing = Some((path, editor));
         self
     }
 
@@ -477,6 +500,7 @@ impl Component for Browser {
             });
         let (separator, separator_width) = &style.column_separator;
         let separator_width = *separator_width;
+        let editing = &self.editing;
         let views = columns.into_iter().map(|(prefix, nodes)| {
             let rows = nodes.iter().enumerate().map(|(index, node)| {
                 let mut target = prefix.clone();
@@ -498,15 +522,50 @@ impl Component for Browser {
                     )
                     .into_element()
                 });
-                row(&style, &paints, state, node, chosen, None, trail)
-                    .padding(Gaps::new(
-                        0.0,
-                        style.column_padding_x,
-                        0.0,
-                        style.column_padding_x,
-                    ))
-                    .on_press(move |_| path.set(target.clone()))
-                    .into_element()
+                let label = if chosen {
+                    &style.selected_label
+                } else {
+                    &style.label
+                };
+                let room = style.column_width
+                    - separator_width
+                    - 2.0 * style.column_padding_x
+                    - node
+                        .icon
+                        .as_ref()
+                        .map_or(0.0, |_| style.icon_size + style.spacing)
+                    - if node.has_children() {
+                        style.chevron_size
+                    } else {
+                        0.0
+                    };
+                let title = match editing.as_ref().filter(|(path, _)| *path == target) {
+                    Some((_, editor)) => editor.field(style.font, 0.0, 0.0, interaction),
+                    None => text(
+                        truncate_middle(&node.title, room, |text| measure_face(text, style.font)),
+                        style.font,
+                        paints.color(label.resolve(state)),
+                    )
+                    .into_element(),
+                };
+                row(
+                    &style,
+                    &paints,
+                    state,
+                    node,
+                    chosen,
+                    None,
+                    trail,
+                    Some(title),
+                )
+                .padding(Gaps::new(
+                    0.0,
+                    style.column_padding_x,
+                    0.0,
+                    style.column_padding_x,
+                ))
+                .on_press(move |_| path.set(target.clone()))
+                .into_element()
             });
             rect()
                 .width(Size::px(style.column_width))

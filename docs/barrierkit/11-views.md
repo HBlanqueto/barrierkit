@@ -364,6 +364,8 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.selection(State<Vec<usize>>)` | The selected rows; a click writes them. Without it rows do not select |
 | `.icons(Vec<Image>)` | One image per row, drawn before the title of the first column at the style's `icon_size`: an icon cell. A symbol takes the row's ink; a file's icon (`Image::data`) keeps its colors |
 | `.column_width(column, width)` | The width `column` starts with, like `TableColumn.width(ideal:)`; the user may drag it. Columns without one share the rest |
+| `.truncation_mode(column, TruncationMode::Middle)` | Shortens the text of `column` in the middle, as Finder's Name column; `Tail` is the default |
+| `.editing(row, FieldEditor)`, `.rename_action(\|row\| ..)` | As in [`CollectionView`](#collectionview): the field replaces the first column's text, framed by a 1 pt ring |
 | `.primary_action(\|rows: Vec<usize>\| ..)` | Runs on a double click of a row, with the selection, or that row alone without `.selection`, like `NSTableView.doubleAction` |
 | `.scroll_bar(bool)` | `false` hides the scroll bar, like `hasVerticalScroller = false` |
 
@@ -562,6 +564,8 @@ CollectionView::new("Documents")
 | `.item(icon, name)` | A tile with a `COLLECTION.icon` (64) icon area and the name under it |
 | `.selection(State<Vec<usize>>)` | The selected items; a click writes them. Without it items do not select |
 | `.primary_action(\|items: Vec<usize>\| ..)` | Runs on a double click of an item, with the selection, or that item alone without `.selection`; SwiftUI's `primaryAction`, without Return |
+| `.editing(index, FieldEditor)` | Draws the [`FieldEditor`](#fieldeditor) in place of the item's name, in a field `COLLECTION.editor_inset` (3) larger than the text, as Finder's inline rename |
+| `.rename_action(\|index\| ..)` | SwiftUI's `renameAction`: runs on Return with exactly one item selected and no name being edited |
 | `.context_menu(\|items: Vec<usize>\| menu, on_activate)` | SwiftUI's `contextMenu(forSelectionType:menu:)`: a secondary click builds the menu for the selection, for the clicked item alone when it is not selected, or for no items on empty space; `on_activate` gets the chosen id |
 
 1. A press on an icon or a name selects as in [`Table`](#table), on the way
@@ -569,13 +573,15 @@ CollectionView::new("Documents")
 2. A press on empty space clears the selection and starts a rubber band; the
    items whose icon or name it touches are selected. Shift, Ctrl or Super
    keep the selection the band started with.
-3. The arrow keys move the selection through the grid; Shift extends it.
+3. The arrow keys move the selection through the grid and scroll it into
+   view; Shift extends it.
    Typed letters select the first name that starts with them, or the name
    that follows them alphabetically (`type_select`); a pause of
    `COLLECTION.type_select_ms` (1000) starts over.
 4. A name takes `COLLECTION.label_lines` (2) lines of `CALLOUT`, centered
    under the icon, as Finder lays it out (`name_lines`): the first line ends
-   at the last space that fits, or inside a word wider than the tile, and the
+   at the last space or after the last hyphen that fits (UAX #14 break
+   opportunities), or inside a word wider than the tile, and the
    last line keeps its start and its end around an ellipsis, each half as
    wide.
 5. The selected item's icon sits on a rounded backing `COLLECTION.icon_inset`
@@ -585,6 +591,16 @@ CollectionView::new("Documents")
    gray otherwise, as `NSCollectionView` draws an emphasized selection.
 6. The view takes the focus when the window opens with nothing focused, as
    AppKit gives the first responder to Finder's view.
+
+### `FieldEditor`
+
+`FieldEditor::new(value, on_commit, on_cancel).selection(characters)`: the
+name of an item while it is being edited, drawn by `.editing` of
+`CollectionView`, `Table` and `Browser` as a focused [`TextView`](#textview).
+Return runs `on_commit`, Escape runs `on_cancel`, and losing the focus (a
+click elsewhere) runs `on_commit`, as Finder's rename field. The `selection`
+characters start selected; without it, the whole name. The view ignores its
+own keys while a name is edited.
 
 ### `select`
 
@@ -644,7 +660,9 @@ A browser only shows the children of the nodes on the chosen path, so an app
 that reads a disk fills only those and marks the other folders `expandable`
 (`TreeNode::expandable`): Finder's column view reads a folder when its column
 opens. `.preview(|path| view)` adds a last column with the view when the path
-ends on a node without children, as Finder's preview column.
+ends on a node without children, as Finder's preview column. Titles that do
+not fit are shortened in the middle, as in Finder's columns, and
+`.editing(path, FieldEditor)` draws a field over the node's title.
 
 ### Tree helpers
 
@@ -768,6 +786,7 @@ TextView::new(text, MONO.family, 13.0, 16.0, color(Palette::current().label))
 | `.auto_focus(bool)` | `false` | Takes the focus when mounted |
 | `.on_focus_change(callback)` | none | Receives `true` on focus and `false` on blur |
 | `.on_key(callback)` | none | Sees each key first; returning `true` consumes it |
+| `.selection(Range<usize>)` | none | The characters selected when the view appears, as `NSTextView.selectedRange` |
 
 1. Enter breaks the line.
 2. Escape and a click outside release the focus.

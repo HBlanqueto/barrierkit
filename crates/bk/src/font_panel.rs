@@ -115,7 +115,7 @@ impl Component for FontPanel {
         let paints = Paints::current(focused);
         let row =
             |node: &TreeNode, selected: bool, lead: Option<Element>, trail: Option<Element>| {
-                crate::views::tree::row(&rows, &paints, focused, node, selected, lead, trail)
+                crate::views::tree::row(&rows, &paints, focused, node, selected, lead, trail, None)
             };
         let initial = self.initial.clone();
         let mut font = use_state(|| initial);

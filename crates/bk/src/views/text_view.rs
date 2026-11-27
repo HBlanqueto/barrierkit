@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::ops::Range;
 
 use freya_components::cursor_blink::use_cursor_blink;
 use freya_core::prelude::*;
@@ -31,6 +32,7 @@ pub struct TextView {
     width: Size,
     height: Size,
     auto_focus: bool,
+    selection: Option<Range<usize>>,
     on_focus_change: Option<Callback<bool, ()>>,
     on_key: Option<Callback<KeyPress, bool>>,
     key: DiffKey,
@@ -56,6 +58,7 @@ impl TextView {
             width: Size::fill(),
             height: Size::auto(),
             auto_focus: false,
+            selection: None,
             on_focus_change: None,
             on_key: None,
             key: DiffKey::None,
@@ -90,6 +93,12 @@ impl TextView {
 
     pub fn auto_focus(mut self, auto_focus: bool) -> Self {
         self.auto_focus = auto_focus;
+        self
+    }
+
+    /// The characters selected when the view appears, as `NSTextView.selectedRange`.
+    pub fn selection(mut self, characters: Range<usize>) -> Self {
+        self.selection = Some(characters);
         self
     }
 
@@ -135,6 +144,18 @@ impl Component for TextView {
         let mut dragging = use_state(|| false);
         let mut value = self.value;
         let mut editable = use_editable(|| value.read().to_string(), EditableConfig::new);
+        let selection = self.selection.clone();
+        use_hook(move || {
+            if let Some(characters) = selection {
+                let count = value.peek().chars().count();
+                let mut editor = editable.editor_mut().write();
+                let range = (
+                    editor.char_to_utf16_cu(characters.start.min(count)),
+                    editor.char_to_utf16_cu(characters.end.min(count)),
+                );
+                editor.set_selection(range);
+            }
+        });
         let (mut movement, cursor_color) = use_cursor_blink(
             state.focused,
             color(paints.color(style.cursor.resolve(state))),
@@ -233,9 +254,13 @@ impl Component for TextView {
         };
         let on_global_pointer_up = move |_: Event<PointerEventData>| {
             editable.process_event(EditableEvent::Release);
-            if *dragging.peek() {
-                dragging.set(false);
-            } else if a11y_id.is_focused() {
+            dragging.set_if_modified(false);
+        };
+        // A press outside releases the focus, as AppKit moves the first responder on mouse down; a
+        // release would also end a view that a menu item opened on its press.
+        let on_global_pointer_down = move |event: Event<PointerEventData>| {
+            let at = event.global_location();
+            if a11y_id.is_focused() && !area.peek().contains((at.x as f32, at.y as f32).into()) {
                 a11y_id.request_unfocus();
             }
         };
@@ -279,6 +304,7 @@ impl Component for TextView {
             .on_ime_preedit(on_ime_preedit)
             .on_global_pointer_move(on_global_pointer_move)
             .on_global_pointer_up(on_global_pointer_up)
+            .on_global_pointer_down(on_global_pointer_down)
             .cursor(CursorIcon::Text)
             .width(self.width.clone())
             .height(self.height.clone())

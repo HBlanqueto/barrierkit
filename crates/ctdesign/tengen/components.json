@@ -661,7 +661,8 @@
       "radius": 5,
       "selection": 0.1,
       "label-lines": 2,
-      "type-select-ms": 1000
+      "type-select-ms": 1000,
+      "editor-inset": 3
     },
     "split-panes": {
       "divider": 1,

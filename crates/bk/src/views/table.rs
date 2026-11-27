@@ -16,7 +16,7 @@ use crate::context_menu::context_menu;
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{control_state, use_interaction};
 use crate::interaction::{track_modifiers, use_held_modifiers};
-use crate::menu::{CheckState, MenuItem};
+use crate::menu::{CheckState, MenuItem, measure_face, truncate_middle};
 use crate::scroll::{use_elastic, use_scroll_bar, use_scroll_controller};
 use crate::style::{continuous_corner, text};
 use crate::styles::{
@@ -24,13 +24,20 @@ use crate::styles::{
     TableStyle, TextStyleScope, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol};
-use crate::views::collection::select;
+use crate::views::collection::{FieldEditor, select};
 use crate::views::split::InitialFocus;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SortOrder {
     pub column: usize,
     pub ascending: bool,
+}
+
+/// How a text cell that does not fit is shortened, as SwiftUI's `Text.TruncationMode`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TruncationMode {
+    Middle,
+    Tail,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +103,9 @@ pub struct Table {
     pub(crate) scrolled_outside: bool,
     icons: Vec<Image>,
     widths: Vec<Option<f32>>,
+    editing: Option<(usize, FieldEditor)>,
+    rename_action: Option<Callback<usize, ()>>,
+    middle_truncated: Vec<usize>,
     scroll_bar: bool,
     style: Theme,
     overrides: Overrides,
@@ -120,6 +130,9 @@ impl Table {
             scrolled_outside: false,
             icons: Vec::new(),
             widths: Vec::new(),
+            editing: None,
+            rename_action: None,
+            middle_truncated: Vec::new(),
             scroll_bar: true,
             style: Theme::tengen(),
             overrides: Overrides::default(),
@@ -175,6 +188,27 @@ impl Table {
 
     pub fn scroll_bar(mut self, shown: bool) -> Self {
         self.scroll_bar = shown;
+        self
+    }
+
+    /// Draws `editor` in place of the first column's text in `row`, as Finder's inline rename.
+    pub fn editing(mut self, row: usize, editor: FieldEditor) -> Self {
+        self.editing = Some((row, editor));
+        self
+    }
+
+    /// Runs on Return with exactly one row selected and no row being edited, as Finder starts a rename.
+    pub fn rename_action(mut self, action: impl Into<Callback<usize, ()>>) -> Self {
+        self.rename_action = Some(action.into());
+        self
+    }
+
+    /// How the text of `column` is shortened when it does not fit; `Tail` by default.
+    pub fn truncation_mode(mut self, column: usize, mode: TruncationMode) -> Self {
+        self.middle_truncated.retain(|&middle| middle != column);
+        if mode == TruncationMode::Middle {
+            self.middle_truncated.push(column);
+        }
         self
     }
 
@@ -532,6 +566,8 @@ impl Component for Table {
             ],
             style.icon_size,
             style.icon_spacing,
+            self.editing.clone(),
+            (self.middle_truncated.clone(), measured.read().clone()),
         );
         let motion = use_hook(|| {
             Rc::new(RefCell::new(RowMotion {
@@ -686,56 +722,81 @@ impl Component for Table {
                 let on_select = on_select.clone();
                 let selected = selected.clone();
                 let held = *held;
-                let values = shown.iter().zip(column_widths).map(|(&column, width)| {
-                    let value = rows[index].get(column).cloned().unwrap_or_default();
-                    let (title, name) = match views.iter().find(|(target, _)| *target == column) {
-                        Some((_, cell)) => {
-                            let cell = cell.clone();
-                            let scope = TextStyleScope::new(
-                                *font,
-                                look.foreground.clone(),
-                                Callback::new(move |()| cell.call(index)),
-                            );
-                            (
-                                scope.into_element(),
-                                Some(value).filter(|name| !name.is_empty()),
-                            )
-                        }
-                        None => (
-                            text(value, *font, look.label)
-                                .text_overflow(TextOverflow::Ellipsis)
+                let values = shown.iter().zip(column_widths).enumerate().map(
+                    |(position, (&column, width))| {
+                        let value = rows[index].get(column).cloned().unwrap_or_default();
+                        let (title, name) = match views.iter().find(|(target, _)| *target == column)
+                        {
+                            Some((_, cell)) => {
+                                let cell = cell.clone();
+                                let scope = TextStyleScope::new(
+                                    *font,
+                                    look.foreground.clone(),
+                                    Callback::new(move |()| cell.call(index)),
+                                );
+                                (
+                                    scope.into_element(),
+                                    Some(value).filter(|name| !name.is_empty()),
+                                )
+                            }
+                            None => {
+                                let (symbols, _, _, gap, _, (middle, measured)) = icons;
+                                let iconed = column == 0 && symbols.get(index).is_some();
+                                let fixed = 2.0 * padding_x
+                                    + if position > 0 { *column_shift } else { 0.0 }
+                                    + if iconed { TABLE.icon_box + gap } else { 0.0 };
+                                let room =
+                                    measured.get(column).copied().unwrap_or_default() - fixed;
+                                // Before the header measures the column, the text ends in Freya's ellipsis.
+                                let value = if middle.contains(&column) && room > 0.0 {
+                                    truncate_middle(&value, room, |text| measure_face(text, *font))
+                                } else {
+                                    value
+                                };
+                                (
+                                    text(value, *font, look.label)
+                                        .text_overflow(TextOverflow::Ellipsis)
+                                        .into_element(),
+                                    None,
+                                )
+                            }
+                        };
+                        let (symbols, inks, size, gap, editing, _) = icons;
+                        let title = match editing
+                            .as_ref()
+                            .filter(|(row, _)| *row == index && column == 0)
+                        {
+                            Some((_, editor)) => editor.field(*font, 0.0, 0.0, interaction),
+                            None => title,
+                        };
+                        let content = match symbols.get(index).filter(|_| column == 0) {
+                            Some(icon) => rect()
+                                .direction(Direction::Horizontal)
+                                .cross_align(Alignment::Center)
+                                .spacing(*gap)
+                                .child(
+                                    rect()
+                                        .width(Size::px(TABLE.icon_box))
+                                        .main_align(Alignment::Center)
+                                        .direction(Direction::Horizontal)
+                                        .child(
+                                            icon.clone()
+                                                .size(*size)
+                                                .color(inks[usize::from(selected_row)]),
+                                        ),
+                                )
+                                .child(title)
                                 .into_element(),
-                            None,
-                        ),
-                    };
-                    let (symbols, inks, size, gap) = icons;
-                    let content = match symbols.get(index).filter(|_| column == 0) {
-                        Some(icon) => rect()
-                            .direction(Direction::Horizontal)
-                            .cross_align(Alignment::Center)
-                            .spacing(*gap)
-                            .child(
-                                rect()
-                                    .width(Size::px(TABLE.icon_box))
-                                    .main_align(Alignment::Center)
-                                    .direction(Direction::Horizontal)
-                                    .child(
-                                        icon.clone()
-                                            .size(*size)
-                                            .color(inks[usize::from(selected_row)]),
-                                    ),
-                            )
-                            .child(title)
-                            .into_element(),
-                        None => title,
-                    };
-                    let value = rect()
-                        .width(Size::fill())
-                        .overflow(Overflow::Clip)
-                        .map(name, |cell, name| cell.a11y_alt(name))
-                        .child(content);
-                    (*width, value.into_element())
-                });
+                            None => title,
+                        };
+                        let value = rect()
+                            .width(Size::fill())
+                            .overflow(Overflow::Clip)
+                            .map(name, |cell, name| cell.a11y_alt(name))
+                            .child(content);
+                        (*width, value.into_element())
+                    },
+                );
                 let shown = match row_separator
                     .as_ref()
                     .map(|visibility| visibility.call(index))
@@ -797,6 +858,18 @@ impl Component for Table {
         );
 
         let rows = self.rows.len();
+        let is_editing = self.editing.is_some();
+        let edited_row = use_reactive(&self.editing.as_ref().map(|(row, _)| *row));
+        let body_inset = style.body_inset;
+        use_side_effect(move || {
+            if let Some(row) = *edited_row.read() {
+                controller.reveal_y(
+                    row as f32 * row_height,
+                    (row + 1) as f32 * row_height + body_inset,
+                );
+            }
+        });
+        let rename_action = self.rename_action.clone();
         let table = track_modifiers(interaction.attach(rect(), true), held)
             .a11y_role(AccessibilityRole::Table)
             .a11y_alt(&*self.label)
@@ -817,9 +890,19 @@ impl Component for Table {
                 }
             })
             .on_key_down(move |event: Event<KeyboardEventData>| {
+                if is_editing {
+                    return;
+                }
                 let down = match event.key {
                     Key::Named(NamedKey::ArrowDown) => true,
                     Key::Named(NamedKey::ArrowUp) => false,
+                    Key::Named(NamedKey::Enter) => {
+                        if let (Some(action), [only]) = (&rename_action, &selected[..]) {
+                            event.stop_propagation();
+                            action.call(offset + only);
+                        }
+                        return;
+                    }
                     _ => return,
                 };
                 let from = cursor_row(&selected, *clicked.peek());

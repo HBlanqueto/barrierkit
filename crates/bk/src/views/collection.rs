@@ -2,22 +2,26 @@ use freya_core::prelude::*;
 use ragnarok::CursorPoint;
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::ops::Range;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
-use ctdesign::COLLECTION;
+use ctdesign::{COLLECTION, FOCUS_RING, Font};
 
 use crate::context_menu::open_context_menu;
 use crate::elements::{Overrides, forward_overrides};
-use crate::interaction::{track_modifiers, use_held_modifiers, use_interaction};
+use crate::interaction::{Interaction, track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
 use crate::platform::window_activated;
-use crate::scroll::ScrollView;
+use crate::scroll::{ScrollView, use_scroll_controller};
 use crate::style::text;
 use crate::styles::{
-    CollectionViewStyle, ControlState, LayoutDirection, Painted, Paints, StateValue, Theme, resolve,
+    CollectionViewStyle, ControlState, LayoutDirection, Painted, Paints, Role, ShapeStyle,
+    StateValue, Theme, resolve,
 };
+use crate::theme::{color, resolved};
+use crate::views::text_view::{KeyPress, TextView};
 
 type ContextMenu = (Callback<Vec<usize>, Vec<MenuItem>>, Callback<String, ()>);
 
@@ -28,6 +32,8 @@ pub struct CollectionView {
     selection: Option<State<Vec<usize>>>,
     primary_action: Option<Callback<Vec<usize>, ()>>,
     context_menu: Option<ContextMenu>,
+    editing: Option<(usize, FieldEditor)>,
+    rename_action: Option<Callback<usize, ()>>,
     style: Theme,
     overrides: Overrides,
 }
@@ -40,6 +46,8 @@ impl CollectionView {
             selection: None,
             primary_action: None,
             context_menu: None,
+            editing: None,
+            rename_action: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
@@ -79,6 +87,103 @@ impl CollectionView {
         self.context_menu = Some((Callback::new(menu), on_activate.into()));
         self
     }
+
+    /// Draws `editor` in place of item `index`'s name, as Finder's inline rename.
+    pub fn editing(mut self, index: usize, editor: FieldEditor) -> Self {
+        self.editing = Some((index, editor));
+        self
+    }
+
+    /// Runs on Return with exactly one item selected and no name being edited, as Finder starts a rename.
+    pub fn rename_action(mut self, action: impl Into<Callback<usize, ()>>) -> Self {
+        self.rename_action = Some(action.into());
+        self
+    }
+}
+
+/// AppKit's field editor over an item's name: Return commits, Escape cancels and losing the focus
+/// commits; the `selection` characters start selected.
+#[derive(Clone, PartialEq)]
+pub struct FieldEditor {
+    value: State<String>,
+    selection: Range<usize>,
+    on_commit: Callback<(), ()>,
+    on_cancel: Callback<(), ()>,
+}
+
+impl FieldEditor {
+    pub fn new(
+        value: State<String>,
+        on_commit: impl Into<Callback<(), ()>>,
+        on_cancel: impl Into<Callback<(), ()>>,
+    ) -> Self {
+        let selection = 0..value.peek().chars().count();
+        Self {
+            value,
+            selection,
+            on_commit: on_commit.into(),
+            on_cancel: on_cancel.into(),
+        }
+    }
+
+    pub fn selection(mut self, characters: Range<usize>) -> Self {
+        self.selection = characters;
+        self
+    }
+
+    // `owner` is the view that drew the field: Return and Escape give it the focus back.
+    pub(crate) fn field(&self, font: Font, inset: f32, radius: f32, owner: Interaction) -> Element {
+        let paints = Paints::current(ControlState::default());
+        let (on_commit, on_cancel, commit) = (
+            self.on_commit.clone(),
+            self.on_cancel.clone(),
+            self.on_commit.clone(),
+        );
+        rect()
+            .padding(Gaps::new_all(inset))
+            .corner_radius(radius)
+            .painted(
+                &paints,
+                &StateValue::new(ShapeStyle::Role(Role::TextBackground)),
+            )
+            .border(
+                Border::new()
+                    .width(FOCUS_RING.width)
+                    .alignment(BorderAlignment::Inner)
+                    .fill(color(resolved().focus_ring)),
+            )
+            .child(
+                TextView::new(
+                    self.value,
+                    font.family,
+                    font.size as f32,
+                    font.line_height as f32,
+                    color(paints.color(&ShapeStyle::Role(Role::Label))),
+                )
+                .width(Size::auto())
+                .auto_focus(true)
+                .selection(self.selection.clone())
+                .on_key(move |press: KeyPress| match press.key {
+                    Key::Named(NamedKey::Enter) => {
+                        on_commit.call(());
+                        owner.request_focus();
+                        true
+                    }
+                    Key::Named(NamedKey::Escape) => {
+                        on_cancel.call(());
+                        owner.request_focus();
+                        true
+                    }
+                    _ => false,
+                })
+                .on_focus_change(move |focused: bool| {
+                    if !focused {
+                        commit.call(());
+                    }
+                }),
+            )
+            .into_element()
+    }
 }
 
 pub fn select(current: &[usize], index: usize, held: Modifiers) -> Vec<usize> {
@@ -103,8 +208,8 @@ pub fn select(current: &[usize], index: usize, held: Modifiers) -> Vec<usize> {
     next
 }
 
-/// Finder's icon name: lines end at the last space that fits, or inside a word wider than
-/// `width`, and the last line keeps its start and end around an ellipsis.
+/// Finder's icon name: lines end at the last space or after the last hyphen that fits (UAX #14),
+/// or inside a word wider than `width`, and the last line keeps its start and end around an ellipsis.
 pub fn name_lines(
     name: &str,
     width: f32,
@@ -118,8 +223,13 @@ pub fn name_lines(
         let fitting = ends.partition_point(|&end| measure(&rest[..end]) <= width);
         let overflow = ends.get(fitting).copied().unwrap_or(rest.len());
         let end = rest[..overflow]
-            .rfind(' ')
-            .filter(|&space| space > 0)
+            .char_indices()
+            .filter_map(|(at, letter)| match letter {
+                ' ' if at > 0 => Some(at),
+                '-' if at > 0 && at + 1 < overflow => Some(at + 1),
+                _ => None,
+            })
+            .next_back()
             .unwrap_or_else(|| fitting.checked_sub(1).map_or(overflow, |last| ends[last]));
         wrapped.push(rest[..end].trim_end().to_owned());
         rest = rest[end..].trim_start();
@@ -216,6 +326,12 @@ impl Grid {
         ]
     }
 
+    // The top and bottom of the row that holds `index`, its margin included at the ends.
+    fn row_span(&self, index: usize) -> (f32, f32) {
+        let top = (index / self.columns) as f32 * self.tile.1;
+        (top, top + self.tile.1 + 2.0 * self.padding)
+    }
+
     fn height(&self, count: usize) -> f32 {
         2.0 * self.padding + count.div_ceil(self.columns) as f32 * self.tile.1
     }
@@ -269,10 +385,22 @@ impl Component for CollectionView {
         let held = use_held_modifiers();
         let mut width = use_state(|| 0.0f32);
         let mut viewport = use_state(|| 0.0f32);
+        let controller = use_scroll_controller();
         let mut cursor = use_state(|| None::<usize>);
         let mut typed = use_state(|| (String::new(), Instant::now()));
         let mut band = use_state(|| None::<Band>);
         let grid = Grid::new(&style, *width.read());
+        let edited_span = use_reactive(
+            &self
+                .editing
+                .as_ref()
+                .map(|(index, _)| grid.row_span(*index)),
+        );
+        use_side_effect(move || {
+            if let Some((top, bottom)) = *edited_span.read() {
+                controller.reveal_y(top, bottom);
+            }
+        });
         let selection = self.selection;
         let count = self.items.len();
         let chosen: HashSet<usize> = selection
@@ -283,8 +411,15 @@ impl Component for CollectionView {
                 open_context_menu(menu.call(targets), at, on_activate.clone())
             })
         });
+        let editing = self.editing.clone();
+        let is_editing = editing.is_some();
+        let rename_action = self.rename_action.clone();
         let tiles = self.items.iter().enumerate().map(|(index, (icon, name))| {
             let is_selected = chosen.contains(&index);
+            let editor = editing
+                .as_ref()
+                .filter(|(at, _)| *at == index)
+                .map(|(_, editor)| editor.clone());
             let primary_action = self.primary_action.clone();
             let open_menu = open_menu.clone();
             Tile {
@@ -292,6 +427,8 @@ impl Component for CollectionView {
                 name: name.clone(),
                 selected: is_selected,
                 emphasized,
+                editor,
+                owner: interaction,
                 style: self.style.clone(),
                 on_down: Callback::new(move |mouse: MouseEventData| {
                     let current =
@@ -397,8 +534,18 @@ impl Component for CollectionView {
                 let Some(mut selection) = selection else {
                     return;
                 };
+                if is_editing {
+                    return;
+                }
                 let current = selection.peek().clone();
                 let next = match &event.key {
+                    Key::Named(NamedKey::Enter) => {
+                        if let (Some(action), [only]) = (&rename_action, &current[..]) {
+                            event.stop_propagation();
+                            action.call(*only);
+                        }
+                        None
+                    }
                     Key::Named(
                         key @ (NamedKey::ArrowLeft
                         | NamedKey::ArrowRight
@@ -441,6 +588,8 @@ impl Component for CollectionView {
                     event.stop_propagation();
                     selection.set_if_modified(chosen);
                     cursor.set(Some(at));
+                    let (top, bottom) = grid.row_span(at);
+                    controller.reveal_y(top, bottom);
                 }
             })
             // torin 0.5.3 adds a wrapping node's extra rows on top of a fixed height, so the rows wrap inside.
@@ -467,6 +616,7 @@ impl Component for CollectionView {
             })
             .child(
                 ScrollView::new()
+                    .controller(controller)
                     .expanded()
                     .child(interaction.inner_focus_ring(grid_view)),
             );
@@ -479,6 +629,8 @@ struct Tile {
     name: Cow<'static, str>,
     selected: bool,
     emphasized: bool,
+    editor: Option<FieldEditor>,
+    owner: Interaction,
     on_down: Callback<MouseEventData, ()>,
     style: Theme,
 }
@@ -491,12 +643,14 @@ impl PartialEq for Tile {
             &self.name,
             self.selected,
             self.emphasized,
+            &self.editor,
             &self.style,
         ) == (
             &other.icon,
             &other.name,
             other.selected,
             other.emphasized,
+            &other.editor,
             &other.style,
         )
     }
@@ -575,8 +729,16 @@ impl Component for Tile {
                     .on_mouse_down(pressed(self.on_down.clone()))
                     .child(self.icon.clone()),
             )
-            .child(
-                rect()
+            .child(match &self.editor {
+                Some(editor) => editor
+                    .field(
+                        font,
+                        COLLECTION.editor_inset,
+                        label_radius.top_left(),
+                        self.owner,
+                    )
+                    .into_element(),
+                None => rect()
                     .direction(Direction::Vertical)
                     .cross_align(Alignment::Center)
                     .padding(Gaps::new(
@@ -592,8 +754,9 @@ impl Component for Tile {
                         lines
                             .into_iter()
                             .map(|line| text(line, font, ink).into_element()),
-                    ),
-            )
+                    )
+                    .into_element(),
+            })
     }
 }
 
@@ -619,6 +782,15 @@ mod tests {
         assert_eq!(
             lines("Un nombre de carpeta bastante largo", 12.0),
             ["Un nombre de", "carpe…largo"]
+        );
+    }
+
+    #[test]
+    fn name_lines_breaks_after_a_hyphen_before_inside_a_word() {
+        assert_eq!(lines("OneDrive-Personal", 16.0), ["OneDrive-", "Personal"]);
+        assert_eq!(
+            lines("Un-dos tres-cuatro", 12.0),
+            ["Un-dos tres-", "cuatro"]
         );
     }
 
