@@ -22,6 +22,8 @@ pub struct MenuButtonStyle {
     pub chevron_size: f32,
     /// Tengen: `ICON_BUTTON.toolbar_popup_chevron`, the up-and-down chevron of a button that does not pull down.
     pub popup_chevron_size: f32,
+    /// Tengen: `ICON_BUTTON.toolbar_stroke`, in points: the indicator after an `IconOnly` symbol, as bold as Finder's.
+    pub indicator_stroke: f32,
     /// Tengen: `RoundedRectangle { radius: BUTTON.radius, style: Continuous }`.
     pub shape: Shape,
     /// Tengen: `Role(ControlBackground)`, pressed `Color(PressedPalette.bezel)`.
@@ -61,6 +63,7 @@ impl ControlStyle for MenuButtonStyle {
             chevron_gap: if toolbar { 0.0 } else { SPACE_1 },
             chevron_size: SETTINGS.dropdown_chevron_glyph as f32,
             popup_chevron_size: ICON_BUTTON.toolbar_popup_chevron,
+            indicator_stroke: ICON_BUTTON.toolbar_stroke,
             shape: continuous_rounded(BUTTON.radius),
             background: StateValue::new(ShapeStyle::Role(Role::ControlBackground))
                 .pressed(ShapeStyle::Color(pressed_palette().bezel)),

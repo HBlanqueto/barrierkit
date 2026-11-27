@@ -175,9 +175,10 @@ impl Component for MenuButton {
                 } else {
                     (Symbol::ChevronUpDown, style.popup_chevron_size)
                 };
-                button.child(symbol(
+                button.child(stroked_symbol(
                     indicator,
                     size,
+                    style.indicator_stroke,
                     paints.color(style.chevron.resolve(state)),
                 ))
             })
