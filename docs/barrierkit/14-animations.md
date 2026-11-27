@@ -83,8 +83,11 @@ token with its own duration (`SWITCH.transition_ms`,
 | Open `Gauge` marker | The animation of `with_animation` | Only inside `with_animation`; `ProgressRing` and the capacity ring jump |
 | `Spinner` | `PROGRESS.spinner_ms` | Linear, `PROGRESS.spinner_frames` steps a turn, looping |
 | Fade between [`Backdrop`](15-backdrops-and-media.md#backdrop) colors | `DURATION_SLOW_MS` | In-out, cubic |
+| Collapsed `ToolbarSearch` opening and closing: the glass circle grows into the field (or back), its ink fades with it, and the bar lays the neighbors out at each frame | `TOOLBAR_SEARCH_EXPAND_MS`, `TOOLBAR_SEARCH_COLLAPSE_MS` | `Spring`, no bounce, measured on Finder's search on macOS 27.2 by its leading edge at 60 fps (expand 0.20 at 33 ms, 0.72 at 100 ms, 0.98 at 200 ms; collapse 0.5 at 45 ms) |
 
 Pressing a button changes its fill to the pressed color; `BUTTON.pressed_scale` is 1, so it does not scale, as in AppKit.
+
+Micro-animations follow one rule: the kit's clock decides every frame in pure code (`use_animated` and the tokens above), and the backends only draw that frame. On macOS AppKit's glass takes the new frame of each `Declared::glass`; on Linux the kit sends the glass's new `set_shape` with each frame's commit of its synchronized sub-surface, so Malaysia's compositor shows the shape and the ink together and needs no transition of its own (decided 2026-11-27 for Finder's micro-animations).
 
 ## Spring
 

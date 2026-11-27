@@ -124,6 +124,8 @@ IMAGE_WELL ImageWellMetrics components.image-well
 LEVEL_INDICATOR LevelIndicatorMetrics components.level-indicator
 GAUGE GaugeMetrics components.gauge
 TOOLBAR_SEARCH_WIDTH f32 components.toolbar-search-width
+TOOLBAR_SEARCH_EXPAND_MS u32 components.toolbar-search-motion.expand-ms
+TOOLBAR_SEARCH_COLLAPSE_MS u32 components.toolbar-search-motion.collapse-ms
 BADGE BadgeMetrics components.badge
 MEDIA MediaMetrics components.media
 MATERIAL MaterialMetrics components.material

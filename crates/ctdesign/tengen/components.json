@@ -67,6 +67,7 @@
       "toolbar-popup-chevron": 16
     },
     "toolbar-search-width": 325,
+    "toolbar-search-motion": {"expand-ms": 240, "collapse-ms": 170},
     "gauge": {
       "size": 44,
       "stroke": 4,

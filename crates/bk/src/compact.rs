@@ -1,4 +1,6 @@
-use ctdesign::{ControlSize, GLASS_CONTROL, TOOLGROUP};
+use ctdesign::{
+    ControlSize, GLASS_CONTROL, TOOLBAR_SEARCH_COLLAPSE_MS, TOOLBAR_SEARCH_EXPAND_MS, TOOLGROUP,
+};
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -529,7 +531,20 @@ impl Component for ToolbarSearch {
         let mut opened = use_state(|| false);
         let open = !self.collapsed || *opened.read() || !self.value.read().is_empty();
         let on_glass = toolbar_glass();
-        if !open {
+        // Finder's morph is a critically damped spring each way, measured on macOS 27 (chapter 14).
+        let duration_ms = if open {
+            TOOLBAR_SEARCH_EXPAND_MS
+        } else {
+            TOOLBAR_SEARCH_COLLAPSE_MS
+        };
+        let progress = crate::animation::use_animated(
+            f32::from(u8::from(open)),
+            crate::styles::Animation::Spring {
+                duration_ms: u64::from(duration_ms),
+                bounce: 0.0,
+            },
+        );
+        if !open && progress <= 0.0 {
             let button = IconButton::new(Symbol::MagnifyingGlass, self.placeholder.clone())
                 .on_press(move |_| opened.set(true));
             let root = if on_glass {
@@ -558,17 +573,29 @@ impl Component for ToolbarSearch {
                     ..style
                 })
             });
+        let width = self
+            .collapsed
+            .then_some(TOOLGROUP.height as f32)
+            .map_or(style.width, |circle| {
+                circle + (style.width - circle) * progress
+            });
         let root = rect()
-            .width(Size::px(style.width))
+            .width(Size::px(width))
+            .overflow(Overflow::Clip)
             .maybe_child(on_glass.then(|| {
                 crate::platform::backdrop::Declared::glass(
                     height / 2.0,
-                    (style.width, height),
+                    (width, height),
                     (0.0, 0.0),
                     crate::platform::backdrop::GlassLook::default(),
                 )
             }))
-            .child(field);
+            .child(
+                rect()
+                    .width(Size::px(style.width))
+                    .opacity(progress.clamp(0.0, 1.0))
+                    .child(field),
+            );
         self.overrides.apply(root)
     }
 }
