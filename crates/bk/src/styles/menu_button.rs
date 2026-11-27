@@ -24,7 +24,7 @@ pub struct MenuButtonStyle {
     pub popup_chevron_size: f32,
     /// Tengen: `ICON_BUTTON.toolbar_stroke`, in points: the indicator after an `IconOnly` symbol, as bold as Finder's.
     pub indicator_stroke: f32,
-    /// Tengen: `RoundedRectangle { radius: BUTTON.radius, style: Continuous }`.
+    /// Tengen: `RoundedRectangle { radius: BUTTON.radius, style: Continuous }`; in a toolbar `Capsule`, so its press and hover light a circle or a capsule segment as Finder's.
     pub shape: Shape,
     /// Tengen: `Role(ControlBackground)`, pressed `Color(PressedPalette.bezel)`.
     pub background: StateValue<ShapeStyle>,
@@ -64,7 +64,11 @@ impl ControlStyle for MenuButtonStyle {
             chevron_size: SETTINGS.dropdown_chevron_glyph as f32,
             popup_chevron_size: ICON_BUTTON.toolbar_popup_chevron,
             indicator_stroke: ICON_BUTTON.toolbar_stroke,
-            shape: continuous_rounded(BUTTON.radius),
+            shape: if toolbar {
+                Shape::Capsule
+            } else {
+                continuous_rounded(BUTTON.radius)
+            },
             background: StateValue::new(ShapeStyle::Role(Role::ControlBackground))
                 .pressed(ShapeStyle::Color(pressed_palette().bezel)),
             icon_only_background: StateValue::new(ShapeStyle::Clear)

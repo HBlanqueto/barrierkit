@@ -146,6 +146,10 @@ impl Component for MenuButton {
             .maybe(icon_only, |button| {
                 button
                     .maybe(!indicator, |button| button.width(Size::px(style.height)))
+                    // Alone in its glass, as Finder's view and group items, it lights the whole capsule.
+                    .maybe(crate::compact::toolbar_item_alone(), |button| {
+                        button.width(Size::fill())
+                    })
                     .maybe(indicator, |button| {
                         button.padding(Gaps::new(0.0, style.padding_x, 0.0, style.padding_x))
                     })
