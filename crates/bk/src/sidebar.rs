@@ -2,7 +2,7 @@ use crate::elements::{Overrides, forward_container, forward_key, forward_overrid
 use ctappearance::{ColorScheme, SidebarSurface};
 use ctdesign::{
     Font, GlassSelection, Rgba, SIDEBAR, SIDEBAR_GLASS_SELECTION_DARK,
-    SIDEBAR_GLASS_SELECTION_LIGHT, SidebarPalette,
+    SIDEBAR_GLASS_SELECTION_LIGHT, SYMBOL, SidebarPalette,
 };
 use freya_core::prelude::*;
 use std::borrow::Cow;
@@ -19,11 +19,25 @@ use crate::scroll::ScrollView;
 use crate::style::{Palette, text, text_style, with_font};
 use crate::styles::Painted;
 use crate::styles::{
-    Animation, ControlState, LayoutDirection, Paints, ShapeStyle, SidebarAccountStyle,
+    Animation, ControlState, LayoutDirection, Paints, Role, ShapeStyle, SidebarAccountStyle,
     SidebarItemStyle, SidebarSectionStyle, SidebarStyle, StateValue, SymbolTileStyle, Theme,
     TrafficLightsStyle, resolve,
 };
-use crate::symbol::{Symbol, item_symbol, symbol, tile_symbol};
+use crate::symbol::{
+    ImageScale, Symbol, SymbolWeight, SystemLook, control_symbol, item_symbol, tile_symbol,
+};
+
+// Finder's eject button and section chevrons on macOS 27, measured pixel for pixel.
+const EJECT_LOOK: SystemLook = SystemLook {
+    points: 13.0,
+    weight: SymbolWeight::Regular,
+    scale: ImageScale::Small,
+};
+const SECTION_CHEVRON_LOOK: SystemLook = SystemLook {
+    points: 11.0,
+    weight: SymbolWeight::Semibold,
+    scale: ImageScale::Medium,
+};
 use crate::theme;
 use crate::titlebar::use_window_drag;
 use crate::traffic::TrafficLights;
@@ -627,10 +641,12 @@ impl Component for SidebarItem {
                         event.stop_propagation();
                         eject.call(());
                     })
-                    .child(symbol(
+                    .child(control_symbol(
                         Symbol::EjectFill,
                         SIDEBAR.item_eject_glyph,
-                        paints.color(ink.resolve(state)),
+                        SYMBOL.stroke * SIDEBAR.item_eject_glyph / SYMBOL.grid,
+                        paints.color(&ShapeStyle::Role(Role::TertiaryLabel)),
+                        EJECT_LOOK,
                     ))
             }))
             .map(self.probe, ProbeExt::probe);
@@ -735,10 +751,12 @@ impl Component for SidebarSection {
                     )
                     .maybe(show_chevron, |el| {
                         el.child(crate::views::group::turning_chevron(
-                            symbol(
+                            control_symbol(
                                 Symbol::ChevronRight,
                                 style.chevron_size,
+                                SYMBOL.stroke * style.chevron_size / SYMBOL.grid,
                                 paints.color(style.chevron.resolve(state)),
+                                SECTION_CHEVRON_LOOK,
                             ),
                             progress,
                             (0.0, 0.0),

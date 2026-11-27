@@ -663,7 +663,7 @@ impl Symbol {
                 "M2.45 2.90L13.55 2.90A1.2 1.2 0 0 1 14.75 4.10L14.75 7.80A1.2 1.2 0 0 1 13.55 9.00L2.45 9.00A1.2 1.2 0 0 1 1.25 7.80L1.25 4.10A1.2 1.2 0 0 1 2.45 2.90ZM1.75 10.70L3.15 10.70A0.5 0.5 0 0 1 3.65 11.20L3.65 12.60A0.5 0.5 0 0 1 3.15 13.10L1.75 13.10A0.5 0.5 0 0 1 1.25 12.60L1.25 11.20A0.5 0.5 0 0 1 1.75 10.70ZM5.45 10.70L6.85 10.70A0.5 0.5 0 0 1 7.35 11.20L7.35 12.60A0.5 0.5 0 0 1 6.85 13.10L5.45 13.10A0.5 0.5 0 0 1 4.95 12.60L4.95 11.20A0.5 0.5 0 0 1 5.45 10.70ZM9.15 10.70L10.55 10.70A0.5 0.5 0 0 1 11.05 11.20L11.05 12.60A0.5 0.5 0 0 1 10.55 13.10L9.15 13.10A0.5 0.5 0 0 1 8.65 12.60L8.65 11.20A0.5 0.5 0 0 1 9.15 10.70ZM12.85 10.70L14.25 10.70A0.5 0.5 0 0 1 14.75 11.20L14.75 12.60A0.5 0.5 0 0 1 14.25 13.10L12.85 13.10A0.5 0.5 0 0 1 12.35 12.60L12.35 11.20A0.5 0.5 0 0 1 12.85 10.70Z"
             }
             Self::WrenchAndScrewdriver => {
-                "M1.45 2.13L7.77 8.10M8.40 11.04L12.38 14.80L14.86 12.46L10.88 8.70ZM1.21 14.29L9.52 6.44M14.80 5.11A3.16 2.99 0 1 1 12.56 1.46"
+                "M1.45 2.43L7.77 8.40M8.80 11.41L12.54 14.95L14.69 12.91L10.95 9.37ZM2.82 14.56L10.07 7.71L8.50 6.22L1.25 13.08ZM14.90 5.28A3.51 3.32 0 1 1 12.42 1.21"
             }
         }
     }
@@ -876,6 +876,34 @@ impl Symbol {
             Self::WrenchAndScrewdriver => "wrench.and.screwdriver",
             _ => return None,
         })
+    }
+
+    // How far SF's cap-height box sits above its frame's center, per point, at large scale, where it is a quarter point
+    // or more at 13 pt: AppKit centers that box (`NSImage.alignmentRect`) in a sidebar row or toolbar item (macOS 27.2).
+    fn cap_ratio(self) -> f32 {
+        match self {
+            Self::ChevronUp => -0.0219,
+            Self::ChevronDown => 0.0219,
+            Self::SlidersVertical => -0.0250,
+            Self::Captions => 0.0344,
+            Self::GoBackward => -0.0625,
+            Self::GoForward => -0.0625,
+            Self::CapsuleOnRectangleFill => 0.0406,
+            Self::ICloud => -0.0531,
+            Self::Trash => -0.0531,
+            Self::Tag => 0.0500,
+            Self::SquareAndArrowUp => -0.1031,
+            Self::SquareAndArrowDown => -0.0688,
+            Self::Mic => -0.0469,
+            Self::PaperPlane => 0.0344,
+            Self::Scissors => 0.0406,
+            Self::ArrowClockwise => -0.0781,
+            Self::ArrowCounterclockwise => -0.0781,
+            Self::SquareAndPencil => -0.0938,
+            Self::LockFill => -0.0219,
+            Self::SpeakerSlash => 0.0406,
+            _ => 0.0,
+        }
     }
 
     // SF's layout frame of the symbol per point of its size, as SwiftUI lays `Image(systemName:)` out (macOS 27.2, 10-32 pt).
@@ -1401,18 +1429,42 @@ pub(crate) fn tile_symbol(symbol: Symbol, size: f32, color: Rgba) -> SvgViewer {
     )
 }
 
-/// The symbol of a sidebar row or a toolbar item in its `size` square: on macOS the system's own as Finder draws it,
-/// medium weight and large scale at the whole point size whose large glyph fills `size` (13 pt for 21 px), centered on
-/// its cap-height box as an `NSImageView` is; elsewhere the kit's glyph with a `stroke` in pixels.
+/// How AppKit draws a control's symbol: point size, weight and scale.
+#[derive(Clone, Copy)]
+pub(crate) struct SystemLook {
+    pub(crate) points: f32,
+    pub(crate) weight: SymbolWeight,
+    pub(crate) scale: ImageScale,
+}
+
+/// The symbol of a sidebar row or a toolbar item in its `size` square, as Finder draws it on macOS: medium weight and
+/// large scale at the whole point size whose large glyph fills `size` (13 pt for 21 px).
 pub(crate) fn item_symbol(symbol: Symbol, size: f32, stroke: f32, color: Rgba) -> Element {
+    let scale = ImageScale::Large;
+    let points = (size / SF_POINT / SYMBOL_SCALE_SIZE[scale as usize]).round();
+    let look = SystemLook {
+        points,
+        weight: SymbolWeight::Medium,
+        scale,
+    };
+    control_symbol(symbol, size, stroke, color, look)
+}
+
+/// `symbol` in its `size` square, centered on its cap-height box as an `NSImageView` centers it: on macOS the system's
+/// own in `look`; elsewhere the kit's glyph with a `stroke` in pixels.
+pub(crate) fn control_symbol(
+    symbol: Symbol,
+    size: f32,
+    stroke: f32,
+    color: Rgba,
+    look: SystemLook,
+) -> Element {
     let monochrome = SymbolRenderingMode::Monochrome;
-    let large = ImageScale::Large;
-    let points = (size / SF_POINT / SYMBOL_SCALE_SIZE[large as usize]).round();
     match system_image(
         symbol,
-        points,
-        SymbolWeight::Medium,
-        large,
+        look.points,
+        look.weight,
+        look.scale,
         monochrome,
         color,
     ) {
@@ -1422,12 +1474,20 @@ pub(crate) fn item_symbol(symbol: Symbol, size: f32, stroke: f32, color: Rgba) -
             .center()
             .child(rect().offset_y(cap_offset).child(image))
             .into_element(),
-        None => viewer(
-            source(symbol, stroke * SYMBOL.grid / size, monochrome),
-            size,
-            color,
-        )
-        .into_element(),
+        None => rect()
+            .width(Size::px(size))
+            .height(Size::px(size))
+            .center()
+            .child(
+                rect()
+                    .offset_y(symbol.cap_ratio() * look.points)
+                    .child(viewer(
+                        source(symbol, stroke * SYMBOL.grid / size, monochrome),
+                        size,
+                        color,
+                    )),
+            )
+            .into_element(),
     }
 }
 

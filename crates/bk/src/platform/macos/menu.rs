@@ -2,16 +2,17 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::PoisonError;
 
+use objc2::AllocAnyThread;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSControlStateValueMixed, NSControlStateValueOff, NSControlStateValueOn,
-    NSEventModifierFlags, NSMenu, NSMenuItem,
+    NSEventModifierFlags, NSImage, NSMenu, NSMenuItem,
 };
-use objc2_foundation::{NSBundle, NSObject, NSObjectProtocol, NSString, ns_string};
+use objc2_foundation::{NSBundle, NSData, NSObject, NSObjectProtocol, NSSize, NSString, ns_string};
 
-use super::symbol::menu_image;
+use super::symbol::symbol_image;
 use super::with_runtime;
 use crate::app::{ABOUT, BRING_ALL_TO_FRONT, HELP, MINIMIZE, QUIT, TOGGLE_FULL_SCREEN, ZOOM};
 use crate::main_menu::{Menu, MenuHandle, field_edit_key};
@@ -43,13 +44,13 @@ enum Entry {
         enabled: bool,
         state: State,
         alternate: bool,
-        image: Option<&'static str>,
+        image: Option<MenuIcon>,
     },
     Submenu {
         title: String,
         enabled: bool,
         items: Vec<Entry>,
-        image: Option<&'static str>,
+        image: Option<MenuIcon>,
     },
     Header {
         title: String,
@@ -132,11 +133,19 @@ fn state(check: &CheckState) -> State {
     }
 }
 
-// The menu bar draws only the system's symbols; an SVG icon stays in the kit's own menus.
-fn system_name(icon: &Option<MenuIcon>) -> Option<&'static str> {
+// AppKit's small icon size, at which Finder's Open With lists its apps.
+const MENU_APP_ICON: f64 = 16.0;
+
+// The menu bar draws the system's symbols and bitmaps; an SVG or a swatch stays in the kit's own menus.
+fn menu_image(icon: &MenuIcon) -> Option<Retained<NSImage>> {
     match icon {
-        Some(MenuIcon::System(symbol)) => symbol.system_name(),
-        _ => None,
+        MenuIcon::System(symbol) => symbol_image(symbol.system_name()?),
+        MenuIcon::Image(bytes) => {
+            let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(bytes))?;
+            image.setSize(NSSize::new(MENU_APP_ICON, MENU_APP_ICON));
+            Some(image)
+        }
+        MenuIcon::Svg(_) | MenuIcon::Swatch(_) => None,
     }
 }
 
@@ -160,7 +169,7 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 enabled: *enabled,
                 state: state(check),
                 alternate: *alternate,
-                image: system_name(icon),
+                image: icon.clone(),
             }),
             MenuItem::Submenu {
                 id: Some(id),
@@ -179,7 +188,7 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 title: label.to_string(),
                 enabled: *enabled,
                 items: entries(items),
-                image: system_name(icon),
+                image: icon.clone(),
             }),
             MenuItem::Header { label, .. } => Some(Entry::Header {
                 title: label.to_string(),
@@ -336,13 +345,20 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
             state,
             image,
             ..
-        } => (title, *enabled, Some(id), key.as_ref(), *state, *image),
+        } => (
+            title,
+            *enabled,
+            Some(id),
+            key.as_ref(),
+            *state,
+            image.as_ref(),
+        ),
         Entry::Submenu {
             title,
             enabled,
             image,
             ..
-        } => (title, *enabled, None, None, State::Off, *image),
+        } => (title, *enabled, None, None, State::Off, image.as_ref()),
         Entry::Header { title } => (title, false, None, None, State::Off, None),
         Entry::Services { title } => (title, true, None, None, State::Off, None),
         Entry::Separator => return,

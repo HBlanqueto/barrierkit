@@ -1241,7 +1241,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `menu::MenuView` | struct | — | `≈ NSMenu` | `UIMenu` | Draws a list of menu items with keyboard, search and submenus | [7](07-menus-and-popovers.md#menu-view) |
 | `menu::MenuItem` | enum | — | `NSMenuItem` | `UIAction` | A menu row: `Action`, `Submenu`, `Header`, `Separator`, `Palette` | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::CheckState` | enum | — | `≈ NSControl.StateValue` | — | Mark of an action: `None`, `Checkbox(bool)`, `Radio(bool)`, `Mixed` (a dash, dbusmenu `toggle-state` -1), `Minimized` (the Dock's diamond) | [7](07-menus-and-popovers.md#menu-items) |
-| `menu::MenuIcon` | enum | — | `≈ NSMenuItem.image` | — | Row icon: `Svg`, `Swatch` color circle or `System` symbol | [7](07-menus-and-popovers.md#menu-items) |
+| `menu::MenuIcon` | enum | — | `≈ NSMenuItem.image` | — | Row icon: `Svg`, `Swatch` color circle, `System` symbol or `Image` bitmap | [7](07-menus-and-popovers.md#menu-items) |
+| `menu::MenuIcon::Image` | variant | `Label { } icon: { Image(nsImage:) }` | `NSMenuItem.image` = `NSImage(data:)` | `UIAction.image` | A row icon from PNG, JPEG or SVG bytes in their own colors, such as an app icon | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuIcon::System` | variant | `Label(_, systemImage:)` | `NSMenuItem.image` = `NSImage(systemSymbolName:)` | `UIAction.image` | A row icon that is a `Symbol`; the macOS menu bar draws the system's symbol | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::action` | fn | `Button` | `NSMenuItem(title:action:keyEquivalent:)` | `UIAction(title:handler:)` | An enabled action row with an id and a label | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::submenu` | fn | `Menu` | `NSMenuItem.submenu` | `UIMenu(children:)` | A row that opens these items | [7](07-menus-and-popovers.md#menu-items) |

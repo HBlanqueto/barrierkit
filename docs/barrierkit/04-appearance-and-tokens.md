@@ -163,10 +163,16 @@ layers keep their opacity. It lays out in the image's own frame, which AppKit
 rounds to whole points per size and weight, so it can differ by 1 pt from the
 frame below. A sidebar row, a toolbar `IconButton`, an icon-only `MenuButton`
 and a `PathControl` symbol draw it as Finder does: medium weight, large scale, at
-the whole point size whose large glyph fills their box (13 pt for 21 px), measured
-pixel for pixel on Finder's window. Chevrons, check marks and the other glyphs
-that controls are sized to keep the kit's drawing on every platform. Each raster
-is cached by symbol, size, weight, scale, mode, window scale and color.
+the whole point size whose large glyph fills their box (13 pt for 21 px). The
+sidebar's eject button draws `eject.fill` at 13 pt regular small in the tertiary
+label color, a section's chevron 11 pt semibold, a pop-up `MenuButton`'s
+indicator 13 pt semibold small and a pull-down's 10.5 pt bold small. All of them
+were measured pixel for pixel on Finder's window, and all center the symbol's
+cap-height box (`NSImage.alignmentRect`) in their box, as an `NSImageView` does;
+the kit's glyph in those places is centered the same way with `Symbol::cap_ratio`.
+Check marks and the other glyphs that controls are sized to keep the kit's drawing
+on every platform. Each raster is cached by symbol, size, weight, scale, mode,
+window scale and color.
 
 The SF Symbols license allows the symbols only on Apple platforms, so the kit
 never ships them: on Linux, and on macOS for the 12 variants without a public SF
@@ -248,6 +254,10 @@ On 2026-11-27 the 153 glyphs with an SF name had a median difference of 0 pt in
 ink width, 0.25 pt in height and 0 pt in center; 90 % were within 0.75 pt. The
 rest stay as they are because a control is sized to them (`ChevronLeft`,
 `ChevronRight`, `ChevronUpDown`, `DiamondFill`) or nothing on Linux shows them yet.
+Where AppKit centers a symbol's cap-height box rather than its frame (sidebar rows,
+toolbar items, the eject button, chevrons), `Symbol::cap_ratio` holds how far that
+box sits from the frame's center per point, read the same way at 160 pt; only the
+20 symbols where it reaches a quarter point at 13 pt are listed.
 The limits: the numbers fix where the ink is and how much there is, not its shape,
 so a glyph reads as the same idea and not as Apple's drawing; two drawings of one
 idea can still look alike, and this method is not legal advice.

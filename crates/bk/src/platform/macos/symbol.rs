@@ -37,7 +37,7 @@ fn symbol_scale(scale: ImageScale) -> NSImageSymbolScale {
     }
 }
 
-pub(super) fn menu_image(name: &str) -> Option<Retained<NSImage>> {
+pub(super) fn symbol_image(name: &str) -> Option<Retained<NSImage>> {
     NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None)
 }
 
@@ -60,7 +60,7 @@ pub(crate) fn system_symbol(
     } else {
         NSImageSymbolConfiguration::configurationPreferringMonochrome()
     };
-    let image = menu_image(name)?
+    let image = symbol_image(name)?
         .imageWithSymbolConfiguration(&size.configurationByApplyingConfiguration(&layers))?;
     let frame = image.size();
     let backing = f64::from(backing);

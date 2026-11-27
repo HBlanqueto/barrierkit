@@ -19,6 +19,7 @@ pub enum MenuIcon {
     Svg(Arc<str>),
     Swatch(Rgba),
     System(Symbol),
+    Image(Bytes),
 }
 
 impl MenuIcon {

@@ -241,6 +241,7 @@ fn button_icon(icon: MenuIcon, size: f32, ink: Rgba) -> Option<Element> {
                 .into_element(),
         ),
         MenuIcon::System(glyph) => Some(Image::system(glyph).size(size).color(ink).into_element()),
+        MenuIcon::Image(bytes) => Some(Image::data(bytes).size(size).into_element()),
     }
 }
 

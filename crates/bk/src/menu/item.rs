@@ -379,6 +379,9 @@ fn icon_slot(icon: MenuIcon, icon_fg: Rgba, m: MenuPalette, column: f32) -> Elem
             .size(m.icon_size)
             .color(icon_fg)
             .into_element(),
+        MenuIcon::Image(bytes) => crate::symbol::Image::data(bytes)
+            .size(m.icon_size)
+            .into_element(),
     };
     rect()
         .width(Size::px(column))

@@ -18,7 +18,23 @@ use crate::styles::{
     ComboButtonStyle, ControlGroupStyle, ControlState, HelpLinkStyle, MenuButtonStyle, Paints,
     Theme, resolve,
 };
-use crate::symbol::{Symbol, item_symbol, stroked_symbol, symbol};
+use crate::symbol::{
+    ImageScale, Symbol, SymbolWeight, SystemLook, control_symbol, item_symbol, stroked_symbol,
+    symbol,
+};
+
+// The indicator of Finder's View (pop-up) and Group (pull-down) buttons on macOS 27, measured pixel for pixel; the
+// pull-down's is CoreUI art that this symbol matches within a pixel.
+const POP_UP_LOOK: SystemLook = SystemLook {
+    points: 13.0,
+    weight: SymbolWeight::Semibold,
+    scale: ImageScale::Small,
+};
+const PULL_DOWN_LOOK: SystemLook = SystemLook {
+    points: 10.5,
+    weight: SymbolWeight::Bold,
+    scale: ImageScale::Small,
+};
 use crate::views::table::Visibility;
 
 pub(crate) fn open_menu_below(
@@ -176,16 +192,17 @@ impl Component for MenuButton {
                 ))
             })
             .maybe(indicator, |button| {
-                let (indicator, size) = if self.pulls_down {
-                    (Symbol::ChevronDown, style.chevron_size)
+                let (indicator, size, look) = if self.pulls_down {
+                    (Symbol::ChevronDown, style.chevron_size, PULL_DOWN_LOOK)
                 } else {
-                    (Symbol::ChevronUpDown, style.popup_chevron_size)
+                    (Symbol::ChevronUpDown, style.popup_chevron_size, POP_UP_LOOK)
                 };
-                button.child(stroked_symbol(
+                button.child(control_symbol(
                     indicator,
                     size,
                     style.indicator_stroke,
                     paints.color(style.chevron.resolve(state)),
+                    look,
                 ))
             })
             .maybe(!icon_only, |button| {
