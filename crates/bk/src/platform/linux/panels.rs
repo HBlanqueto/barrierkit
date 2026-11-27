@@ -12,6 +12,7 @@ use zbus::zvariant::Value;
 use crate::document::SaveChoice;
 use crate::file_dialog::{ContentType, FileDialog};
 use crate::i18n::text;
+pub use crate::platform::linux::activation::activation_token;
 use crate::platform::linux::portal::choose;
 pub use crate::platform::linux::portal::{open_files, open_uri, save_file};
 use crate::platform::{WindowControls, WindowOptions};

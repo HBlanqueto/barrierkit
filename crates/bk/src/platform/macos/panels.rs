@@ -192,6 +192,11 @@ pub(crate) fn mark_document(window: &WindowControls, edited: bool, url: Option<&
     });
 }
 
+// macOS has no activation token: the system activates the app it launches.
+pub fn activation_token(_app_id: &str) -> impl Future<Output = Option<String>> + use<> {
+    std::future::ready(None)
+}
+
 pub async fn open_uri(uri: &str, _ask: bool) {
     let uri = uri.to_owned();
     DispatchQueue::main().exec_async(move || {

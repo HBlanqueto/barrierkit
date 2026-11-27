@@ -539,6 +539,17 @@ For filters, a start folder and, on macOS, a sheet of its window, use `FileDialo
 `file_uri(path)` turns a path into a `file://` URI escaped like GLib;
 `file_path(uri)` does the reverse and returns `None` for other schemes.
 
+`activation_token(app_id)` asks the compositor for an xdg-activation token
+tied to the window and its latest key press or click. An app that launches
+another one hands it over, so the compositor gives that app the focus: in the
+child's `XDG_ACTIVATION_TOKEN`, or as `activation-token` in the
+`platform_data` of `org.freedesktop.Application.Open`
+([xdg-activation](https://wayland.app/protocols/xdg-activation-v1),
+[Desktop Entry, D-Bus Activation](https://specifications.freedesktop.org/desktop-entry/latest/dbus.html)).
+Call it from an event handler and await it in `spawn`. It returns `None`
+without xdg-activation, and always on macOS, where the system activates the
+app it launches.
+
 ## Clipboard
 
 The kit serves Freya's clipboard over `wl_data_device` on Linux and

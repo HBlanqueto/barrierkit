@@ -7,6 +7,7 @@ use super::{
 };
 use crate::platform::{
     EditShortcut, NATIVE_LIGHTS, ObjectId, RunError, Sent,
+    linux::activation::TokenRequest,
     linux::seat::{RepeatState, cursor_shape_from_icon},
     main_menu_export::MainMenuAddress,
     popup::PopupCommand,
@@ -322,6 +323,14 @@ fn insert_ping(event_loop: &mut EventLoop<Runtime>, shell: &mut Runtime) -> Resu
                     Sent::Kit(event) if event.is::<crate::drag::StartDrag>() => {
                         if let Ok(drag) = event.downcast::<crate::drag::StartDrag>() {
                             shell.start_drag(&surface_id, drag.0);
+                        }
+                    }
+                    Sent::Kit(event) if event.is::<TokenRequest>() => {
+                        if let Ok(request) = event.downcast::<TokenRequest>() {
+                            let surface = shell
+                                .surface_index_by_id(&surface_id)
+                                .map(|index| shell.surfaces[index].surface.clone());
+                            shell.request_launch_token(surface.as_ref(), *request);
                         }
                     }
                     Sent::Kit(event) if !event.is::<EditShortcut>() => {

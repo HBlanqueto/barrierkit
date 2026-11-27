@@ -119,7 +119,7 @@ to use Vulkan is [ADR 0056](../decisions.md).
 | `zxdg_decoration_manager_v1` | 1 | No | The kit asks for client-side decoration; a server-side answer turns off edge resizing | Client-side |
 | `wp_viewporter` + `wp_fractional_scale_manager_v1` | 1 | No | [Fractional scale](#scale) | Integer scale |
 | `wp_cursor_shape_manager_v1` | sctk | No | Per-component cursor shapes | The compositor's default cursor |
-| `xdg_activation_v1` | 1 | No | Raising a window; giving the keyboard to a panel | The window stays where it is |
+| `xdg_activation_v1` | 1 | No | Raising a window; giving the keyboard to a panel; `portal::activation_token` for an app the app launches | The window stays where it is; the launched app may open behind |
 | `xdg_wm_dialog_v1` | 1 | No | Marks a sheet window modal over its parent | The compositor does not know the sheet is modal |
 | `wl_data_device_manager` | sctk | No | Clipboard and drag and drop | No clipboard |
 | `zwp_primary_selection_device_manager_v1` | sctk | No | The primary selection (middle-click paste) | No primary selection |
