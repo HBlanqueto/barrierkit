@@ -226,6 +226,9 @@ pub enum Symbol {
     Italic,
     TextFormatSize,
     GearShape2,
+    Gear,
+    SquaresBelowRectangle,
+    WrenchAndScrewdriver,
 }
 
 impl Symbol {
@@ -351,9 +354,11 @@ impl Symbol {
             Self::Forward => {
                 "M0.21 4.56A0.99 0.99 0 0 1 1.73 3.72L7.12 7.17A0.99 0.99 0 0 1 7.12 8.83L1.73 12.28A0.99 0.99 0 0 1 0.21 11.44ZM8.43 4.56A0.99 0.99 0 0 1 9.95 3.72L15.34 7.17A0.99 0.99 0 0 1 15.34 8.83L9.95 12.28A0.99 0.99 0 0 1 8.43 11.44Z"
             }
-            Self::ListBullet => "M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
+            Self::ListBullet => {
+                "M6 4.4h7.6M6 8.1h7.6M6 11.8h7.6M2.83 4.4A0.33 0.33 0 0 1 2.17 4.4A0.33 0.33 0 0 1 2.83 4.4M2.83 8.1A0.33 0.33 0 0 1 2.17 8.1A0.33 0.33 0 0 1 2.83 8.1M2.83 11.8A0.33 0.33 0 0 1 2.17 11.8A0.33 0.33 0 0 1 2.83 11.8"
+            }
             Self::SquareGrid => {
-                "M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z"
+                "M3.70 2.70L5.68 2.70A1.0 1.0 0 0 1 6.68 3.70L6.68 5.68A1.0 1.0 0 0 1 5.68 6.68L3.70 6.68A1.0 1.0 0 0 1 2.70 5.68L2.70 3.70A1.0 1.0 0 0 1 3.70 2.70ZM10.32 2.70L12.30 2.70A1.0 1.0 0 0 1 13.30 3.70L13.30 5.68A1.0 1.0 0 0 1 12.30 6.68L10.32 6.68A1.0 1.0 0 0 1 9.32 5.68L9.32 3.70A1.0 1.0 0 0 1 10.32 2.70ZM3.70 9.32L5.68 9.32A1.0 1.0 0 0 1 6.68 10.32L6.68 12.30A1.0 1.0 0 0 1 5.68 13.30L3.70 13.30A1.0 1.0 0 0 1 2.70 12.30L2.70 10.32A1.0 1.0 0 0 1 3.70 9.32ZM10.32 9.32L12.30 9.32A1.0 1.0 0 0 1 13.30 10.32L13.30 12.30A1.0 1.0 0 0 1 12.30 13.30L10.32 13.30A1.0 1.0 0 0 1 9.32 12.30L9.32 10.32A1.0 1.0 0 0 1 10.32 9.32Z"
             }
             Self::SquareGrid3x1BelowLineGrid1x2 => {
                 "M1.75 1.89L14.23 1.89M1.75 4.7A0.6 0.6 0 0 1 2.35 4.1L3.96 4.1A0.6 0.6 0 0 1 4.56 4.7L4.56 6.3A0.6 0.6 0 0 1 3.96 6.9L2.35 6.9A0.6 0.6 0 0 1 1.75 6.3ZM6.6 4.7A0.6 0.6 0 0 1 7.2 4.1L8.79 4.1A0.6 0.6 0 0 1 9.39 4.7L9.39 6.3A0.6 0.6 0 0 1 8.79 6.9L7.2 6.9A0.6 0.6 0 0 1 6.6 6.3ZM11.43 4.7A0.6 0.6 0 0 1 12.03 4.1L13.62 4.1A0.6 0.6 0 0 1 14.22 4.7L14.22 6.3A0.6 0.6 0 0 1 13.62 6.9L12.03 6.9A0.6 0.6 0 0 1 11.43 6.3ZM1.75 9.06L14.23 9.06M1.75 11.88A0.6 0.6 0 0 1 2.35 11.28L3.96 11.28A0.6 0.6 0 0 1 4.56 11.88L4.56 13.48A0.6 0.6 0 0 1 3.96 14.08L2.35 14.08A0.6 0.6 0 0 1 1.75 13.48ZM6.6 11.88A0.6 0.6 0 0 1 7.2 11.28L8.79 11.28A0.6 0.6 0 0 1 9.39 11.88L9.39 13.48A0.6 0.6 0 0 1 8.79 14.08L7.2 14.08A0.6 0.6 0 0 1 6.6 13.48ZM11.43 11.88A0.6 0.6 0 0 1 12.03 11.28L13.62 11.28A0.6 0.6 0 0 1 14.22 11.88L14.22 13.48A0.6 0.6 0 0 1 13.62 14.08L12.03 14.08A0.6 0.6 0 0 1 11.43 13.48Z"
@@ -651,6 +656,15 @@ impl Symbol {
             Self::PauseCircle => {
                 "M13.64 8.13A5.77 5.77 0 0 1 2.1 8.13A5.77 5.77 0 0 1 13.64 8.13M6.66 5.59L6.66 10.67M9.08 5.59L9.08 10.67"
             }
+            Self::Gear => {
+                "M7.04 2.99L7.32 1.64L8.68 1.64L8.96 2.99L10.17 3.39L11.19 2.45L12.29 3.25L11.72 4.51L12.47 5.54L13.84 5.38L14.26 6.68L13.06 7.36L13.06 8.64L14.26 9.32L13.84 10.62L12.47 10.46L11.72 11.49L12.29 12.75L11.19 13.55L10.17 12.61L8.96 13.01L8.68 14.36L7.32 14.36L7.04 13.01L5.83 12.61L4.81 13.55L3.71 12.75L4.28 11.49L3.53 10.46L2.16 10.62L1.74 9.32L2.94 8.64L2.94 7.36L1.74 6.68L2.16 5.38L3.53 5.54L4.28 4.51L3.71 3.25L4.81 2.45L5.83 3.39ZM10.00 8.00A2.0 2.0 0 0 1 6.00 8.00A2.0 2.0 0 0 1 10.00 8.00Z"
+            }
+            Self::SquaresBelowRectangle => {
+                "M2.45 2.90L13.55 2.90A1.2 1.2 0 0 1 14.75 4.10L14.75 7.80A1.2 1.2 0 0 1 13.55 9.00L2.45 9.00A1.2 1.2 0 0 1 1.25 7.80L1.25 4.10A1.2 1.2 0 0 1 2.45 2.90ZM1.75 10.70L3.15 10.70A0.5 0.5 0 0 1 3.65 11.20L3.65 12.60A0.5 0.5 0 0 1 3.15 13.10L1.75 13.10A0.5 0.5 0 0 1 1.25 12.60L1.25 11.20A0.5 0.5 0 0 1 1.75 10.70ZM5.45 10.70L6.85 10.70A0.5 0.5 0 0 1 7.35 11.20L7.35 12.60A0.5 0.5 0 0 1 6.85 13.10L5.45 13.10A0.5 0.5 0 0 1 4.95 12.60L4.95 11.20A0.5 0.5 0 0 1 5.45 10.70ZM9.15 10.70L10.55 10.70A0.5 0.5 0 0 1 11.05 11.20L11.05 12.60A0.5 0.5 0 0 1 10.55 13.10L9.15 13.10A0.5 0.5 0 0 1 8.65 12.60L8.65 11.20A0.5 0.5 0 0 1 9.15 10.70ZM12.85 10.70L14.25 10.70A0.5 0.5 0 0 1 14.75 11.20L14.75 12.60A0.5 0.5 0 0 1 14.25 13.10L12.85 13.10A0.5 0.5 0 0 1 12.35 12.60L12.35 11.20A0.5 0.5 0 0 1 12.85 10.70Z"
+            }
+            Self::WrenchAndScrewdriver => {
+                "M1.45 2.13L7.77 8.10M8.40 11.04L12.38 14.80L14.86 12.46L10.88 8.70ZM1.21 14.29L9.52 6.44M14.80 5.11A3.16 2.99 0 1 1 12.56 1.46"
+            }
         }
     }
 }
@@ -702,6 +716,166 @@ impl Symbol {
                 | Self::EjectFill
                 | Self::AppStore
         )
+    }
+
+    // The SF Symbols name macOS draws; `None` keeps the kit drawing: no public name, or a control is sized to the kit shape.
+    pub(crate) fn system_name(self) -> Option<&'static str> {
+        Some(match self {
+            Self::MagnifyingGlass => "magnifyingglass",
+            Self::XMark => "xmark",
+            Self::SpeakerWave => "speaker.wave.2",
+            Self::Plus => "plus",
+            Self::Minus => "minus",
+            Self::Ellipsis => "ellipsis",
+            Self::ChevronUpDown => "chevron.up.chevron.down",
+            Self::ChevronRight => "chevron.right",
+            Self::ChevronLeft => "chevron.left",
+            Self::ChevronUp => "chevron.up",
+            Self::ChevronDown => "chevron.down",
+            Self::DiamondFill => "diamond.fill",
+            Self::CircleHalf => "circle.lefthalf.filled",
+            Self::Play => "play.fill",
+            Self::Pause => "pause.fill",
+            Self::Shuffle => "shuffle",
+            Self::ChevronLeftForwardSlashChevronRight => "chevron.left.forwardslash.chevron.right",
+            Self::Backward => "backward.fill",
+            Self::Forward => "forward.fill",
+            Self::ListBullet => "list.bullet",
+            Self::SquareGrid => "square.grid.2x2",
+            Self::SquareGrid3x1BelowLineGrid1x2 => "square.grid.3x1.below.line.grid.1x2",
+            Self::SlidersVertical => "slider.vertical.3",
+            Self::SidebarLeft => "sidebar.left",
+            Self::RectangleSplit3x1 => "rectangle.split.3x1",
+            Self::House => "house",
+            Self::Tv => "tv",
+            Self::Film => "film",
+            Self::Clock => "clock",
+            Self::Bookmark => "bookmark",
+            Self::ArrowDownToLine => "arrow.down.to.line",
+            Self::Captions => "captions.bubble",
+            Self::Expand => "arrow.up.left.and.arrow.down.right",
+            Self::GoBackward => "gobackward",
+            Self::GoForward => "goforward",
+            Self::Folder => "folder",
+            Self::Document => "doc",
+            Self::ChevronDoubleRight => "chevron.forward.2",
+            Self::Accessibility => "accessibility",
+            Self::Display => "display",
+            Self::MenubarDockRectangle => "menubar.dock.rectangle",
+            Self::Photo => "photo",
+            Self::Flower => "camera.macro",
+            Self::Moon => "moon",
+            Self::Bell => "bell",
+            Self::Bed => "bed.double",
+            Self::Person => "person",
+            Self::Briefcase => "briefcase",
+            Self::Printer => "printer",
+            Self::Phone => "phone",
+            Self::SquareOnSquare => "square.on.square",
+            Self::Wifi => "wifi",
+            Self::Network => "network",
+            Self::Lock => "lock",
+            Self::Bolt => "bolt.fill",
+            Self::Battery => "battery.100",
+            Self::Keyboard => "keyboard",
+            Self::EllipsisCircle => "ellipsis.circle",
+            Self::Square => "square",
+            Self::Circle => "circle",
+            Self::CapsuleOnRectangle => "capsule.on.rectangle",
+            Self::CapsuleOnRectangleFill => "capsule.on.rectangle.fill",
+            Self::ICloud => "icloud",
+            Self::ArrowDownCircle => "arrow.down.circle",
+            Self::MusicNote => "music.note",
+            Self::InternalDrive => "internaldrive",
+            Self::ExternalDrive => "externaldrive",
+            Self::Trash => "trash",
+            Self::Tag => "tag",
+            Self::SquareAndArrowUp => "square.and.arrow.up",
+            Self::SquareAndArrowDown => "square.and.arrow.down",
+            Self::ArrowUpArrowDown => "arrow.up.arrow.down",
+            Self::Line3HorizontalDecrease => "line.3.horizontal.decrease",
+            Self::InfoCircle => "info.circle",
+            Self::PlusCircle => "plus.circle",
+            Self::MinusCircle => "minus.circle",
+            Self::XMarkCircle => "xmark.circle",
+            Self::CheckmarkCircle => "checkmark.circle",
+            Self::ExclamationMarkCircle => "exclamationmark.circle",
+            Self::QuestionMarkCircle => "questionmark.circle",
+            Self::ExclamationMarkTriangle => "exclamationmark.triangle",
+            Self::NoSign => "nosign",
+            Self::ArrowLeft => "arrow.left",
+            Self::ArrowRight => "arrow.right",
+            Self::ArrowUp => "arrow.up",
+            Self::ArrowUpForward => "arrow.up.forward",
+            Self::Heart => "heart",
+            Self::Key => "key",
+            Self::Mic => "mic",
+            Self::Camera => "camera",
+            Self::Envelope => "envelope",
+            Self::Calendar => "calendar",
+            Self::Flag => "flag",
+            Self::PaperPlane => "paperplane",
+            Self::Scissors => "scissors",
+            Self::XMarkCircleFill => "xmark.circle.fill",
+            Self::PlusCircleFill => "plus.circle.fill",
+            Self::MinusCircleFill => "minus.circle.fill",
+            Self::CheckmarkCircleFill => "checkmark.circle.fill",
+            Self::ExclamationMarkCircleFill => "exclamationmark.circle.fill",
+            Self::InfoCircleFill => "info.circle.fill",
+            Self::QuestionMarkCircleFill => "questionmark.circle.fill",
+            Self::ExclamationMarkTriangleFill => "exclamationmark.triangle.fill",
+            Self::GearShape => "gearshape",
+            Self::ArrowClockwise => "arrow.clockwise",
+            Self::ArrowCounterclockwise => "arrow.counterclockwise",
+            Self::TextAlignLeft => "text.alignleft",
+            Self::TextAlignCenter => "text.aligncenter",
+            Self::TextAlignRight => "text.alignright",
+            Self::TextJustify => "text.justify",
+            Self::MacWindow => "macwindow",
+            Self::SidebarRight => "sidebar.right",
+            Self::DocOnDoc => "doc.on.doc",
+            Self::ArrowUturnBackward => "arrow.uturn.backward",
+            Self::ArrowUturnForward => "arrow.uturn.forward",
+            Self::DesktopComputer => "desktopcomputer",
+            Self::PersonCropCircle => "person.crop.circle",
+            Self::Eject => "eject",
+            Self::EjectFill => "eject.fill",
+            Self::ArrowDown => "arrow.down",
+            Self::Link => "link",
+            Self::Pencil => "pencil",
+            Self::SquareAndPencil => "square.and.pencil",
+            Self::LockOpen => "lock.open",
+            Self::LockFill => "lock.fill",
+            Self::StopFill => "stop.fill",
+            Self::SpeakerSlash => "speaker.slash",
+            Self::SpeakerWave1 => "speaker.wave.1",
+            Self::Repeat => "repeat",
+            Self::CheckmarkSquare => "checkmark.square",
+            Self::Tray => "tray",
+            Self::DocText => "doc.text",
+            Self::XMarkRectangle => "xmark.rectangle",
+            Self::PlusRectangle => "plus.rectangle",
+            Self::RectangleOnRectangle => "rectangle.on.rectangle",
+            Self::RectangleDashed => "rectangle.dashed",
+            Self::MacWindowOnRectangle => "macwindow.on.rectangle",
+            Self::ArrowRightCircle => "arrow.right.circle",
+            Self::ArrowLeftCircle => "arrow.left.circle",
+            Self::ArrowUpCircle => "arrow.up.circle",
+            Self::ChevronRightCircle => "chevron.right.circle",
+            Self::ChevronLeftCircle => "chevron.left.circle",
+            Self::PlayCircle => "play.circle",
+            Self::PauseCircle => "pause.circle",
+            Self::HeartFill => "heart.fill",
+            Self::CameraFill => "camera.fill",
+            Self::Bold => "bold",
+            Self::Italic => "italic",
+            Self::TextFormatSize => "textformat.size",
+            Self::GearShape2 => "gearshape.2",
+            Self::Gear => "gear",
+            Self::SquaresBelowRectangle => "squares.below.rectangle",
+            Self::WrenchAndScrewdriver => "wrench.and.screwdriver",
+            _ => return None,
+        })
     }
 
     // SF's layout frame of the symbol per point of its size, as SwiftUI lays `Image(systemName:)` out (macOS 27.2, 10-32 pt).
@@ -779,6 +953,9 @@ impl Symbol {
             Self::Forward => (1.4871, 0.9361),
             Self::GearShape => (1.2357, 1.2357),
             Self::GearShape2 => (1.5295, 1.2607),
+            Self::Gear => (1.3, 1.3),
+            Self::SquaresBelowRectangle => (1.3875, 1.0562),
+            Self::WrenchAndScrewdriver => (1.4125, 1.3687),
             Self::GoBackward => (1.1707, 1.2968),
             Self::GoForward => (1.1707, 1.2968),
             Self::Heart => (1.2395, 1.0854),
@@ -1134,18 +1311,27 @@ impl From<Image> for Element {
             (Source::System(glyph), _) => {
                 let size = style.size * SYMBOL_SCALE_SIZE[image.scale as usize];
                 let stroke = style.stroke * image.scale.weight_strokes()[image.weight as usize];
-                let (width, height) = glyph.frame_ratio();
-                let points = size / SF_POINT;
-                let glyph = rect()
-                    .width(Size::px(points * width))
-                    .height(Size::px(points * height))
-                    .center()
-                    .child(viewer(
-                        source(glyph, stroke, image.symbol_rendering_mode),
-                        size,
-                        color,
-                    ))
-                    .into_element();
+                let mode = image.symbol_rendering_mode;
+                // The system's symbol lays out in its own frame, which AppKit rounds per size and weight.
+                let glyph = system_image(
+                    glyph,
+                    style.size / SF_POINT,
+                    image.weight,
+                    image.scale,
+                    mode,
+                    color,
+                )
+                .map(|(image, _)| image)
+                .unwrap_or_else(|| {
+                    let (width, height) = glyph.frame_ratio();
+                    let points = size / SF_POINT;
+                    rect()
+                        .width(Size::px(points * width))
+                        .height(Size::px(points * height))
+                        .center()
+                        .child(viewer(source(glyph, stroke, mode), size, color))
+                        .into_element()
+                });
                 ContentTransitioned::new(glyph, image.content_transition).into_element()
             }
             (Source::Data(bytes), TemplateRenderingMode::Original) if plain && is_svg(&bytes) => {
@@ -1213,6 +1399,129 @@ pub(crate) fn tile_symbol(symbol: Symbol, size: f32, color: Rgba) -> SvgViewer {
         size,
         color,
     )
+}
+
+/// The symbol of a sidebar row or a toolbar item in its `size` square: on macOS the system's own as Finder draws it,
+/// medium weight and large scale at the whole point size whose large glyph fills `size` (13 pt for 21 px), centered on
+/// its cap-height box as an `NSImageView` is; elsewhere the kit's glyph with a `stroke` in pixels.
+pub(crate) fn item_symbol(symbol: Symbol, size: f32, stroke: f32, color: Rgba) -> Element {
+    let monochrome = SymbolRenderingMode::Monochrome;
+    let large = ImageScale::Large;
+    let points = (size / SF_POINT / SYMBOL_SCALE_SIZE[large as usize]).round();
+    match system_image(
+        symbol,
+        points,
+        SymbolWeight::Medium,
+        large,
+        monochrome,
+        color,
+    ) {
+        Some((image, cap_offset)) => rect()
+            .width(Size::px(size))
+            .height(Size::px(size))
+            .center()
+            .child(rect().offset_y(cap_offset).child(image))
+            .into_element(),
+        None => viewer(
+            source(symbol, stroke * SYMBOL.grid / size, monochrome),
+            size,
+            color,
+        )
+        .into_element(),
+    }
+}
+
+/// A system symbol's coverage, one byte per device pixel, row by row, and how far down to move it, in points, so its
+/// cap-height box (`NSImage.alignmentRect`) is where its frame's center was.
+pub(crate) struct SymbolMask {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) cap_offset: f32,
+    pub(crate) alpha: Vec<u8>,
+}
+
+type SystemRaster = (ImageHandle, f32);
+
+const SYSTEM_CACHE_CAPACITY: usize = 512;
+
+type SystemKey = (
+    Symbol,
+    u32,
+    SymbolWeight,
+    ImageScale,
+    SymbolRenderingMode,
+    u32,
+    [u32; 4],
+);
+
+thread_local! {
+    static SYSTEM_CACHE: RefCell<HashMap<SystemKey, Option<SystemRaster>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// The system's own symbol at `points`, rasterized at the window's scale and tinted, and its `SymbolMask::cap_offset`;
+/// `None` where the platform has none.
+fn system_image(
+    symbol: Symbol,
+    points: f32,
+    weight: SymbolWeight,
+    scale: ImageScale,
+    mode: SymbolRenderingMode,
+    color: Rgba,
+) -> Option<(Element, f32)> {
+    let name = symbol.system_name()?;
+    let backing = *Platform::get().current_window().scale_factor.read() as f32;
+    let key = (
+        symbol,
+        points.to_bits(),
+        weight,
+        scale,
+        mode,
+        backing.to_bits(),
+        [color.r, color.g, color.b, color.a].map(f32::to_bits),
+    );
+    let (handle, cap_offset) = SYSTEM_CACHE.with(|cache| {
+        if let Some(cached) = cache.borrow().get(&key) {
+            return cached.clone();
+        }
+        let hierarchical = mode == SymbolRenderingMode::Hierarchical;
+        let drawn =
+            crate::platform::system_symbol(name, points, weight, scale, hierarchical, backing)
+                .and_then(|mask| {
+                    let info = ImageInfo::new(
+                        (mask.width as i32, mask.height as i32),
+                        ColorType::Alpha8,
+                        AlphaType::Premul,
+                        None,
+                    );
+                    let coverage = raster_from_data(
+                        &info,
+                        SkData::new_copy(&mask.alpha),
+                        mask.width as usize,
+                    )?;
+                    Some((
+                        tint(&coverage, (mask.width, mask.height), color)?,
+                        mask.cap_offset,
+                    ))
+                });
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= SYSTEM_CACHE_CAPACITY
+            && let Some(evicted) = cache.keys().next().copied()
+        {
+            cache.remove(&evicted);
+        }
+        cache.insert(key, drawn.clone());
+        drawn
+    })?;
+    let points = |pixels: i32| Size::px(pixels as f32 / backing);
+    let (width, height) = (points(handle.image.width()), points(handle.image.height()));
+    Some((
+        freya_core::elements::image::image(handle)
+            .width(width)
+            .height(height)
+            .into_element(),
+        cap_offset,
+    ))
 }
 
 fn viewer(source: Bytes, size: f32, color: Rgba) -> SvgViewer {
@@ -1297,7 +1606,7 @@ fn cached_image(source: &Source, size: f32, treatment: Treatment) -> Option<Imag
             return cached.clone();
         }
         let image = raster(source, side).and_then(|raster| match treatment {
-            Treatment::Tint(color) => tint(&raster, side, color),
+            Treatment::Tint(color) => tint(&raster, (side, side), color),
             Treatment::Style(IconStyle::Default | IconStyle::Dark, ..) => {
                 Some(ImageHandle::new(raster, Bytes::new()))
             }
@@ -1350,13 +1659,13 @@ fn rasterize_svg(bytes: &[u8], side: u32) -> Option<SkImage> {
     Some(surface.image_snapshot())
 }
 
-fn tint(raster: &SkImage, side: u32, color: Rgba) -> Option<ImageHandle> {
+fn tint(raster: &SkImage, size: (u32, u32), color: Rgba) -> Option<ImageHandle> {
     let mut paint = Paint::default();
     paint.set_color_filter(color_filters::blend(
         SkColor::from(crate::theme::color(color)),
         BlendMode::SrcIn,
     ));
-    filtered(raster, side, paint, false)
+    filtered(raster, size, paint, false)
 }
 
 fn restyle(
@@ -1376,36 +1685,35 @@ fn restyle(
         &matrix,
         color_filters::Clamp::Yes,
     ));
-    filtered(raster, side, paint, style.luminance_to_alpha())
+    filtered(raster, (side, side), paint, style.luminance_to_alpha())
 }
 
 fn filtered(
     raster: &SkImage,
-    side: u32,
+    (width, height): (u32, u32),
     mut paint: Paint,
     cut_to_shape: bool,
 ) -> Option<ImageHandle> {
-    let side = side as i32;
-    let mut surface = raster_n32_premul((side, side))?;
+    let size = (width as i32, height as i32);
+    let mut surface = raster_n32_premul(size)?;
     paint.set_anti_alias(true);
-    let rect = SkRect::from_wh(side as f32, side as f32);
-    surface.canvas().draw_image_rect_with_sampling_options(
-        raster,
-        None,
-        rect,
-        SamplingMode::Mitchell.sampling_options(),
-        &paint,
-    );
+    let rect = SkRect::from_wh(width as f32, height as f32);
+    // A cubic filter softens a raster drawn at its own size; it only helps one that is scaled.
+    let sampling = if (raster.width(), raster.height()) == size {
+        SamplingMode::Nearest
+    } else {
+        SamplingMode::Mitchell
+    }
+    .sampling_options();
+    surface
+        .canvas()
+        .draw_image_rect_with_sampling_options(raster, None, rect, sampling, &paint);
     if cut_to_shape {
         let mut cut = Paint::default();
         cut.set_blend_mode(BlendMode::DstIn);
-        surface.canvas().draw_image_rect_with_sampling_options(
-            raster,
-            None,
-            rect,
-            SamplingMode::Mitchell.sampling_options(),
-            &cut,
-        );
+        surface
+            .canvas()
+            .draw_image_rect_with_sampling_options(raster, None, rect, sampling, &cut);
     }
     Some(ImageHandle::new(surface.image_snapshot(), Bytes::new()))
 }

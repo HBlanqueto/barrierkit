@@ -20,7 +20,7 @@ use crate::styles::{
     Axis, ControlState, IconButtonStyle, Paints, SearchFieldStyle, ShapeStyle, StateValue,
     StepperStyle, Theme, ToggleGroupStyle, ToolbarSearchStyle, resolve,
 };
-use crate::symbol::{Symbol, stroked_symbol};
+use crate::symbol::{Symbol, item_symbol, stroked_symbol};
 use crate::titlebar::WindowToolbarStyle;
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -149,7 +149,7 @@ impl Component for IconButton {
             .map(on_press.filter(|_| enabled), |el, on_press| {
                 el.on_press(move |_| on_press.call(()))
             })
-            .child(stroked_symbol(
+            .child(item_symbol(
                 self.symbol,
                 style.icon_size,
                 style.stroke,

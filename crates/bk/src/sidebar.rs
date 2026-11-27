@@ -23,7 +23,7 @@ use crate::styles::{
     SidebarItemStyle, SidebarSectionStyle, SidebarStyle, StateValue, SymbolTileStyle, Theme,
     TrafficLightsStyle, resolve,
 };
-use crate::symbol::{Symbol, stroked_symbol, symbol, tile_symbol};
+use crate::symbol::{Symbol, item_symbol, symbol, tile_symbol};
 use crate::theme;
 use crate::titlebar::use_window_drag;
 use crate::traffic::TrafficLights;
@@ -596,7 +596,7 @@ impl Component for SidebarItem {
                             .width(Size::px(SIDEBAR.app_icon as f32))
                             .height(Size::px(SIDEBAR.app_icon as f32))
                             .center()
-                            .child(stroked_symbol(
+                            .child(item_symbol(
                                 glyph,
                                 style.symbol_size,
                                 style.symbol_stroke,

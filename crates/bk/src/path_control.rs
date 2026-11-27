@@ -1,3 +1,4 @@
+use ctdesign::SYMBOL;
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use torin::prelude::{Alignment, Direction, Size};
@@ -8,7 +9,7 @@ use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::menu::MenuItem;
 use crate::style::with_font;
 use crate::styles::{ControlState, Paints, PathControlStyle, Theme, resolve};
-use crate::symbol::{Image, Symbol, symbol};
+use crate::symbol::{Image, Symbol, item_symbol, symbol};
 
 #[derive(Clone, PartialEq)]
 enum ItemIcon {
@@ -134,9 +135,12 @@ impl Component for PathControl {
                     .cross_align(Alignment::Center)
                     .spacing(style.icon_gap)
                     .child(match icon {
-                        ItemIcon::Symbol(icon) => {
-                            symbol(*icon, style.icon_size, icon_ink).into_element()
-                        }
+                        ItemIcon::Symbol(icon) => item_symbol(
+                            *icon,
+                            style.icon_size,
+                            SYMBOL.stroke * style.icon_size / SYMBOL.grid,
+                            icon_ink,
+                        ),
                         ItemIcon::Image(image) => Image::data(image.clone())
                             .size(style.icon_size)
                             .into_element(),

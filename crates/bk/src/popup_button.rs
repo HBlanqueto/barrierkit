@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ctdesign::{ControlSize, MENU_POPOVER};
+use ctdesign::{ControlSize, MENU_POPOVER, Rgba};
 use freya_components::svg_viewer::SvgViewer;
 use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
@@ -18,7 +18,7 @@ use crate::platform::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, Popu
 use crate::style::with_font;
 use crate::styles::Painted;
 use crate::styles::{LayoutDirection, Paints, PopUpButtonStyle, Theme, resolve};
-use crate::symbol::{Symbol, stroked_symbol};
+use crate::symbol::{Image, Symbol, stroked_symbol};
 use crate::theme::SurfaceKind;
 
 #[derive(PartialEq)]
@@ -192,7 +192,13 @@ impl Component for PopUpButton {
                 self.items
                     .get(current)
                     .and_then(|item| item.1.clone())
-                    .and_then(|icon| button_icon(icon, style.icon_size)),
+                    .and_then(|icon| {
+                        button_icon(
+                            icon,
+                            style.icon_size,
+                            paints.color(style.label.resolve(state)),
+                        )
+                    }),
             )
             .child(
                 with_font(
@@ -215,7 +221,7 @@ impl Component for PopUpButton {
     }
 }
 
-fn button_icon(icon: MenuIcon, size: f32) -> Option<Element> {
+fn button_icon(icon: MenuIcon, size: f32, ink: Rgba) -> Option<Element> {
     let side = Size::px(size);
     let width = Size::px(size * crate::menu::icon_aspect(&icon));
     match icon {
@@ -234,6 +240,7 @@ fn button_icon(icon: MenuIcon, size: f32) -> Option<Element> {
                 .background(crate::theme::color(fill))
                 .into_element(),
         ),
+        MenuIcon::System(glyph) => Some(Image::system(glyph).size(size).color(ink).into_element()),
     }
 }
 

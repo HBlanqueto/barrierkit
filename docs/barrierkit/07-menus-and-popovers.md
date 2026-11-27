@@ -82,12 +82,13 @@ variant does nothing.
 | `.with_id(id)` | `Submenu` | Gives the submenu an id, so `MainMenu` can find it |
 | `.label()` | all | The label, or `None` for `Separator` and `Palette` |
 
-`MenuIcon` has two variants:
+`MenuIcon` has three variants:
 
 | Variant | Build | What it draws |
 |---|---|---|
 | `Svg(Arc<str>)` | `MenuIcon::svg(text)` | An SVG, tinted with the row color. It is as tall as the other icons and keeps the width over height of its root `width` and `height` |
 | `Swatch(Rgba)` | `MenuIcon::Swatch(color)` | A color circle |
+| `System(Symbol)` | `MenuIcon::System(Symbol::Trash)` | A symbol, like SwiftUI's `Label(_, systemImage:)` in a menu. The macOS menu bar sets it as `NSMenuItem.image` (the system's symbol, sized by AppKit); the kit's own menus draw it as [`Image::system`](04-appearance-and-tokens.md#symbols) does. The macOS menu bar draws no `Svg` or `Swatch` icon |
 
 The leading column for check marks exists only if some row uses it. If any row
 has an icon, every row of the menu reserves the icon column, so the titles of

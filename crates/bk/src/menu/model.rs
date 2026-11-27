@@ -18,6 +18,7 @@ pub type ItemsSource = Rc<dyn Fn() -> Vec<MenuItem>>;
 pub enum MenuIcon {
     Svg(Arc<str>),
     Swatch(Rgba),
+    System(Symbol),
 }
 
 impl MenuIcon {

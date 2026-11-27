@@ -1,3 +1,4 @@
+use ctdesign::SYMBOL;
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
@@ -17,7 +18,7 @@ use crate::styles::{
     ComboButtonStyle, ControlGroupStyle, ControlState, HelpLinkStyle, MenuButtonStyle, Paints,
     Theme, resolve,
 };
-use crate::symbol::{Symbol, stroked_symbol, symbol};
+use crate::symbol::{Symbol, item_symbol, stroked_symbol, symbol};
 use crate::views::table::Visibility;
 
 pub(crate) fn open_menu_below(
@@ -167,9 +168,10 @@ impl Component for MenuButton {
                 open_menu_below(items.clone(), *area.peek(), on_activate.clone());
             })
             .map(self.image.filter(|_| icon_only), |button, image| {
-                button.child(symbol(
+                button.child(item_symbol(
                     image,
                     style.icon_size,
+                    SYMBOL.stroke * style.icon_size / SYMBOL.grid,
                     paints.color(style.chevron.resolve(state)),
                 ))
             })

@@ -68,6 +68,18 @@ pub(crate) fn app_folders(app_id: &str) -> (PathBuf, PathBuf) {
     )
 }
 
+// Linux has no system symbol set: the kit draws its own (docs/barrierkit/04-appearance-and-tokens.md#symbols).
+pub(crate) fn system_symbol(
+    _name: &str,
+    _points: f32,
+    _weight: crate::symbol::SymbolWeight,
+    _scale: crate::symbol::ImageScale,
+    _hierarchical: bool,
+    _backing: f32,
+) -> Option<crate::symbol::SymbolMask> {
+    None
+}
+
 #[cfg(feature = "a11y")]
 pub(super) use atspi::Bridge;
 pub(crate) use system::appearance;

@@ -11,10 +11,11 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSBundle, NSObject, NSObjectProtocol, NSString, ns_string};
 
+use super::symbol::menu_image;
 use super::with_runtime;
 use crate::app::{ABOUT, BRING_ALL_TO_FRONT, HELP, MINIMIZE, QUIT, TOGGLE_FULL_SCREEN, ZOOM};
 use crate::main_menu::{Menu, MenuHandle, field_edit_key};
-use crate::menu::{CheckState, MenuItem, normalize_separators, shortcut_keys};
+use crate::menu::{CheckState, MenuIcon, MenuItem, normalize_separators, shortcut_keys};
 use crate::status_item::STATUS_ITEM_ACTIVATE;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,11 +43,13 @@ enum Entry {
         enabled: bool,
         state: State,
         alternate: bool,
+        image: Option<&'static str>,
     },
     Submenu {
         title: String,
         enabled: bool,
         items: Vec<Entry>,
+        image: Option<&'static str>,
     },
     Header {
         title: String,
@@ -129,6 +132,14 @@ fn state(check: &CheckState) -> State {
     }
 }
 
+// The menu bar draws only the system's symbols; an SVG icon stays in the kit's own menus.
+fn system_name(icon: &Option<MenuIcon>) -> Option<&'static str> {
+    match icon {
+        Some(MenuIcon::System(symbol)) => symbol.system_name(),
+        _ => None,
+    }
+}
+
 fn entries(items: &[MenuItem]) -> Vec<Entry> {
     items
         .iter()
@@ -140,6 +151,7 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 enabled,
                 check,
                 alternate,
+                icon,
                 ..
             } => Some(Entry::Action {
                 id: id.clone(),
@@ -148,6 +160,7 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 enabled: *enabled,
                 state: state(check),
                 alternate: *alternate,
+                image: system_name(icon),
             }),
             MenuItem::Submenu {
                 id: Some(id),
@@ -160,11 +173,13 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 label,
                 enabled,
                 items,
+                icon,
                 ..
             } => Some(Entry::Submenu {
                 title: label.to_string(),
                 enabled: *enabled,
                 items: entries(items),
+                image: system_name(icon),
             }),
             MenuItem::Header { label, .. } => Some(Entry::Header {
                 title: label.to_string(),
@@ -312,21 +327,35 @@ fn modifier_mask(key: &KeyEquivalent) -> NSEventModifierFlags {
 }
 
 fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
-    let (title, enabled, id, key, state) = match entry {
+    let (title, enabled, id, key, state, image) = match entry {
         Entry::Action {
             id,
             title,
             key,
             enabled,
             state,
+            image,
             ..
-        } => (title, *enabled, Some(id), key.as_ref(), *state),
-        Entry::Submenu { title, enabled, .. } => (title, *enabled, None, None, State::Off),
-        Entry::Header { title } => (title, false, None, None, State::Off),
-        Entry::Services { title } => (title, true, None, None, State::Off),
+        } => (title, *enabled, Some(id), key.as_ref(), *state, *image),
+        Entry::Submenu {
+            title,
+            enabled,
+            image,
+            ..
+        } => (title, *enabled, None, None, State::Off, *image),
+        Entry::Header { title } => (title, false, None, None, State::Off, None),
+        Entry::Services { title } => (title, true, None, None, State::Off, None),
         Entry::Separator => return,
     };
     item.setTitle(&text(title));
+    let image = image.and_then(menu_image);
+    item.setImage(image.as_deref());
+    // macOS 27 hides an image set in code unless it is Visible (1); Automatic (0) leaves AppKit's own by action.
+    if item.respondsToSelector(sel!(setPreferredImageVisibility:)) {
+        let visibility: isize = image.is_some().into();
+        // SAFETY: the item answers the selector, which takes an NSInteger (NSMenuItem.h, macOS 27).
+        let _: () = unsafe { msg_send![item, setPreferredImageVisibility: visibility] };
+    }
     item.setEnabled(enabled);
     item.setTag(enabled.into());
     item.setState(match state {
@@ -481,6 +510,7 @@ fn show_in(installed: &mut Installed, owner: u64) {
             title: menu.title.to_string(),
             enabled: true,
             items: entries(&menu.items),
+            image: None,
         })
         .collect();
     apply(installed, &installed.main, 1, &entries);

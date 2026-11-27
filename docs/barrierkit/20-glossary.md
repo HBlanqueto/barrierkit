@@ -491,7 +491,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 
 | BarrierKit | Kind | SwiftUI | AppKit | UIKit | What it is | Chapter |
 |---|---|---|---|---|---|---|
-| `symbol::Symbol` | enum | ≈ `Image(systemName:)` names | ≈ `NSImage(systemSymbolName:accessibilityDescription:)` names | ≈ `UIImage` | Name of a built-in line icon; 162 variants, listed with their Apple names in [Symbol variants](#symbol-variants) | [4](04-appearance-and-tokens.md#symbols) |
+| `symbol::Symbol` | enum | ≈ `Image(systemName:)` names | ≈ `NSImage(systemSymbolName:accessibilityDescription:)` names | ≈ `UIImage` | Name of a built-in line icon; 165 variants, listed with their Apple names in [Symbol variants](#symbol-variants) | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::SymbolWeight` | enum | `Font.Weight` | `NSFont.Weight` | `UIFont.Weight` | The nine weights of a symbol: `UltraLight` to `Black`; `Regular` by default. Named after UIKit's `UIImage.SymbolWeight`: Freya's `FontWeight` is a number the prelude must not shadow; named `FontWeight` on 2026-11-21 only | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::ImageScale` | enum | `Image.Scale` | `NSImage.SymbolScale` | `UIImage.SymbolScale` | `Small`, `Medium` (default) or `Large`: the size of a symbol next to its text | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::SymbolRenderingMode` | enum | `SymbolRenderingMode` | `NSImage.SymbolConfiguration` | `UIImage.SymbolConfiguration` | `Monochrome` (default) or `Hierarchical` (a dimmed second layer) | [4](04-appearance-and-tokens.md#symbols) |
@@ -522,7 +522,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 
 ### Symbol variants
 
-Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name of the same symbol (`NSImage(systemSymbolName:)`); they are the same string. A variant drawn before the 2026-11-20 frame (see [Symbols](04-appearance-and-tokens.md#symbols)) is marked ≈ when its drawing only resembles the SF symbol.
+Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name of the same symbol (`NSImage(systemSymbolName:)`); they are the same string, and `Symbol::system_name` holds it for the macOS backend, which draws the system's symbol ([Symbols](04-appearance-and-tokens.md#symbols)); the 12 variants it leaves out draw the kit's glyph on macOS too. A variant drawn before the 2026-11-20 frame (see [Symbols](04-appearance-and-tokens.md#symbols)) is marked ≈ when its drawing only resembles the SF symbol.
 
 | Symbol | Apple name | Drawn |
 |---|---|---|
@@ -550,8 +550,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ChevronLeftForwardSlashChevronRight` | `chevron.left.forwardslash.chevron.right` | before 2026-11-20; redrawn 2026-11-22 |
 | `Backward` | `backward.fill` | before 2026-11-20; redrawn 2026-11-22 |
 | `Forward` | `forward.fill` | before 2026-11-20; redrawn 2026-11-22 |
-| `ListBullet` | `list.bullet` | before 2026-11-20 |
-| `SquareGrid` | `square.grid.2x2` ≈ | before 2026-11-20 |
+| `ListBullet` | `list.bullet` | before 2026-11-20; redrawn 2026-11-27 |
+| `SquareGrid` | `square.grid.2x2` | before 2026-11-20; redrawn 2026-11-27 |
 | `SquareGrid3x1BelowLineGrid1x2` | `square.grid.3x1.below.line.grid.1x2` | 2026-11-27 |
 | `SlidersVertical` | `slider.vertical.3` | before 2026-11-20; redrawn 2026-11-22 |
 | `SidebarLeft` | `sidebar.left` | before 2026-11-20; redrawn 2026-11-22 |
@@ -688,6 +688,9 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `Italic` | `italic` | 2026-11-24 |
 | `TextFormatSize` | `textformat.size` | 2026-11-24 |
 | `GearShape2` | `gearshape.2` | 2026-11-24 |
+| `Gear` | `gear` | 2026-11-27 |
+| `SquaresBelowRectangle` | `squares.below.rectangle` | 2026-11-27 |
+| `WrenchAndScrewdriver` | `wrench.and.screwdriver` | 2026-11-27 |
 
 ## Helpers
 
@@ -1238,7 +1241,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `menu::MenuView` | struct | — | `≈ NSMenu` | `UIMenu` | Draws a list of menu items with keyboard, search and submenus | [7](07-menus-and-popovers.md#menu-view) |
 | `menu::MenuItem` | enum | — | `NSMenuItem` | `UIAction` | A menu row: `Action`, `Submenu`, `Header`, `Separator`, `Palette` | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::CheckState` | enum | — | `≈ NSControl.StateValue` | — | Mark of an action: `None`, `Checkbox(bool)`, `Radio(bool)`, `Mixed` (a dash, dbusmenu `toggle-state` -1), `Minimized` (the Dock's diamond) | [7](07-menus-and-popovers.md#menu-items) |
-| `menu::MenuIcon` | enum | — | `≈ NSMenuItem.image` | — | Row icon: `Svg` or `Swatch` color circle | [7](07-menus-and-popovers.md#menu-items) |
+| `menu::MenuIcon` | enum | — | `≈ NSMenuItem.image` | — | Row icon: `Svg`, `Swatch` color circle or `System` symbol | [7](07-menus-and-popovers.md#menu-items) |
+| `menu::MenuIcon::System` | variant | `Label(_, systemImage:)` | `NSMenuItem.image` = `NSImage(systemSymbolName:)` | `UIAction.image` | A row icon that is a `Symbol`; the macOS menu bar draws the system's symbol | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::action` | fn | `Button` | `NSMenuItem(title:action:keyEquivalent:)` | `UIAction(title:handler:)` | An enabled action row with an id and a label | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::submenu` | fn | `Menu` | `NSMenuItem.submenu` | `UIMenu(children:)` | A row that opens these items | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuItem::header` | fn | `Section(header:)` | `NSMenuItem.sectionHeader(title:)` | `UIMenu(title:options: .displayInline)` | A section title row | [7](07-menus-and-popovers.md#menu-items) |

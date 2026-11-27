@@ -375,6 +375,10 @@ fn icon_slot(icon: MenuIcon, icon_fg: Rgba, m: MenuPalette, column: f32) -> Elem
             .corner_radius(m.icon_size / 2.0)
             .background(theme::color(fill))
             .into_element(),
+        MenuIcon::System(glyph) => crate::symbol::Image::system(glyph)
+            .size(m.icon_size)
+            .color(icon_fg)
+            .into_element(),
     };
     rect()
         .width(Size::px(column))

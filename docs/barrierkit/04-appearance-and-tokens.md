@@ -155,6 +155,25 @@ are drawn on a grid of `SYMBOL.grid` (16) with a stroke of `SYMBOL.stroke`
 they take `SYMBOL.fine_stroke` (also 1).
 `Bolt`, `CircleHalf`, `Play`, `Pause`, `Forward`, `Backward`, `Battery`, `Dot`, `DiamondFill` and the four `Triangle*` are solid shapes without a stroke.
 
+On macOS the kit draws the system's own symbol. `Image::system` asks AppKit for
+`NSImage(systemSymbolName:)` with an `NSImage.SymbolConfiguration` of the point
+size (`size / 1.25`), weight, scale and rendering mode, rasterizes it on whole
+device pixels at the window's scale and tints it with the color; hierarchical
+layers keep their opacity. It lays out in the image's own frame, which AppKit
+rounds to whole points per size and weight, so it can differ by 1 pt from the
+frame below. A sidebar row, a toolbar `IconButton`, an icon-only `MenuButton`
+and a `PathControl` symbol draw it as Finder does: medium weight, large scale, at
+the whole point size whose large glyph fills their box (13 pt for 21 px), measured
+pixel for pixel on Finder's window. Chevrons, check marks and the other glyphs
+that controls are sized to keep the kit's drawing on every platform. Each raster
+is cached by symbol, size, weight, scale, mode, window scale and color.
+
+The SF Symbols license allows the symbols only on Apple platforms, so the kit
+never ships them: on Linux, and on macOS for the 12 variants without a public SF
+name (`Bluetooth`, `Vpn`, `AppStore`, the four `Triangle*`, `Dot`, and
+`Checkmark`, `Star`, `StarFill` and `QuestionMark`, which controls are sized to),
+the kit draws its own glyph, below.
+
 A symbol is fitted to the SF Symbol at 16 pt, regular weight, medium scale, drawn at 20 px: one grid unit is 1.25 px and one em is 12.8 units. SF's regular stroke at medium scale is 1.31 pt on average (1.19 to 1.40 by symbol), which is 1.05 on the grid, so `SYMBOL.stroke` is 1. A symbol wider than 1.25 em does not fit the grid. The inventory of the SF names, their ink and what the kit has is in [Icons macOS uses](../research/macos-icons.md).
 
 ```rust
@@ -190,14 +209,14 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 | Navigation | `ChevronRight`, `ChevronLeft`, `ChevronUp`, `ChevronDown`, `ChevronUpDown`, `ChevronDoubleRight`, `GoBackward`, `GoForward` |
 | Actions | `MagnifyingGlass`, `XMark`, `Plus`, `Minus`, `Ellipsis`, `Checkmark`, `Expand`, `QuestionMark` |
 | Media | `Play`, `Pause`, `Shuffle`, `ChevronLeftForwardSlashChevronRight`, `Backward`, `Forward`, `SpeakerWave`, `Captions`, `Film`, `Tv` |
-| Layout | `ListBullet`, `SquareGrid`, `SquareGrid3x1BelowLineGrid1x2`, `SlidersVertical`, `SidebarLeft` |
+| Layout | `ListBullet`, `SquareGrid`, `SquareGrid3x1BelowLineGrid1x2`, `SlidersVertical`, `SidebarLeft`, `SquaresBelowRectangle` |
 | Places and things | `House`, `Folder`, `Document`, `Star`, `StarFill`, `Clock`, `Bookmark`, `CircleHalf`, `Accessibility`, `Display`, `MenubarDockRectangle`, `Photo`, `Flower`, `Moon`, `Bell`, `Bed`, `Person`, `Briefcase`, `Printer`, `Phone`, `SquareOnSquare`, `Keyboard` |
 | Connections and power | `Wifi`, `Bluetooth`, `Network`, `Vpn`, `Lock`, `Bolt`, `Battery` |
 | Row actions | `EllipsisCircle` |
 | Shapes | `Square`, `Circle`, `CapsuleOnRectangle`, `CapsuleOnRectangleFill`, `Dot`, `DiamondFill`, `TriangleLeft`, `TriangleRight`, `TriangleUp`, `TriangleDown` |
 | Sidebar and places | `ArrowDownCircle`, `ICloud`, `InternalDrive`, `ExternalDrive`, `Trash`, `Tag`, `MusicNote`, `DesktopComputer`, `Eject`, `EjectFill`, `AppStore`, `PersonCropCircle` |
 | Share and edit | `SquareAndArrowUp`, `SquareAndArrowDown`, `DocOnDoc`, `Scissors`, `ArrowUturnBackward`, `ArrowUturnForward`, `ArrowClockwise`, `ArrowCounterclockwise` |
-| Find and organize | `ArrowUpArrowDown`, `Line3HorizontalDecrease`, `Heart`, `Flag`, `Key`, `Calendar`, `Envelope`, `PaperPlane`, `Mic`, `Camera`, `GearShape` |
+| Find and organize | `ArrowUpArrowDown`, `Line3HorizontalDecrease`, `Heart`, `Flag`, `Key`, `Calendar`, `Envelope`, `PaperPlane`, `Mic`, `Camera`, `GearShape`, `Gear`, `WrenchAndScrewdriver` |
 | Arrows | `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `ArrowUpForward`, `ArrowDownToLine`, `ArrowRightCircle`, `ArrowLeftCircle`, `ArrowUpCircle`, `ChevronRightCircle`, `ChevronLeftCircle` |
 | Layout and text | `MacWindow`, `SidebarRight`, `TextAlignLeft`, `TextAlignCenter`, `TextAlignRight`, `TextJustify` |
 | States | `InfoCircle`, `PlusCircle`, `MinusCircle`, `XMarkCircle`, `CheckmarkCircle`, `ExclamationMarkCircle`, `QuestionMarkCircle`, `ExclamationMarkTriangle`, `NoSign` |
@@ -210,11 +229,34 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 
 The `*Fill` states, `PersonCropCircle`, `LockFill`, `StopFill`, `Pencil` and `AppStore` are solid shapes (the mark is cut out of them). `Wifi`, `MusicNote`, `Scissors`, `HeartFill`, `CameraFill`, `CapsuleOnRectangleFill` and `Ellipsis` are filled and stroked. `StarFill` is a solid star. Every symbol is fitted this way except `Checkmark`, `Star`, `StarFill`, `QuestionMark` and `Dot`: they keep their shapes because the checkbox, the menu check, the rating indicator, the help button and the date picker are sized to them ([Icons macOS uses](../research/macos-icons.md#33-the-65-older-symbols)). The kit caches the SVG of each symbol.
 
+### How the kit's glyphs are drawn
+
+The kit's glyphs are its own work, drawn from scratch on the 16 grid. Only
+numbers come from the SF symbol: its frame per point, its ink box, the centroid
+and the mass of its ink, and the stroke of each weight. No outline is traced,
+overlaid, vectorized or exported from the SF Symbols app or its fonts; the names
+are kept so the API matches SwiftUI's.
+
+1. Draw `NSImage(systemSymbolName:)` at 160 pt with `crate::platform::system_symbol`
+   and divide by 10, so AppKit's rounding of the frame to whole points drops out.
+2. Rasterize the kit's SVG at the same scale and compare the two: ink box, ink
+   center, centroid and mass, in points at 16 pt.
+3. Move, scale or redraw the kit's glyph until the four agree within 0.5 pt and
+   the mass within 10 %.
+
+On 2026-11-27 the 153 glyphs with an SF name had a median difference of 0 pt in
+ink width, 0.25 pt in height and 0 pt in center; 90 % were within 0.75 pt. The
+rest stay as they are because a control is sized to them (`ChevronLeft`,
+`ChevronRight`, `ChevronUpDown`, `DiamondFill`) or nothing on Linux shows them yet.
+The limits: the numbers fix where the ink is and how much there is, not its shape,
+so a glyph reads as the same idea and not as Apple's drawing; two drawings of one
+idea can still look alike, and this method is not legal advice.
+
 Add a symbol in four steps:
 
 1. Find the SF name in [Icons macOS uses](../research/macos-icons.md) and read its ink at 16 pt.
 2. Draw the path on the 16 grid so that its ink box is the SF's, divided by 1.25 px per unit; draw at stroke 1.0.
-3. Add the variant to `Symbol`. If SF dims a layer in hierarchical mode, add it to `Symbol::dimmed` (the sub-paths to dim and the level).
+3. Add the variant to `Symbol` and its SF name to `Symbol::system_name`. If SF dims a layer in hierarchical mode, add it to `Symbol::dimmed` (the sub-paths to dim and the level).
 4. Add the row with its Apple name to the [glossary](20-glossary.md#symbol-variants).
 
 `Image` draws from an `ImageStyle`: `size`, `stroke` and `foreground`. `.size`
@@ -224,7 +266,7 @@ are in [Styles and themes](../../crates/bk/src/styles/image.rs).
 
 ## Images and template rendering
 
-Symbols are SVG. A symbol the kit does not have is an SVG too, never a PNG:
+The kit's symbols are SVG. A symbol the kit does not have is an SVG too, never a PNG:
 an SVG stays sharp at every scale and takes the theme's color.
 
 `Image::data(bytes)` draws SVG, PNG or JPEG bytes. `Image::rgba(width,

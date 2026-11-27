@@ -153,9 +153,11 @@ pub(crate) mod pasteboard;
 mod place;
 mod popups;
 mod status;
+mod symbol;
 mod system;
 mod view;
 
+pub(crate) use symbol::system_symbol;
 pub(crate) use system::appearance;
 
 use blur::Pocket;
