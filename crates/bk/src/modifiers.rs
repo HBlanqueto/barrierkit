@@ -47,14 +47,15 @@ pub trait ViewModifiers: EventHandlersExt + Sized {
         SplitView::without_sidebar(self).inspector(content, presented)
     }
 
-    /// SwiftUI's `.safeAreaInset(edge: .bottom)`: `bar` floats over the view's bottom, and every vertical `ScrollView` inside insets its content by the bar's height, so the last row scrolls clear of it while rows pass behind.
-    fn safe_area_inset(self, bar: impl IntoElement) -> SafeAreaInset
+    /// SwiftUI's `.safeAreaInset(edge:)`: `bar` floats over the view's top or bottom on the system's scroll edge, and every vertical `ScrollView` inside insets its content by the bar's height there, so rows pass behind the bar and the first and last scroll clear of it.
+    fn safe_area_inset(self, edge: VerticalEdge, bar: impl IntoElement) -> SafeAreaInset
     where
         Self: IntoElement,
     {
         SafeAreaInset {
             content: self.into_element(),
             bar: bar.into_element(),
+            edge,
         }
     }
 
@@ -279,38 +280,68 @@ pub trait EnvironmentModifiers: IntoElement + Sized {
 
 impl<T: IntoElement> EnvironmentModifiers for T {}
 
-// The height of the bars floating over the bottom of the views around, which their scroll views add below their content.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VerticalEdge {
+    Top,
+    Bottom,
+}
+
+// The heights of the bars floating over the views around, which their scroll views add above and below their content.
 #[derive(Clone, Copy, Default, PartialEq)]
-pub(crate) struct BottomInset(pub(crate) f32);
+pub(crate) struct SafeAreaInsets {
+    pub(crate) top: f32,
+    pub(crate) bottom: f32,
+}
 
 #[derive(PartialEq)]
 pub struct SafeAreaInset {
     content: Element,
     bar: Element,
+    edge: VerticalEdge,
 }
 
 impl Component for SafeAreaInset {
     fn render(&self) -> impl IntoElement {
         let mut height = use_state(|| 0.0f32);
-        let outer = crate::environment::use_environment::<BottomInset>().0;
-        crate::environment::use_provide_environment(BottomInset(outer + *height.read()));
+        let measured = *height.read();
+        let outer = crate::environment::use_environment::<SafeAreaInsets>();
+        crate::environment::use_provide_environment(match self.edge {
+            VerticalEdge::Top => SafeAreaInsets {
+                top: outer.top + measured,
+                ..outer
+            },
+            VerticalEdge::Bottom => SafeAreaInsets {
+                bottom: outer.bottom + measured,
+                ..outer
+            },
+        });
+        let (position, backdrop) = match self.edge {
+            VerticalEdge::Top => (
+                Position::new_absolute().top(0.0).left(0.0),
+                crate::glass::TopGlass::new().into(),
+            ),
+            // The bar sizes itself from its content, so the edge takes the height it measured.
+            VerticalEdge::Bottom if crate::glass::composed_by_compositor() => (
+                Position::new_absolute().bottom(0.0).left(0.0),
+                crate::platform::backdrop::Declared::hard_bottom_edge(measured),
+            ),
+            VerticalEdge::Bottom => (
+                Position::new_absolute().bottom(0.0).left(0.0),
+                bottom_bar_fill(measured),
+            ),
+        };
         rect()
             .width(Size::fill())
             .height(Size::fill())
             .child(self.content.clone())
             .child(
                 rect()
-                    .position(Position::new_absolute().bottom(0.0).left(0.0))
+                    .position(position)
                     .width(Size::fill())
                     .on_sized(move |event: Event<SizedEventData>| {
                         height.set_if_modified(event.area.height())
                     })
-                    .child(if crate::glass::composed_by_compositor() {
-                        // The bar sizes itself from its content, so the edge takes the height it measured.
-                        crate::platform::backdrop::Declared::hard_bottom_edge(*height.read())
-                    } else {
-                        bottom_bar_fill(*height.read())
-                    })
+                    .child(backdrop)
                     .child(self.bar.clone()),
             )
     }

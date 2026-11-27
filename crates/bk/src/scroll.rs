@@ -834,7 +834,7 @@ impl Component for ScrollView {
             }
         });
         let reserved = bars.reserved;
-        let bottom_inset = crate::environment::use_environment::<crate::modifiers::BottomInset>().0;
+        let insets = crate::environment::use_environment::<crate::modifiers::SafeAreaInsets>();
         let root = rect()
             .expanded()
             .on_sized(move |event: Event<SizedEventData>| {
@@ -862,7 +862,7 @@ impl Component for ScrollView {
                                     .padding(if horizontal {
                                         Gaps::new(0.0, 0.0, reserved, 0.0)
                                     } else {
-                                        Gaps::new(0.0, reserved, bottom_inset, 0.0)
+                                        Gaps::new(insets.top, reserved, insets.bottom, 0.0)
                                     })
                                     .on_wheel(elastic.wheel(controller, horizontal))
                                     .gesture(elastic.pan(controller, horizontal))

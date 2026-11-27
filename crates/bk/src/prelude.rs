@@ -30,7 +30,7 @@ pub use crate::layout::{
     ViewThatFits, ZStack, ZStackLayout,
 };
 pub use crate::mesh_gradient::MeshGradient;
-pub use crate::modifiers::{EnvironmentModifiers, StyleModifiers, ViewModifiers};
+pub use crate::modifiers::{EnvironmentModifiers, StyleModifiers, VerticalEdge, ViewModifiers};
 pub use crate::platform::{
     RunError, WindowOptions, WindowResizability, WindowStyle, WindowToolbarFullScreenVisibility,
     run_window,
