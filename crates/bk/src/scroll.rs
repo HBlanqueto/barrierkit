@@ -834,7 +834,7 @@ impl Component for ScrollView {
             }
         });
         let reserved = bars.reserved;
-        let insets = crate::environment::use_environment::<crate::modifiers::SafeAreaInsets>();
+        let insets = crate::modifiers::use_safe_area_insets();
         let root = rect()
             .expanded()
             .on_sized(move |event: Event<SizedEventData>| {

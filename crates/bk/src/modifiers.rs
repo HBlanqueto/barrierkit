@@ -286,11 +286,16 @@ pub enum VerticalEdge {
     Bottom,
 }
 
-// The heights of the bars floating over the views around, which their scroll views add above and below their content.
-#[derive(Clone, Copy, Default, PartialEq)]
-pub(crate) struct SafeAreaInsets {
-    pub(crate) top: f32,
-    pub(crate) bottom: f32,
+/// The heights of the bars floating over the views around (`safe_area_inset`), which scroll views add above and below their content.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SafeAreaInsets {
+    pub top: f32,
+    pub bottom: f32,
+}
+
+/// SwiftUI's `safeAreaInsets` of a `GeometryProxy`: what the bars of the `safe_area_inset`s around cover of a view; a view that scrolls by itself pads its content by them.
+pub fn use_safe_area_insets() -> SafeAreaInsets {
+    crate::environment::use_environment::<SafeAreaInsets>()
 }
 
 #[derive(PartialEq)]
@@ -304,8 +309,9 @@ impl Component for SafeAreaInset {
     fn render(&self) -> impl IntoElement {
         let mut height = use_state(|| 0.0f32);
         let measured = *height.read();
-        let outer = crate::environment::use_environment::<SafeAreaInsets>();
-        crate::environment::use_provide_environment(match self.edge {
+        // Read the outer insets and give the content the sum through a scope of its own: providing them here would read them back.
+        let outer = use_safe_area_insets();
+        let insets = match self.edge {
             VerticalEdge::Top => SafeAreaInsets {
                 top: outer.top + measured,
                 ..outer
@@ -314,7 +320,7 @@ impl Component for SafeAreaInset {
                 bottom: outer.bottom + measured,
                 ..outer
             },
-        });
+        };
         let (position, backdrop) = match self.edge {
             VerticalEdge::Top => (
                 Position::new_absolute().top(0.0).left(0.0),
@@ -333,7 +339,10 @@ impl Component for SafeAreaInset {
         rect()
             .width(Size::fill())
             .height(Size::fill())
-            .child(self.content.clone())
+            .child(crate::environment::EnvironmentScope::new(
+                insets,
+                self.content.clone(),
+            ))
             .child(
                 rect()
                     .position(position)
