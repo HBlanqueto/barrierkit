@@ -421,7 +421,7 @@ impl Component for Checkbox {
                         .opacity(opacity)
                         .child(crate::symbol::symbol(
                             glyph,
-                            style.label_font.line_height as f32,
+                            style.label_font.size as f32 * crate::symbol::SF_POINT,
                             paints.color(style.label.resolve(state)),
                         ))
                         .child(edge_label(
