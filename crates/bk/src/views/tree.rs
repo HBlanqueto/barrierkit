@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use ctdesign::{COLLECTION, TABLE};
+use ctdesign::TABLE;
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Direction, Gaps, Size};
 
@@ -19,7 +19,7 @@ use crate::styles::{
     ControlState, LayoutDirection, OutlineViewStyle, Paints, StateValue, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
-use crate::views::collection::{FieldEditor, select, type_select};
+use crate::views::collection::{FieldEditor, select, type_select, type_select_prefix};
 use crate::views::group::drawer;
 use crate::views::table::row_divider;
 
@@ -690,15 +690,10 @@ impl Component for Browser {
                     Key::Character(letters)
                         if !command && !event.modifiers.contains(Modifiers::ALT) =>
                     {
-                        let (mut buffer, last) = typed.peek().clone();
-                        if last.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64)
-                        {
-                            buffer.clear();
-                        }
-                        if buffer.is_empty() && letters.trim().is_empty() {
+                        let mut state = typed.peek().clone();
+                        let Some(buffer) = type_select_prefix(&mut state, letters) else {
                             return;
-                        }
-                        buffer.push_str(letters);
+                        };
                         let parent = &current[..current.len().saturating_sub(1)];
                         let siblings = match parent {
                             [] => Some(&nodes[..]),
@@ -707,7 +702,7 @@ impl Component for Browser {
                         let found = siblings.and_then(|siblings| {
                             type_select(siblings.iter().map(|node| &*node.title), &buffer)
                         });
-                        typed.set((buffer, Instant::now()));
+                        typed.set(state);
                         found.map(|index| [parent, &[index]].concat())
                     }
                     _ => None,

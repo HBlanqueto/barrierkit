@@ -1,4 +1,4 @@
-use ctdesign::{COLLECTION, DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE};
+use ctdesign::{DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE};
 use freya_animation::prelude::use_animation_transition;
 use freya_components::scrollviews::{
     ItemSize, ScrollController as Inner, VirtualItem, VirtualScrollView,
@@ -27,7 +27,9 @@ use crate::styles::{
     TableStyle, TextStyleScope, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
-use crate::views::collection::{DropDestination, FieldEditor, select, type_select};
+use crate::views::collection::{
+    DropDestination, FieldEditor, scroll_by_key, select, type_select, type_select_prefix,
+};
 use crate::views::split::InitialFocus;
 use ragnarok::CursorPoint;
 
@@ -1166,6 +1168,36 @@ impl Component for Table {
                         }
                     }
                     Key::Named(NamedKey::ArrowUp) if command => {}
+                    // ⌥↑ and ⌥↓ go to the first and the last row, as Finder's.
+                    Key::Named(key @ (NamedKey::ArrowDown | NamedKey::ArrowUp))
+                        if held.contains(Modifiers::ALT) && rows > 0 =>
+                    {
+                        choose(
+                            if *key == NamedKey::ArrowDown {
+                                rows - 1
+                            } else {
+                                0
+                            },
+                            false,
+                        );
+                    }
+                    Key::Named(
+                        key @ (NamedKey::Home
+                        | NamedKey::End
+                        | NamedKey::PageUp
+                        | NamedKey::PageDown),
+                    ) => {
+                        let page = *body_height.peek() - style.body_inset;
+                        let content = rows as f32 * row_height + style.body_inset;
+                        if scroll_by_key(
+                            controller,
+                            key,
+                            page,
+                            (content - *body_height.peek()).max(0.0),
+                        ) {
+                            event.stop_propagation();
+                        }
+                    }
                     Key::Named(key @ (NamedKey::ArrowDown | NamedKey::ArrowUp)) => {
                         let next = step_selection(from, rows, *key == NamedKey::ArrowDown);
                         if let Some(next) = next.filter(|_| next != from) {
@@ -1186,20 +1218,15 @@ impl Component for Table {
                     }
                     Key::Character(letters) if !command && !held.contains(Modifiers::ALT) => {
                         let mut typed = typed;
-                        let (mut buffer, last) = typed.peek().clone();
-                        if last.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64)
-                        {
-                            buffer.clear();
-                        }
-                        if buffer.is_empty() && letters.trim().is_empty() {
+                        let mut state = typed.peek().clone();
+                        let Some(buffer) = type_select_prefix(&mut state, letters) else {
                             return;
-                        }
-                        buffer.push_str(letters);
+                        };
                         let names = names
                             .iter()
                             .map(|row| row.first().map_or("", String::as_str));
                         let found = type_select(names, &buffer);
-                        typed.set((buffer, Instant::now()));
+                        typed.set(state);
                         if let Some(found) = found {
                             choose(found, false);
                         }

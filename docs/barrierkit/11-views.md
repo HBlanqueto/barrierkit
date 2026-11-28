@@ -380,7 +380,9 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
    ([`select`](#select)). ↑ and ↓ move the selection and Shift extends it;
    → opens and ← closes the selected disclosure row, as `NSOutlineView`;
    ⌘↓ runs `primary_action` on the selection, as Finder's Open; typed
-   letters select a row by its first column, as in `CollectionView`.
+   letters select a row by its first column, as in `CollectionView`. ⌥↑ and
+   ⌥↓ select the first and the last row; Home, End, Page Up and Page Down
+   scroll and leave the selection.
 3. The right edge of each header drags to fix the column's width, with a
    minimum of `TABLE.min_column_width` (10, the default `minWidth` of
    `NSTableColumn`). The handle is `TABLE.resize_handle` (6) wide. Columns
@@ -588,7 +590,8 @@ CollectionView::new("Documents")
    keep the selection the band started with.
 3. The arrow keys move the selection through the grid and scroll it into
    view; Shift extends it. ⌘↓ runs `primary_action` on the selection, as
-   Finder's Open.
+   Finder's Open. ⌥ with an arrow selects the first or the last item; Home,
+   End, Page Up and Page Down scroll and leave the selection.
    Typed letters select the first name that starts with them, or the name
    that follows them alphabetically (`type_select`); a pause of
    `COLLECTION.type_select_ms` (1000) starts over.

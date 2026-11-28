@@ -17,7 +17,7 @@ use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{Interaction, track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
 use crate::platform::{KitSender, Timers, window_activated};
-use crate::scroll::{ScrollView, use_scroll_controller};
+use crate::scroll::{ScrollController, ScrollView, use_scroll_controller};
 use crate::style::text;
 use crate::styles::{
     CollectionViewStyle, ControlState, LayoutDirection, Painted, Paints, Role, ShapeStyle,
@@ -225,6 +225,27 @@ impl FieldEditor {
     }
 }
 
+/// Home, End, Page Up and Page Down scroll a view by `page` within `limit` and leave the selection, as
+/// Finder's views do; `false` for any other key.
+pub(crate) fn scroll_by_key(
+    controller: ScrollController,
+    key: &NamedKey,
+    page: f32,
+    limit: f32,
+) -> bool {
+    let (_, offset): (i32, i32) = controller.into();
+    let to = match key {
+        NamedKey::Home => 0.0,
+        NamedKey::End => -limit,
+        NamedKey::PageUp => offset as f32 + page,
+        NamedKey::PageDown => offset as f32 - page,
+        _ => return false,
+    };
+    let mut inner = controller.raw();
+    inner.scroll_to_y(to.clamp(-limit, 0.0) as i32);
+    true
+}
+
 pub fn select(current: &[usize], index: usize, held: Modifiers) -> Vec<usize> {
     if held.contains(Modifiers::SHIFT)
         && let Some(&anchor) = current.last()
@@ -298,6 +319,20 @@ pub fn grid_step(current: Option<usize>, rows: &[Range<usize>], key: NamedKey) -
 
 /// The item type-select picks: the first name that starts with `typed`, else the name that
 /// follows it alphabetically, ignoring case.
+/// Adds `letters` to the name typed so far, which starts over after a pause of
+/// `COLLECTION.type_select_ms`; `None` for a space that would start it, as AppKit's type select.
+pub fn type_select_prefix(typed: &mut (String, Instant), letters: &str) -> Option<String> {
+    if typed.1.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64) {
+        typed.0.clear();
+    }
+    if typed.0.is_empty() && letters.trim().is_empty() {
+        return None;
+    }
+    typed.0.push_str(letters);
+    typed.1 = Instant::now();
+    Some(typed.0.clone())
+}
+
 pub fn type_select<'a>(names: impl Iterator<Item = &'a str> + Clone, typed: &str) -> Option<usize> {
     let typed = typed.to_lowercase();
     names
@@ -732,6 +767,30 @@ impl Component for CollectionView {
                         }
                         None
                     }
+                    // ⌥ with an arrow goes to the first or the last item, as Finder's.
+                    Key::Named(
+                        key @ (NamedKey::ArrowLeft
+                        | NamedKey::ArrowRight
+                        | NamedKey::ArrowUp
+                        | NamedKey::ArrowDown),
+                    ) if event.modifiers.contains(Modifiers::ALT) && count > 0 => {
+                        let last = matches!(key, NamedKey::ArrowRight | NamedKey::ArrowDown);
+                        let at = if last { count - 1 } else { 0 };
+                        Some((vec![at], at))
+                    }
+                    Key::Named(
+                        key @ (NamedKey::Home
+                        | NamedKey::End
+                        | NamedKey::PageUp
+                        | NamedKey::PageDown),
+                    ) => {
+                        let page = *viewport.peek() - cleared;
+                        let limit = (key_grid.height + cleared - *viewport.peek()).max(0.0);
+                        if scroll_by_key(controller, key, page, limit) {
+                            event.stop_propagation();
+                        }
+                        None
+                    }
                     Key::Named(
                         key @ (NamedKey::ArrowLeft
                         | NamedKey::ArrowRight
@@ -755,17 +814,12 @@ impl Component for CollectionView {
                             .modifiers
                             .intersects(Modifiers::META | Modifiers::CONTROL | Modifiers::ALT) =>
                     {
-                        let (mut buffer, last) = typed.peek().clone();
-                        if last.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64)
-                        {
-                            buffer.clear();
-                        }
-                        if buffer.is_empty() && letters.trim().is_empty() {
+                        let mut state = typed.peek().clone();
+                        let Some(buffer) = type_select_prefix(&mut state, letters) else {
                             return;
-                        }
-                        buffer.push_str(letters);
+                        };
                         let found = type_select(names.iter().map(|name| &**name), &buffer);
-                        typed.set((buffer, Instant::now()));
+                        typed.set(state);
                         found.map(|next| (vec![next], next))
                     }
                     _ => None,
