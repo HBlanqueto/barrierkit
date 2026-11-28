@@ -1121,7 +1121,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `date::DatePart` | enum | — | — | — | `Day`, `Month`, `Year`, `Hour`, `Minute` | [5](05-controls.md#date-picker) |
 | `date::days_in_month` | fn | — | — | — | Days in a month, with leap years | [5](05-controls.md#date-picker) |
 | `date::typing_is_done` | fn | — | — | — | Whether typed digits complete a date part | [5](05-controls.md#date-picker) |
-| `path_control::PathControl` | struct | — | `NSPathControl` | — | Path parts with icons separated by chevrons | [5](05-controls.md#path-control) |
+| `path_control::PathControl` | struct | — | `NSPathControl` | — | Path parts with icons separated by chevrons; fits them in its width as Finder's path bar, and opens a cut part under the pointer | [5](05-controls.md#path-control) |
 | `path_control::PathControl::image_item` | method | — | `NSPathControlItem.image` | — | A part with its own image in its colors | [5](05-controls.md#path-control) |
 | `path_control::PathControl::primary_action` | method | — | `NSPathControl.doubleAction` | — | Runs on a double click of a part, with its index | [5](05-controls.md#path-control) |
 | `path_control::PathControl::context_menu` | method | `.contextMenu` | `NSPathControl.menu` | — | Builds the menu of a secondary click on a part from its index | [5](05-controls.md#path-control) |

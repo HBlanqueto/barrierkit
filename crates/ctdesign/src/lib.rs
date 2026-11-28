@@ -914,6 +914,11 @@ pub struct PathControlMetrics {
     pub chevron: f32,
     pub icon: f32,
     pub icon_gap: f32,
+    pub lead: f32,
+    pub separator: f32,
+    pub name_padding: f32,
+    pub fade: f32,
+    pub hover_ms: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

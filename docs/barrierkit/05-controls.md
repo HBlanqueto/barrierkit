@@ -756,10 +756,26 @@ with its own image (SVG, PNG or JPEG) in its colors, as Finder's file icons.
 a double-clicked one (AppKit's `doubleAction`, how Finder's path bar opens a folder), and
 `.context_menu(|index| items, on_activate)` builds the menu of a secondary click on a part.
 
+The control fills its width and fits the parts in it as Finder's path bar does (measured on
+macOS 27.2 on a 12-part path, window 600 to 2000 pt wide). A part is `lead` (6), its icon,
+`icon_gap` (4), its name, `gap` (2) and the separator in a `separator` box (5); a whole name
+keeps `name_padding` (3) more, as AppKit's text cell. When the parts do not fit:
+
+1. The middle parts shrink first: the widest ones go down to one common width, until they fit
+   or every middle part is at its minimum, the part without its name.
+2. Then the first part shrinks to its minimum, then the last one's parent, then the last.
+3. A cut name keeps its start and fades into `background` over `fade` (12) before its box ends.
+4. Under the pointer a cut part opens to its whole name in `animation` (linear, 200 ms), with no
+   delay; the parts after it move right and the last ones are clipped at the control's end. It
+   closes the same way when the pointer leaves.
+
+`fitted_widths` holds rules 1 and 2 and is tested with Finder's measured widths.
+
 ### Style
 
 `PathControl` draws from a [`PathControlStyle`](../../crates/bk/src/styles/path_control.rs):
-the sizes and paints of the icons, names and chevrons.
+the sizes and paints of the icons, names and separators, the parts' room, the fade and the
+hover animation.
 
 ## Image well
 

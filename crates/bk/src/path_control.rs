@@ -1,15 +1,18 @@
-use ctdesign::SYMBOL;
+use ctdesign::{Rgba, SYMBOL};
 use freya_core::prelude::*;
 use std::borrow::Cow;
-use torin::prelude::{Alignment, Direction, Size};
+use torin::prelude::{Alignment, Area, Direction, Gaps, Position, Size};
 
+use crate::animation::use_animated;
 use crate::context_menu::context_menu;
 use crate::controls::dimmed;
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::menu::MenuItem;
+use crate::menu::measure_face;
 use crate::style::with_font;
 use crate::styles::{ControlState, Paints, PathControlStyle, Theme, resolve};
 use crate::symbol::{Image, Symbol, item_symbol, path_location_arrow, symbol};
+use crate::theme::color;
 
 #[derive(Clone, PartialEq)]
 enum ItemIcon {
@@ -100,75 +103,278 @@ impl Component for PathControl {
 
     fn render(&self) -> impl IntoElement {
         let style: PathControlStyle = resolve(&self.style);
-        let state = ControlState::default();
-        let paints = Paints::current(state);
-        let icon_ink = paints.color(style.icon.resolve(state));
-        let chevron_ink = paints.color(style.chevron.resolve(state));
+        let mut area = use_state(Area::default);
         let last = self.items.len().saturating_sub(1);
-        let crumbs = self
+        let fixed = |index: usize| {
+            style.lead
+                + style.icon_size
+                + style.icon_gap
+                + if index < last { style.separator } else { 0.0 }
+        };
+        let names: Vec<f32> = self
             .items
             .iter()
+            .map(|(_, name)| measure_face(name, style.font))
+            .collect();
+        let natural: Vec<f32> = names
+            .iter()
             .enumerate()
-            .flat_map(|(index, (icon, item))| {
-                let on_select = self.on_select.clone();
-                let crumb = rect()
-                    .a11y_role(AccessibilityRole::Link)
-                    .a11y_alt(item.clone())
-                    .maybe(on_select.is_some(), |el| {
-                        el.on_press(move |_| {
-                            if let Some(on_select) = &on_select {
-                                on_select.call(index);
-                            }
-                        })
-                    })
-                    .map(self.primary_action.clone(), |el, action| {
-                        el.on_mouse_down(move |event: Event<MouseEventData>| {
-                            if EventsCombos::<()>::pressed(event.global_location).is_double() {
-                                action.call(index);
-                            }
-                        })
-                    })
-                    .map(self.context_menu.clone(), |el, (menu, on_activate)| {
-                        context_menu(el, menu.call(index), on_activate)
-                    })
-                    .direction(Direction::Horizontal)
-                    .cross_align(Alignment::Center)
-                    .spacing(style.icon_gap)
-                    .child(match icon {
-                        ItemIcon::Symbol(icon) => item_symbol(
-                            *icon,
-                            style.icon_size,
-                            SYMBOL.stroke * style.icon_size / SYMBOL.grid,
-                            icon_ink,
-                        ),
-                        ItemIcon::Image(image) => Image::data(image.clone())
-                            .size(style.icon_size)
-                            .into_element(),
-                    })
-                    .child(
-                        with_font(label().text(item.clone()), style.font)
-                            .max_lines(1)
-                            .color(paints.fill(&style.label)),
-                    )
-                    .into_element();
-                let separator = (index < last).then(|| {
-                    path_location_arrow(chevron_ink).unwrap_or_else(|| {
-                        symbol(Symbol::ChevronRight, style.chevron_size, chevron_ink).into_element()
-                    })
-                });
-                std::iter::once(crumb).chain(separator)
-            });
+            .map(|(index, name)| fixed(index) + name + style.gap + style.name_padding)
+            .collect();
+        let minimum: Vec<f32> = (0..self.items.len()).map(fixed).collect();
+        let available = area.read().width();
+        let fitted = if available > 0.0 {
+            fitted_widths(&natural, &minimum, available)
+        } else {
+            natural.clone()
+        };
+        let crumbs = self.items.iter().enumerate().map(|(index, (icon, name))| {
+            Crumb {
+                index,
+                icon: icon.clone(),
+                name: name.clone(),
+                name_width: names[index],
+                natural: natural[index],
+                fitted: fitted[index],
+                last: index == last,
+                on_select: self.on_select.clone(),
+                primary_action: self.primary_action.clone(),
+                context_menu: self.context_menu.clone(),
+                theme: self.style.clone(),
+            }
+            .into_element()
+        });
         let root = dimmed(
             rect()
                 .a11y_role(AccessibilityRole::Navigation)
                 .a11y_alt(&*self.label)
+                .width(Size::fill())
                 .height(Size::px(style.height))
+                .overflow(Overflow::Clip)
                 .direction(Direction::Horizontal)
                 .cross_align(Alignment::Center)
-                .spacing(style.gap)
+                .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
                 .children(crumbs),
             style.opacity,
         );
         self.overrides.apply(root)
+    }
+}
+
+/// Each item's width in `available` points, as Finder fits its path bar: the middle items shrink first, the widest
+/// to one common width, none under its `minimum`; then the first item, the last one's parent and the last one.
+pub(crate) fn fitted_widths(natural: &[f32], minimum: &[f32], available: f32) -> Vec<f32> {
+    let mut widths = natural.to_vec();
+    let count = widths.len();
+    let mut excess = widths.iter().sum::<f32>() - available;
+    if count == 0 || excess <= 0.0 {
+        return widths;
+    }
+    let middle: Vec<usize> = (1..count.saturating_sub(2)).collect();
+    excess = level(&mut widths, minimum, &middle, excess);
+    let mut order = vec![0, count.saturating_sub(2), count - 1];
+    order.dedup();
+    for index in order {
+        let cut = (widths[index] - minimum[index]).max(0.0).min(excess);
+        widths[index] -= cut;
+        excess -= cut;
+    }
+    widths
+}
+
+// Lowers the widest of `items` to one common width, none under its minimum, until `excess` is gone; returns the rest.
+fn level(widths: &mut [f32], minimum: &[f32], items: &[usize], excess: f32) -> f32 {
+    let total: f32 = items.iter().map(|&index| widths[index]).sum();
+    let floor: f32 = items
+        .iter()
+        .map(|&index| widths[index].min(minimum[index]))
+        .sum();
+    if total - floor <= excess {
+        for &index in items {
+            widths[index] = widths[index].min(minimum[index]);
+        }
+        return excess - (total - floor);
+    }
+    let capped = |cap: f32, index: usize| widths[index].min(cap.max(minimum[index]));
+    let target = total - excess;
+    let (mut low, mut high) = (
+        0.0,
+        items.iter().map(|&index| widths[index]).fold(0.0, f32::max),
+    );
+    for _ in 0..32 {
+        let cap = (low + high) / 2.0;
+        if items.iter().map(|&index| capped(cap, index)).sum::<f32>() > target {
+            high = cap;
+        } else {
+            low = cap;
+        }
+    }
+    let fitted: Vec<f32> = items.iter().map(|&index| capped(low, index)).collect();
+    for (&index, width) in items.iter().zip(fitted) {
+        widths[index] = width;
+    }
+    0.0
+}
+
+#[derive(PartialEq)]
+struct Crumb {
+    index: usize,
+    icon: ItemIcon,
+    name: Cow<'static, str>,
+    name_width: f32,
+    natural: f32,
+    fitted: f32,
+    last: bool,
+    on_select: Option<Callback<usize, ()>>,
+    primary_action: Option<Callback<usize, ()>>,
+    context_menu: Option<ItemMenu>,
+    theme: Theme,
+}
+
+impl Component for Crumb {
+    fn render(&self) -> impl IntoElement {
+        let style: PathControlStyle = resolve(&self.theme);
+        let state = ControlState::default();
+        let paints = Paints::current(state);
+        let mut hovered = use_state(|| false);
+        let cut = self.fitted < self.natural;
+        // Under the pointer a cut item opens to its whole name and pushes the items after it, as Finder's does.
+        let opened = use_animated(f32::from(u8::from(cut && *hovered.read())), style.animation);
+        let width = self.fitted + (self.natural - self.fitted) * opened;
+        let fixed = style.lead
+            + style.icon_size
+            + style.icon_gap
+            + if self.last { 0.0 } else { style.separator };
+        let name_box = (width - fixed).max(0.0);
+        let index = self.index;
+        let on_select = self.on_select.clone();
+        let icon_ink = paints.color(style.icon.resolve(state));
+        let chevron_ink = paints.color(style.chevron.resolve(state));
+        let ground = paints.color(&style.background);
+        rect()
+            .a11y_role(AccessibilityRole::Link)
+            .a11y_alt(self.name.clone())
+            .width(Size::px(width))
+            .height(Size::fill())
+            .overflow(Overflow::Clip)
+            .padding(Gaps::new(0.0, 0.0, 0.0, style.lead))
+            .direction(Direction::Horizontal)
+            .cross_align(Alignment::Center)
+            .on_pointer_enter(move |_| hovered.set(true))
+            .on_pointer_leave(move |_| hovered.set(false))
+            .maybe(on_select.is_some(), |el| {
+                el.on_press(move |_| {
+                    if let Some(on_select) = &on_select {
+                        on_select.call(index);
+                    }
+                })
+            })
+            .map(self.primary_action.clone(), |el, action| {
+                el.on_mouse_down(move |event: Event<MouseEventData>| {
+                    if EventsCombos::<()>::pressed(event.global_location).is_double() {
+                        action.call(index);
+                    }
+                })
+            })
+            .map(self.context_menu.clone(), |el, (menu, on_activate)| {
+                context_menu(el, menu.call(index), on_activate)
+            })
+            .child(match &self.icon {
+                ItemIcon::Symbol(icon) => item_symbol(
+                    *icon,
+                    style.icon_size,
+                    SYMBOL.stroke * style.icon_size / SYMBOL.grid,
+                    icon_ink,
+                ),
+                ItemIcon::Image(image) => Image::data(image.clone())
+                    .size(style.icon_size)
+                    .into_element(),
+            })
+            .child(
+                rect()
+                    .width(Size::px(name_box))
+                    .height(Size::fill())
+                    .margin(Gaps::new(0.0, 0.0, 0.0, style.icon_gap))
+                    .overflow(Overflow::Clip)
+                    .main_align(Alignment::Center)
+                    .child(
+                        with_font(label().text(self.name.clone()), style.font)
+                            .width(Size::px(self.name_width.ceil()))
+                            .max_lines(1)
+                            .color(paints.fill(&style.label)),
+                    )
+                    .maybe(width < self.natural, |el| {
+                        el.child(fade(ground, style.fade, style.gap))
+                    }),
+            )
+            .maybe(!self.last, |el| {
+                el.child(
+                    rect()
+                        .width(Size::px(style.separator))
+                        .height(Size::fill())
+                        .center()
+                        .child(path_location_arrow(chevron_ink).unwrap_or_else(|| {
+                            symbol(Symbol::ChevronRight, style.chevron_size, chevron_ink)
+                                .into_element()
+                        })),
+                )
+            })
+    }
+}
+
+// A cut name fades into the bar over `length` points, ending `pad` before its box does; at 90° a gradient's first
+// stop is on the right, as in the scroll view's edge fade.
+fn fade(ground: Rgba, length: f32, pad: f32) -> Rect {
+    let solid = pad / (length + pad) * 100.0;
+    rect()
+        .position(Position::new_absolute().top(0.0).right(0.0))
+        .width(Size::px(length + pad))
+        .height(Size::fill())
+        .background(
+            LinearGradient::new()
+                .angle(90.0)
+                .stop((color(ground), 0.0))
+                .stop((color(ground), solid))
+                .stop((color(Rgba { a: 0.0, ..ground }), 100.0)),
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Finder's path bar on macOS 27.2 at five window widths (docs/barrierkit/05-controls.md#path-control).
+    const NATURAL: [f32; 12] = [
+        107.0, 70.0, 54.0, 93.0, 132.0, 262.0, 92.0, 47.0, 192.0, 196.0, 212.0, 105.0,
+    ];
+
+    fn fitted(available: f32) -> Vec<f32> {
+        let mut minimum = [29.0; 12];
+        minimum[11] = 24.0;
+        fitted_widths(&NATURAL, &minimum, available)
+            .into_iter()
+            .map(f32::round)
+            .collect()
+    }
+
+    #[test]
+    fn middle_items_level_first_then_the_first_the_parent_and_the_last() {
+        assert_eq!(fitted(2000.0), NATURAL.to_vec());
+        assert_eq!(
+            fitted(1461.0),
+            [
+                107.0, 70.0, 54.0, 93.0, 132.0, 183.0, 92.0, 47.0, 183.0, 183.0, 212.0, 105.0
+            ]
+        );
+        assert_eq!(
+            fitted(1260.0),
+            [
+                107.0, 70.0, 54.0, 93.0, 120.0, 120.0, 92.0, 47.0, 120.0, 120.0, 212.0, 105.0
+            ]
+        );
+        assert_eq!(fitted(766.0)[1..10], [38.0; 9]);
+        assert_eq!(fitted(662.0)[0], 84.0);
+        assert_eq!(fitted(562.0)[10], 167.0);
+        assert_eq!(fitted(362.0)[11], 43.0);
     }
 }

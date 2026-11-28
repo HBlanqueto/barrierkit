@@ -159,10 +159,15 @@
     },
     "path-control": {
       "height": 22,
-      "gap": 4,
+      "gap": 2,
       "chevron": 10,
       "icon": 16,
-      "icon-gap": 4
+      "icon-gap": 4,
+      "lead": 6,
+      "separator": 5,
+      "name-padding": 3,
+      "fade": 12,
+      "hover-ms": 200
     },
     "circular-slider": {
       "size": 24,
