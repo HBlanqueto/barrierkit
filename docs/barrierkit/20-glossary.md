@@ -838,6 +838,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctdesign::TrafficPress` | struct | — | — | — | Scale and dodge of a pressed traffic light | [4](04-appearance-and-tokens.md#token-types) |
 | `ctdesign::ShellPalette` | struct | — | — | — | Menu bar and Dock colors | [4](04-appearance-and-tokens.md#token-types) |
 | `ctdesign::MenuPalette` | struct | — | — | — | Menu colors and metrics | [4](04-appearance-and-tokens.md#token-types) |
+| `ctdesign::TabBarMetrics`, `TAB_BAR` | struct, const | — | ≈ `NSWindowTabGroup`'s tab bar | — | The window tab bar the kit draws where the system has none: Finder's geometry, track and selected-tab veils, "+" and close sizes, and the spring of a tab coming and going | [8](08-windows.md#tabs) |
 | `ctdesign::GlassControl`, `GLASS_CONTROL` | struct, const | — | — | — | A control on its own glass on macOS 27: full-strength label ink, a toolbar item's glass height, the toolbar segmented control's thumbs (inset, gap, selected and hover veils) and the toolbar search field's padding and gap | [15](15-backdrops-and-media.md#on-macos) |
 | `ctdesign::SidebarPalette` | struct | — | — | — | Sidebar item, selection, section and line inks | [4](04-appearance-and-tokens.md#token-types) |
 | `ctdesign::ToolgroupPalette` | struct | — | — | — | Toolbar group separator and rim | [4](04-appearance-and-tokens.md#token-types) |

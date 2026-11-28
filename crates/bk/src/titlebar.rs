@@ -9,6 +9,7 @@ use crate::controls::ToolGroup;
 use crate::i18n::text;
 use crate::menu::MenuItem;
 use crate::symbol::Symbol;
+use crate::tab_bar::TabBar;
 use crate::traffic::TrafficLights;
 use crate::views::split::{BarOverhang, SidebarToggle};
 use crate::views::table::Visibility;
@@ -562,15 +563,22 @@ impl Component for Titlebar {
             let mut taken = controls.titlebar_height;
             taken.set_if_modified(if overlaid || on_hover { 0.0 } else { height });
         }
-        // The system draws its tab bar under the bar row; the content keeps clear of it, as Finder's.
-        let tab_bar = controls
+        // The tab bar lies under the bar row, the system's (macOS) or the kit's; the content keeps clear of it, as Finder's.
+        let tabs = controls
+            .as_ref()
+            .map(|controls| controls.tabs.read().clone())
+            .unwrap_or_default();
+        let system_tab_bar = controls
             .as_ref()
             .map_or(0.0, |controls| *controls.tab_bar_inset.read() - height);
-        let bar = if tab_bar > 0.0 && !overlaid && !on_hover {
+        let bar = if (!tabs.is_empty() || system_tab_bar > 0.0) && !overlaid && !on_hover {
             rect()
                 .width(Size::fill())
                 .child(bar)
-                .child(rect().height(Size::px(tab_bar)))
+                .child(match tabs.is_empty() {
+                    true => rect().height(Size::px(system_tab_bar)).into_element(),
+                    false => TabBar(tabs).into_element(),
+                })
                 .into_element()
         } else {
             bar

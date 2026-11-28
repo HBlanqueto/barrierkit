@@ -2,13 +2,15 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ctappearance::Resolved;
 use freya_core::{
     integration::AppComponent,
     prelude::{State, WritableUtils},
 };
 use sctk::{
+    compositor::Region,
     reexports::{
-        client::{Connection, Proxy, QueueHandle},
+        client::{Connection, Proxy, QueueHandle, protocol::wl_surface::WlSurface},
         protocols::xdg::shell::client::xdg_toplevel,
     },
     shell::{
@@ -23,7 +25,8 @@ use crate::platform::{
     app::{AppInstance, InstanceRole},
     linux::{dbusmenu::server::AddressCallback, window_style::wire},
     runtime::{Connected, Runtime, WindowContext},
-    surface::{SurfaceRole, SurfaceWindow},
+    surface::{ParkedTab, SurfaceRole, SurfaceWindow},
+    tab_group::TabGroup,
     timer::WakeHandle,
     window::{
         DecorationResponse, WindowCommand, WindowControls, WindowEdge, WindowOptions, WindowStatus,
@@ -297,71 +300,19 @@ impl Runtime {
         }
         window.commit();
 
-        let menu = options.menu.clone();
-        let mut menu_handle: Option<crate::main_menu::MenuHandle> = None;
-        if let Some(menu) = menu {
-            let handle = crate::main_menu::MenuHandle::new(
-                menu.clone(),
-                Some(WakeHandle::from_ping(self.wake.ping.clone())),
-            );
-            let on_address = self.appmenu_manager.is_some().then(|| {
-                let surface_id = surface.id();
-                let pending_addresses = self.pending_menu_addresses.clone();
-                let wake = self.wake.ping.clone();
-                Box::new(move |address| {
-                    if let Ok(mut pending) = pending_addresses.lock() {
-                        pending.push((surface_id.clone(), address));
-                    }
-                    wake.ping();
-                }) as AddressCallback
-            });
-            crate::platform::linux::dbusmenu::server::register(handle.clone(), on_address);
-            menu_handle = Some(handle);
-        }
-
-        let controls = WindowControls {
-            focus_overlay: self
-                .focus_manager
-                .as_ref()
-                .is_some_and(|manager| manager.version() >= 2),
-            kit_framed: self.window_style.is_none()
-                && options.window_style != WindowStyle::Borderless
-                && !options.hud,
-            ..WindowControls::new(
-                &options,
-                DecorationResponse::Client,
-                utility,
-                surface.id(),
-                self.ping.clone(),
-                self.primary.clone(),
-            )
-        };
-        let window_resolved = State::create_global(*self.resolved.peek());
-        let focus_notice = self.focus_manager.as_ref().map(|manager| {
-            let notice = manager.get_focus_surface(&surface, qh, surface.id());
-            if controls.focus_overlay && notice.version() >= 2 {
-                notice.set_overlay();
-            }
-            notice
-        });
-
-        let app_instance = AppInstance::new(
-            &self.host(),
-            surface.id(),
-            app,
-            1.0,
-            options.size,
-            InstanceRole::Window {
-                controls: Box::new(controls.clone()),
-                menu: menu_handle.clone(),
-                theme: options.theme.clone(),
-                resolved: window_resolved,
-            },
-            |runner| self.provide_extension_contexts(runner),
-        );
+        // A tab keeps its id wherever it moves, so a tabbable window's view never takes its toplevel's id.
+        let tabbing = options.tabbing_identifier.is_some() && !utility;
+        let id = tabbing
+            .then(|| self.tab_id())
+            .flatten()
+            .unwrap_or_else(|| surface.id());
+        let (app_instance, controls, menu_handle, window_resolved) =
+            self.tab_parts(id.clone(), app, &options, utility);
+        let focus_notice = self.focus_notice(&surface, &controls);
         let mut window = self.surface_window(surface, SurfaceRole::Window(window), app_instance);
         window.logical_size = options.size;
         window.menu_handle = menu_handle;
+        window.tabs = tabbing.then(|| TabGroup::new(id));
         window.status_handle = options.status_item.map(|item| {
             let menu = crate::main_menu::MainMenu::new(vec![crate::main_menu::Menu::new(
                 "",
@@ -385,12 +336,103 @@ impl Runtime {
             parent: parent_id.filter(|_| utility),
             key_only_if_needed: panel && options.panel.key_only_if_needed,
             modal: utility && options.modal,
+            menu_address: None,
         });
         self.surfaces.push(window);
         Some(controls)
     }
 
+    // What a window and each of its tabs own: the view, its controls, its menu and its resolved appearance.
+    fn tab_parts(
+        &mut self,
+        id: ObjectId,
+        app: AppComponent,
+        options: &WindowOptions,
+        utility: bool,
+    ) -> (
+        AppInstance,
+        WindowControls,
+        Option<crate::main_menu::MenuHandle>,
+        State<Resolved>,
+    ) {
+        let menu_handle = options.menu.clone().map(|menu| {
+            let handle = crate::main_menu::MenuHandle::new(
+                menu,
+                Some(WakeHandle::from_ping(self.wake.ping.clone())),
+            );
+            let on_address = self.appmenu_manager.is_some().then(|| {
+                let surface_id = id.clone();
+                let pending_addresses = self.pending_menu_addresses.clone();
+                let wake = self.wake.ping.clone();
+                Box::new(move |address| {
+                    if let Ok(mut pending) = pending_addresses.lock() {
+                        pending.push((surface_id.clone(), address));
+                    }
+                    wake.ping();
+                }) as AddressCallback
+            });
+            crate::platform::linux::dbusmenu::server::register(handle.clone(), on_address);
+            handle
+        });
+        let controls = WindowControls {
+            focus_overlay: self
+                .focus_manager
+                .as_ref()
+                .is_some_and(|manager| manager.version() >= 2),
+            kit_framed: self.window_style.is_none()
+                && options.window_style != WindowStyle::Borderless
+                && !options.hud,
+            ..WindowControls::new(
+                options,
+                DecorationResponse::Client,
+                utility,
+                id.clone(),
+                self.ping.clone(),
+                self.primary.clone(),
+            )
+        };
+        let resolved = State::create_global(*self.resolved.peek());
+        let app_instance = AppInstance::new(
+            &self.host(),
+            id,
+            app,
+            1.0,
+            options.size,
+            InstanceRole::Window {
+                controls: Box::new(controls.clone()),
+                menu: menu_handle.clone(),
+                theme: options.theme.clone(),
+                resolved,
+            },
+            |runner| self.provide_extension_contexts(runner),
+        );
+        (app_instance, controls, menu_handle, resolved)
+    }
+
+    // An id that nothing on screen holds: a region the compositor forgets at once, as wayland-backend keeps a held id
+    // unique after its object is gone.
+    fn tab_id(&self) -> Option<ObjectId> {
+        Region::new(&self.compositor)
+            .ok()
+            .map(|region| region.wl_region().id())
+    }
+
+    fn focus_notice(
+        &self,
+        surface: &WlSurface,
+        controls: &WindowControls,
+    ) -> Option<super::focus::LimitlessFocusSurfaceV1> {
+        self.focus_manager.as_ref().map(|manager| {
+            let notice = manager.get_focus_surface(surface, &self.qh, surface.id());
+            if controls.focus_overlay && notice.version() >= 2 {
+                notice.set_overlay();
+            }
+            notice
+        })
+    }
+
     pub(super) fn process_window_commands(&mut self) {
+        self.process_parked_commands();
         let pending: Vec<_> = self
             .surfaces
             .iter()
@@ -404,6 +446,15 @@ impl Runtime {
             for command in commands {
                 let id = &controls.surface_id;
                 match command {
+                    WindowCommand::Open(window) if window.1.tabbed => {
+                        let (app, options) = *window;
+                        self.add_tab(id, app, options);
+                    }
+                    command @ (WindowCommand::SelectNextTab
+                    | WindowCommand::SelectPreviousTab
+                    | WindowCommand::ToggleTabBar
+                    | WindowCommand::MoveTabToNewWindow
+                    | WindowCommand::MergeAllWindows) => self.tab_command(id, command),
                     WindowCommand::Close => {
                         if !crate::document::intercept_close(id) {
                             self.close_window(id.clone());
@@ -484,6 +535,11 @@ impl Runtime {
                             | WindowCommand::BackgroundAlpha(_)
                             | WindowCommand::Open(_)
                             | WindowCommand::Sheet(_)
+                            | WindowCommand::SelectNextTab
+                            | WindowCommand::SelectPreviousTab
+                            | WindowCommand::ToggleTabBar
+                            | WindowCommand::MoveTabToNewWindow
+                            | WindowCommand::MergeAllWindows
                             | WindowCommand::Fit(_)
                             | WindowCommand::MinWidth(_)
                             | WindowCommand::ImeCursor(_)
@@ -504,7 +560,13 @@ impl WindowHandler for Runtime {
             .surface_for(window.wl_surface())
             .and_then(|index| self.surfaces[index].context.as_ref())
             .is_some_and(|context| context.modal);
-        let id = window.wl_surface().id();
+        // As AppKit's close button, the compositor's close closes the tab the window shows.
+        let Some(id) = self
+            .surface_for(window.wl_surface())
+            .and_then(|index| self.surfaces[index].shown_id().cloned())
+        else {
+            return;
+        };
         if !sheet && !crate::document::intercept_close(&id) {
             self.close_window(id);
         }
@@ -655,9 +717,17 @@ impl Runtime {
     }
 
     fn close_window(&mut self, surface_id: ObjectId) {
-        let Some(index) = self.surface_index_by_id(&surface_id) else {
+        // A tab its window does not show is found by its window, which no other lookup sees.
+        let Some(index) = self
+            .tab_host(&surface_id)
+            .or_else(|| self.surface_index_by_id(&surface_id))
+        else {
             return;
         };
+        if let Some(tab) = self.take_tab(index, &surface_id) {
+            self.release_tab(tab, &surface_id);
+            return;
+        }
         if main_window(&self.surfaces[index])
             && self.surfaces.iter().filter(|s| main_window(s)).count() <= 1
         {
@@ -725,5 +795,367 @@ impl Runtime {
             };
             self.surfaces.remove(index);
         }
+    }
+
+    pub(super) fn tab_host(&self, id: &ObjectId) -> Option<usize> {
+        self.surfaces
+            .iter()
+            .position(|surface| surface.holds_tab(id))
+    }
+
+    // A tab its window does not show can close, come forward and open windows; it asks for nothing else.
+    fn process_parked_commands(&mut self) {
+        let pending: Vec<_> = self
+            .surfaces
+            .iter()
+            .flat_map(|surface| &surface.parked)
+            .filter_map(|tab| tab.context.as_ref())
+            .map(|context| {
+                let commands = std::mem::take(&mut *context.controls.queue.borrow_mut());
+                (context.controls.surface_id.clone(), commands)
+            })
+            .collect();
+        for (id, commands) in pending {
+            for command in commands {
+                let host = self.tab_host(&id);
+                match command {
+                    WindowCommand::Close if !crate::document::intercept_close(&id) => {
+                        self.close_window(id.clone())
+                    }
+                    WindowCommand::MakeKey => {
+                        if let Some(index) = host {
+                            self.select_tab(index, &id);
+                            self.request_activation(&self.surfaces[index].surface.clone());
+                        }
+                    }
+                    WindowCommand::Present(_) => {
+                        if let Some(index) = host {
+                            self.request_activation(&self.surfaces[index].surface.clone());
+                        }
+                    }
+                    WindowCommand::Open(window) if window.1.tabbed => {
+                        let (app, options) = *window;
+                        self.add_tab(&id, app, options);
+                    }
+                    WindowCommand::Open(window) => {
+                        let (app, options) = *window;
+                        self.create_window(app, options, None);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    // A tab opens in the sender's window, last and shown, as Finder's New Tab; where it cannot, it opens a window.
+    fn add_tab(&mut self, sender: &ObjectId, app: AppComponent, options: WindowOptions) {
+        let host = self
+            .tab_host(sender)
+            .filter(|index| self.surfaces[*index].tabs.is_some());
+        let (Some(index), Some(id)) = (host, self.tab_id()) else {
+            self.create_window(app, options, None);
+            return;
+        };
+        let app_id = self.surfaces[index]
+            .context
+            .as_ref()
+            .map_or_else(|| options.app_id.clone(), |context| context.app_id.clone());
+        let state = window_state(&app_id, options.scene);
+        let (app, controls, menu_handle, resolved) =
+            self.tab_parts(id.clone(), app, &options, false);
+        let tab = ParkedTab {
+            app,
+            context: Some(WindowContext {
+                controls,
+                app_id,
+                state,
+                focus_notice: None,
+                resolved,
+                wallpaper: None,
+                wallpaper_fade: None,
+                parent: None,
+                key_only_if_needed: false,
+                modal: false,
+                menu_address: None,
+            }),
+            menu_handle,
+        };
+        if let Some(tabs) = &mut self.surfaces[index].tabs {
+            tabs.append(id);
+        }
+        let left = self.show_tab(index, tab);
+        self.surfaces[index].parked.push(left);
+        self.publish_tabs(index);
+    }
+
+    fn select_tab(&mut self, index: usize, id: &ObjectId) {
+        let window = &mut self.surfaces[index];
+        let Some(at) = window.parked.iter().position(|tab| tab.id() == Some(id)) else {
+            return;
+        };
+        let tab = window.parked.remove(at);
+        if let Some(tabs) = &mut window.tabs {
+            tabs.select(id);
+        }
+        let left = self.show_tab(index, tab);
+        self.surfaces[index].parked.push(left);
+        self.publish_tabs(index);
+    }
+
+    /// Takes `id` out of its window, which shows the neighbor its group picks; None for a window's last tab, which goes
+    /// with its window.
+    fn take_tab(&mut self, index: usize, id: &ObjectId) -> Option<ParkedTab> {
+        let window = &mut self.surfaces[index];
+        let tabs = window.tabs.as_mut()?;
+        if !tabs.remove(id) {
+            return None;
+        }
+        let next = tabs.selected().clone();
+        let gone = if window.shown_id() == Some(id) {
+            let at = window
+                .parked
+                .iter()
+                .position(|tab| tab.id() == Some(&next))?;
+            let tab = window.parked.remove(at);
+            self.show_tab(index, tab)
+        } else {
+            let at = window.parked.iter().position(|tab| tab.id() == Some(id))?;
+            window.parked.remove(at)
+        };
+        self.publish_tabs(index);
+        Some(gone)
+    }
+
+    fn release_tab(&mut self, mut tab: ParkedTab, id: &ObjectId) {
+        if let Some(path) = tab.menu_handle.take().and_then(|handle| handle.path()) {
+            crate::platform::linux::dbusmenu::server::unregister(&path);
+        }
+        let sheets: Vec<ObjectId> = self
+            .surfaces
+            .iter()
+            .filter_map(|surface| surface.context.as_ref())
+            .filter(|context| context.parent.as_ref() == Some(id))
+            .map(|context| context.controls.surface_id.clone())
+            .collect();
+        for sheet in sheets {
+            self.close_window(sheet);
+        }
+        self.close_popups_of(id);
+    }
+
+    // The window shows `tab` and hands it what belongs to the window: its state, focus, glass, title and menu.
+    fn show_tab(&mut self, index: usize, tab: ParkedTab) -> ParkedTab {
+        let mut left = self.surfaces[index].present(tab);
+        super::seat::stop_repeat(&mut self.repeat, &mut self.repeat_generation);
+        self.restart_ime();
+        left.app.set_focused(false);
+        let window = &mut self.surfaces[index];
+        if let (Some(shown), Some(gone)) = (&mut window.context, &left.context) {
+            let status = *gone.controls.status.peek();
+            let mut previous = gone.controls.status;
+            previous.set(WindowStatus {
+                activated: false,
+                ..status
+            });
+            let mut current = shown.controls.status;
+            let own = *current.peek();
+            current.set(WindowStatus {
+                activated: status.activated,
+                maximized: status.maximized,
+                fullscreen: status.fullscreen,
+                ..own
+            });
+            let mut bar = shown.controls.focus_bar;
+            bar.set_if_modified(*gone.controls.focus_bar.peek());
+            let mut height = shown.controls.focus_bar_height;
+            height.set_if_modified(*gone.controls.focus_bar_height.peek());
+            let mut preedit = gone.controls.ime_preedit;
+            preedit.set_if_modified(String::new());
+            shown.wallpaper = gone.wallpaper;
+            shown.resolved.set(*gone.resolved.peek());
+            window.app.set_focused(status.activated);
+            if let SurfaceRole::Window(toplevel) = &window.role {
+                toplevel.set_title(shown.controls.shown_title.peek().to_string());
+            }
+            if let (Some(appmenu), Some(address)) = (&window.appmenu, &shown.menu_address) {
+                appmenu.set_address(address.service.clone(), address.path.clone());
+            }
+        }
+        let mut luma = window.app.glass_luma;
+        luma.set_if_modified(*left.app.glass_luma.peek());
+        window.app.glass.resend();
+        if let Some(id) = left.id().cloned() {
+            self.close_popups_of(&id);
+        }
+        left
+    }
+
+    fn publish_tabs(&mut self, index: usize) {
+        let window = &mut self.surfaces[index];
+        let Some(tabs) = &window.tabs else {
+            return;
+        };
+        let contexts: Vec<&WindowContext> = window
+            .context
+            .iter()
+            .chain(window.parked.iter().filter_map(|tab| tab.context.as_ref()))
+            .collect();
+        let shown = tabs.tabs().len() > 1 || window.tab_bar_shown;
+        let group: Vec<WindowControls> = tabs
+            .tabs()
+            .iter()
+            .filter(|_| shown)
+            .filter_map(|id| {
+                contexts
+                    .iter()
+                    .find(|context| context.controls.surface_id == *id)
+                    .map(|context| context.controls.clone())
+            })
+            .collect();
+        for context in contexts {
+            let mut published = context.controls.tabs;
+            let same = published
+                .peek()
+                .iter()
+                .map(WindowControls::id)
+                .eq(group.iter().map(WindowControls::id));
+            if !same {
+                published.set(group.clone());
+            }
+        }
+        window.needs_redraw = true;
+    }
+
+    fn tab_command(&mut self, id: &ObjectId, command: WindowCommand) {
+        let Some(index) = self.tab_host(id) else {
+            return;
+        };
+        let Some(tabs) = self.surfaces[index].tabs.clone() else {
+            return;
+        };
+        match command {
+            WindowCommand::SelectNextTab => self.select_tab(index, tabs.next()),
+            WindowCommand::SelectPreviousTab => self.select_tab(index, tabs.previous()),
+            WindowCommand::ToggleTabBar if tabs.tabs().len() == 1 => {
+                self.surfaces[index].tab_bar_shown = !self.surfaces[index].tab_bar_shown;
+                self.publish_tabs(index);
+            }
+            WindowCommand::MoveTabToNewWindow => {
+                let size = self.surfaces[index].logical_size;
+                if let Some(tab) = self.take_tab(index, id) {
+                    self.window_for_tab(tab, size);
+                }
+            }
+            WindowCommand::MergeAllWindows => self.merge_windows(index),
+            _ => {}
+        }
+    }
+
+    // Move Tab to New Window: a toplevel of its own shows the tab, which keeps its id, view and menu.
+    fn window_for_tab(&mut self, tab: ParkedTab, size: (u32, u32)) {
+        let (Some(xdg_shell), Some(context)) = (self.xdg_shell.as_ref(), tab.context.as_ref())
+        else {
+            return;
+        };
+        let surface = self.compositor.create_surface(&self.qh);
+        let window =
+            xdg_shell.create_window(surface.clone(), WindowDecorations::RequestClient, &self.qh);
+        window.set_app_id(context.app_id.clone());
+        window.set_title(context.controls.shown_title.peek().to_string());
+        if let Some((width, height)) = context.controls.min_size {
+            window.set_min_size(Some((
+                clamp_toplevel_size_dimension(width),
+                clamp_toplevel_size_dimension(height),
+            )));
+        }
+        window.commit();
+        let focus_notice = self.focus_notice(&surface, &context.controls);
+        let ParkedTab {
+            app,
+            context: Some(mut context),
+            menu_handle,
+        } = tab
+        else {
+            return;
+        };
+        let id = context.controls.surface_id.clone();
+        context.focus_notice = focus_notice;
+        if let Some(address) = context.menu_address.clone()
+            && let Ok(mut pending) = self.pending_menu_addresses.lock()
+        {
+            pending.push((id.clone(), address));
+        }
+        let mut moved = self.surface_window(surface, SurfaceRole::Window(window), app);
+        moved.logical_size = size;
+        moved.menu_handle = menu_handle;
+        moved.tabs = Some(TabGroup::new(id));
+        moved.context = Some(context);
+        self.surfaces.push(moved);
+        let index = self.surfaces.len() - 1;
+        self.publish_tabs(index);
+    }
+
+    // Merge All Windows: every other window of the same tabbing identifier closes, and its tabs join this one, last.
+    fn merge_windows(&mut self, index: usize) {
+        let identifier = |surface: &SurfaceWindow| {
+            surface
+                .context
+                .as_ref()
+                .and_then(|context| context.controls.tabbing_identifier)
+                .filter(|_| surface.tabs.is_some())
+        };
+        let Some(own) = identifier(&self.surfaces[index]) else {
+            return;
+        };
+        let Some(target) = self.surfaces[index].shown_id().cloned() else {
+            return;
+        };
+        let others: Vec<usize> = (0..self.surfaces.len())
+            .filter(|other| *other != index && identifier(&self.surfaces[*other]) == Some(own))
+            .collect();
+        let mut joined = Vec::new();
+        for other in others.into_iter().rev() {
+            let mut window = self.surfaces.remove(other);
+            let order = window
+                .tabs
+                .take()
+                .map(|tabs| tabs.tabs().to_vec())
+                .unwrap_or_default();
+            let mut tabs = std::mem::take(&mut window.parked);
+            if let Some(app) = window.app.take() {
+                tabs.push(ParkedTab {
+                    app,
+                    context: window.context.take(),
+                    menu_handle: window.menu_handle.take(),
+                });
+            }
+            if let Some(appmenu) = window.appmenu.take() {
+                appmenu.release();
+            }
+            for tab in &mut tabs {
+                if let Some(notice) = tab
+                    .context
+                    .as_mut()
+                    .and_then(|context| context.focus_notice.take())
+                {
+                    notice.destroy();
+                }
+                tab.app.set_focused(false);
+            }
+            tabs.sort_by_key(|tab| order.iter().position(|id| Some(id) == tab.id()));
+            joined.splice(0..0, tabs);
+        }
+        let Some(index) = self.tab_host(&target) else {
+            return;
+        };
+        let window = &mut self.surfaces[index];
+        if let Some(group) = &mut window.tabs {
+            for id in joined.iter().filter_map(ParkedTab::id) {
+                group.append(id.clone());
+            }
+            group.select(&target);
+        }
+        window.parked.extend(joined);
+        self.publish_tabs(index);
     }
 }

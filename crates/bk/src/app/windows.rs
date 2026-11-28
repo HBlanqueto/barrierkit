@@ -8,13 +8,14 @@ use freya_core::prelude::*;
 use torin::prelude::Gaps;
 
 use crate::app::commands::{
-    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, Commands, Layout, MINIMIZE, NEW_TAB, NEW_WINDOW, QUIT,
-    SETTINGS, TOGGLE_FULL_SCREEN, WINDOW_ACTIVATE, WINDOW_OPEN, ZOOM,
+    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, Commands, Layout, MERGE_ALL_WINDOWS, MINIMIZE,
+    MOVE_TAB_TO_NEW_WINDOW, NEW_TAB, NEW_WINDOW, QUIT, SETTINGS, SHOW_ALL_TABS, SHOW_NEXT_TAB,
+    SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR, WINDOW_ACTIVATE, WINDOW_OPEN, ZOOM,
 };
 use crate::app::use_menu_action;
 use crate::document::first_edited;
 use crate::i18n::text;
-use crate::main_menu::MenuHandle;
+use crate::main_menu::{MenuHandle, use_menu_enabled, use_menu_label};
 use crate::patterns::about::AboutView;
 use crate::platform::{WindowControls, WindowOptions, WindowResizability, WindowStyle};
 use crate::titlebar::Titlebar;
@@ -281,6 +282,38 @@ impl Scenes {
         }
     }
 
+    // Where the kit keeps the tabs (Linux) it enables their items; AppKit validates its own on macOS.
+    fn enable_tab_items(&self, own: &WindowControls) {
+        let tabs = own.tabs.read().len();
+        let others = self
+            .0
+            .open
+            .read()
+            .iter()
+            .filter(|window| {
+                own.tabbing_identifier.is_some()
+                    && window.controls.tabbing_identifier == own.tabbing_identifier
+            })
+            .count()
+            > tabs.max(1);
+        for action in [SHOW_PREVIOUS_TAB, SHOW_NEXT_TAB, MOVE_TAB_TO_NEW_WINDOW] {
+            use_menu_enabled(action.id, tabs > 1);
+        }
+        use_menu_enabled(
+            TOGGLE_TAB_BAR.id,
+            own.tabbing_identifier.is_some() && tabs < 2,
+        );
+        use_menu_label(
+            TOGGLE_TAB_BAR.id,
+            match tabs {
+                0 => text!("show-tab-bar"),
+                _ => text!("hide-tab-bar"),
+            },
+        );
+        use_menu_enabled(MERGE_ALL_WINDOWS.id, others);
+        use_menu_enabled(SHOW_ALL_TABS.id, false);
+    }
+
     fn open_scene(&self, id: &str, value: Option<Rc<dyn Any>>, from: &WindowControls) {
         let Some(index) = self.0.scenes.iter().position(|scene| scene.id == id) else {
             tracing::warn!(id, "bk: no scene has this id");
@@ -381,9 +414,20 @@ impl Scenes {
         } else if action == TOGGLE_FULL_SCREEN.id {
             own.toggle_fullscreen();
         } else if action == BRING_ALL_TO_FRONT.id {
+            // A tab that is not shown comes forward with its window and leaves the shown tab shown.
             for window in self.0.open.peek().iter() {
-                window.controls.make_key_and_order_front();
+                window.controls.present_without_token();
             }
+        } else if action == SHOW_NEXT_TAB.id {
+            own.select_next_tab();
+        } else if action == SHOW_PREVIOUS_TAB.id {
+            own.select_previous_tab();
+        } else if action == TOGGLE_TAB_BAR.id {
+            own.toggle_tab_bar();
+        } else if action == MOVE_TAB_TO_NEW_WINDOW.id {
+            own.move_tab_to_new_window();
+        } else if action == MERGE_ALL_WINDOWS.id {
+            own.merge_all_windows();
         } else if let Some(number) = action.strip_prefix(WINDOW_ACTIVATE) {
             front(number.parse().unwrap_or_default());
         } else if let Some(id) = action.strip_prefix(WINDOW_OPEN) {
@@ -411,6 +455,7 @@ fn scene_root(scenes: &Scenes, index: usize, value: Option<Rc<dyn Any>>) -> Elem
         move |action| scenes.perform(action, &controls)
     });
     scenes.publish_window_menu(number, !controls.fixed);
+    scenes.enable_tab_items(&controls);
 
     let scene = &scenes.0.scenes[index];
     let content = (scene.build)(value.as_deref());

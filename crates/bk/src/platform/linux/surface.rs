@@ -34,7 +34,9 @@ use super::{
     runtime::{Runtime, WindowContext},
     vulkan::{Graphics, GraphicsShared},
 };
-use crate::platform::{app::AppInstance, backdrop::Pass, glass::Rects, linux::popup::PopupInfo};
+use crate::platform::{
+    app::AppInstance, backdrop::Pass, glass::Rects, linux::popup::PopupInfo, tab_group::TabGroup,
+};
 
 pub struct SurfaceWindow {
     pub surface: WlSurface,
@@ -42,7 +44,7 @@ pub struct SurfaceWindow {
     pub(crate) popup: Option<PopupInfo>,
     pub(crate) shared: Rc<GraphicsShared>,
     pub(crate) graphics: Option<Graphics>,
-    pub(crate) app: AppInstance,
+    pub(crate) app: ShownApp,
     pub logical_size: (u32, u32),
     pub(crate) buffer_size: (u32, u32),
     pub scale: f64,
@@ -68,6 +70,52 @@ pub struct SurfaceWindow {
     pub(crate) glass_notice: Option<super::focus::LimitlessFocusSurfaceV1>,
     pub(crate) chrome_host: Option<ChromeHost>,
     pub(crate) chromes: Vec<ChromeSurface>,
+    // A tabbable window's tabs in order; it shows the selected one, and keeps the others in `parked`.
+    pub(crate) tabs: Option<TabGroup<ObjectId>>,
+    pub(crate) parked: Vec<ParkedTab>,
+    pub(crate) tab_bar_shown: bool,
+}
+
+/// The view a window shows. It is empty only while Merge All Windows gives a window's last tab away, before it drops.
+pub(crate) struct ShownApp(Option<AppInstance>);
+
+impl ShownApp {
+    pub(crate) fn take(&mut self) -> Option<AppInstance> {
+        self.0.take()
+    }
+}
+
+impl std::ops::Deref for ShownApp {
+    type Target = AppInstance;
+
+    fn deref(&self) -> &AppInstance {
+        self.0
+            .as_ref()
+            .expect("a window shows its view until it drops")
+    }
+}
+
+impl std::ops::DerefMut for ShownApp {
+    fn deref_mut(&mut self) -> &mut AppInstance {
+        self.0
+            .as_mut()
+            .expect("a window shows its view until it drops")
+    }
+}
+
+/// A tab its window does not show: its own view, context and menu, kept as they were.
+pub(crate) struct ParkedTab {
+    pub(crate) app: AppInstance,
+    pub(crate) context: Option<WindowContext>,
+    pub(crate) menu_handle: Option<crate::main_menu::MenuHandle>,
+}
+
+impl ParkedTab {
+    pub(crate) fn id(&self) -> Option<&ObjectId> {
+        self.context
+            .as_ref()
+            .map(|context| &context.controls.surface_id)
+    }
 }
 
 #[cfg(feature = "shell")]
@@ -268,7 +316,7 @@ impl SurfaceWindow {
                 .iter()
                 .map(|chrome| chrome.nodes.clone())
                 .collect();
-            let app = &mut self.app;
+            let app: &mut AppInstance = &mut self.app;
             let chromes = &mut self.chromes;
             let Some(content) = self
                 .graphics
@@ -372,6 +420,33 @@ impl SurfaceWindow {
     }
 }
 
+impl SurfaceWindow {
+    /// Shows `tab` in this window and gives back the tab it showed; the focus notice stays with the surface.
+    pub(crate) fn present(&mut self, mut tab: ParkedTab) -> ParkedTab {
+        std::mem::swap(&mut *self.app, &mut tab.app);
+        std::mem::swap(&mut self.context, &mut tab.context);
+        std::mem::swap(&mut self.menu_handle, &mut tab.menu_handle);
+        if let (Some(shown), Some(left)) = (&mut self.context, &mut tab.context) {
+            shown.focus_notice = left.focus_notice.take();
+        }
+        if self.buffer_size.0 > 0 && self.buffer_size.1 > 0 {
+            self.app.resize(self.buffer_size, self.scale);
+        }
+        self.needs_redraw = true;
+        tab
+    }
+
+    pub(crate) fn shown_id(&self) -> Option<&ObjectId> {
+        self.context
+            .as_ref()
+            .map(|context| &context.controls.surface_id)
+    }
+
+    pub(crate) fn holds_tab(&self, id: &ObjectId) -> bool {
+        self.shown_id() == Some(id) || self.parked.iter().any(|tab| tab.id() == Some(id))
+    }
+}
+
 impl Drop for SurfaceWindow {
     fn drop(&mut self) {
         self.chromes.clear();
@@ -418,7 +493,7 @@ impl Runtime {
             popup: None,
             shared: self.graphics.clone(),
             graphics: None,
-            app,
+            app: ShownApp(Some(app)),
             logical_size: (0, 0),
             buffer_size: (0, 0),
             scale: 1.0,
@@ -442,6 +517,9 @@ impl Runtime {
             viewport,
             context: None,
             glass_notice: None,
+            tabs: None,
+            parked: Vec::new(),
+            tab_bar_shown: false,
         }
     }
 }

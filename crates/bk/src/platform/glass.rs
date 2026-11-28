@@ -52,6 +52,11 @@ impl GlassOutbox {
         let mut outbox = self.0.borrow_mut();
         std::mem::take(&mut outbox.1).then(|| outbox.0.clone())
     }
+
+    // A tab shown again sends its panels again: its window still holds the last tab's.
+    pub(crate) fn resend(&self) {
+        self.0.borrow_mut().1 = true;
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

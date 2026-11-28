@@ -102,7 +102,7 @@ impl Runtime {
             Role::TextInput | Role::SearchInput => {
                 Some((ContentHint::None, ContentPurpose::Normal))
             }
-            _ if self.ime.cursor_surface.as_ref() == Some(&surface.id()) => {
+            _ if self.ime.cursor_surface.as_ref() == self.surfaces[index].shown_id() => {
                 Some((ContentHint::None, ContentPurpose::Terminal))
             }
             _ => None,
@@ -158,8 +158,23 @@ impl Runtime {
         self.redraw_all();
     }
 
+    // A tab switch gives the keyboard to another view, so the input method starts over in it.
+    pub(super) fn restart_ime(&mut self) {
+        if self.ime.content.take().is_some()
+            && let Some(input) = &self.ime.input
+        {
+            input.disable();
+            input.commit();
+        }
+        self.ime.preedit = None;
+    }
+
     fn show_preedit(&mut self, text: String) {
-        let focused = self.keyboard_focus.as_ref().map(Proxy::id);
+        let focused = self
+            .keyboard_focus
+            .as_ref()
+            .and_then(|surface| self.surface_for(surface))
+            .and_then(|index| self.surfaces[index].shown_id().cloned());
         for context in self
             .surfaces
             .iter()

@@ -159,6 +159,7 @@ pub(crate) struct WindowContext {
     pub(crate) parent: Option<ObjectId>,
     pub(crate) key_only_if_needed: bool,
     pub(crate) modal: bool,
+    pub(crate) menu_address: Option<crate::platform::MainMenuAddress>,
 }
 
 #[derive(Clone, Copy)]
@@ -639,7 +640,7 @@ impl Runtime {
     pub fn surface_index_by_id(&self, surface_id: &ObjectId) -> Option<usize> {
         self.surfaces
             .iter()
-            .position(|s| s.surface.id() == *surface_id)
+            .position(|s| s.surface.id() == *surface_id || s.shown_id() == Some(surface_id))
     }
 }
 
@@ -647,6 +648,9 @@ impl Runtime {
     pub(crate) fn poll_all(&mut self) {
         for window in &mut self.surfaces {
             window.needs_redraw |= window.app.pump();
+            for tab in &mut window.parked {
+                tab.app.pump();
+            }
             if let Some(handle) = &window.menu_handle {
                 handle.set_field_focused(window.app.text_field_focused());
             }

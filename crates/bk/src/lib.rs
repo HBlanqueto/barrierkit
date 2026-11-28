@@ -19,6 +19,8 @@ pub mod password;
 
 pub mod theme;
 
+mod tab_bar;
+
 pub mod titlebar;
 
 mod chrome;

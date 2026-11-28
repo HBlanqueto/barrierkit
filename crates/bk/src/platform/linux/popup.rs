@@ -124,7 +124,7 @@ impl Runtime {
         content: AppComponent,
         serial: u32,
     ) {
-        let Some(owner_index) = self.surfaces.iter().position(|s| s.surface.id() == owner) else {
+        let Some(owner_index) = self.surface_index_by_id(&owner) else {
             return;
         };
         let Some(xdg_shell) = self.xdg_shell.as_ref() else {

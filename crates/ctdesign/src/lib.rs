@@ -1861,6 +1861,57 @@ pub const GLASS_CONTROL: GlassControl = GlassControl {
     search_gap: 8.0,
 };
 
+/// Finder's window tab bar under the toolbar, measured on macOS 27 (Fushi docs/finder-behavior/micro-animations.md §11):
+/// the kit draws it where the system has none. Dark colors are AppKit's over the toolbar band; light ones are not measured.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TabBarMetrics {
+    pub band: f32,
+    pub height: f32,
+    pub tab_height: f32,
+    pub leading: f32,
+    pub trailing: f32,
+    pub gap: f32,
+    pub plus: f32,
+    pub plus_glyph: f32,
+    pub close: f32,
+    pub close_glyph: f32,
+    pub close_inset: f32,
+    pub divider_height: f32,
+    pub label_padding_x: f32,
+    pub track_light: Rgba,
+    pub track_dark: Rgba,
+    pub selected_light: Rgba,
+    pub selected_dark: Rgba,
+    pub plus_light: Rgba,
+    pub plus_dark: Rgba,
+    pub spring_ms: u64,
+    pub spring_bounce: f32,
+}
+
+pub const TAB_BAR: TabBarMetrics = TabBarMetrics {
+    band: 36.0,
+    height: 28.0,
+    tab_height: 24.0,
+    leading: 8.0,
+    trailing: 7.0,
+    gap: 4.0,
+    plus: 30.0,
+    plus_glyph: 13.0,
+    close: 18.0,
+    close_glyph: 12.0,
+    close_inset: 4.0,
+    divider_height: 14.0,
+    label_padding_x: 26.0,
+    track_light: Rgba::rgba8(0, 0, 0, 0.05),
+    track_dark: Rgba::rgba8(255, 255, 255, 0.095),
+    selected_light: Rgba::rgba8(255, 255, 255, 0.9),
+    selected_dark: Rgba::rgba8(0, 0, 0, 0.15),
+    plus_light: Rgba::rgba8(0, 0, 0, 0.03),
+    plus_dark: Rgba::rgba8(255, 255, 255, 0.055),
+    spring_ms: 320,
+    spring_bounce: 0.05,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SidebarPalette {
     pub item_ink: Rgba,

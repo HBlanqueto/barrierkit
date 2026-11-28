@@ -255,8 +255,11 @@ pub struct WindowControls {
     pub(crate) shown_title: State<Cow<'static, str>>,
     // Where the sidebar spans the window, left and width: on macOS the full-screen bar leaves a soft edge over it.
     pub(crate) sidebar_span: State<(f32, f32)>,
+    pub(crate) tabbing_identifier: Option<&'static str>,
     // Where the content starts below the window's top while the system shows a tab bar, or 0 without one.
     pub(crate) tab_bar_inset: State<f32>,
+    // The window's tabs in order while the kit draws their bar (Linux): more than one, or Show Tab Bar; else empty.
+    pub(crate) tabs: State<Vec<WindowControls>>,
     // The scene's own minimum, under what a split view asks for; on Linux it already holds the title bar.
     pub(crate) min_size: Option<(u32, u32)>,
     pub(crate) max_size: Option<(u32, u32)>,
@@ -307,7 +310,9 @@ impl WindowControls {
             subtitle: State::create_global(String::new()),
             shown_title: State::create_global(options.title.clone()),
             sidebar_span: State::create_global((0.0, 0.0)),
+            tabbing_identifier: options.tabbing_identifier,
             tab_bar_inset: State::create_global(0.0),
+            tabs: State::create_global(Vec::new()),
             min_size: options.min_size,
             max_size: options.max_size,
             hud: options.hud,
@@ -451,6 +456,26 @@ impl WindowControls {
         )));
     }
 
+    pub(crate) fn select_next_tab(&self) {
+        self.send(WindowCommand::SelectNextTab);
+    }
+
+    pub(crate) fn select_previous_tab(&self) {
+        self.send(WindowCommand::SelectPreviousTab);
+    }
+
+    pub(crate) fn toggle_tab_bar(&self) {
+        self.send(WindowCommand::ToggleTabBar);
+    }
+
+    pub(crate) fn move_tab_to_new_window(&self) {
+        self.send(WindowCommand::MoveTabToNewWindow);
+    }
+
+    pub(crate) fn merge_all_windows(&self) {
+        self.send(WindowCommand::MergeAllWindows);
+    }
+
     pub fn open_window(&self, app: AppComponent, options: WindowOptions) {
         self.send(WindowCommand::Open(Box::new((app, options))));
     }
@@ -495,6 +520,11 @@ pub(crate) enum WindowCommand {
     BackgroundAlpha(f32),
     Open(Box<(AppComponent, WindowOptions)>),
     Sheet(Box<(AppComponent, WindowOptions)>),
+    SelectNextTab,
+    SelectPreviousTab,
+    ToggleTabBar,
+    MoveTabToNewWindow,
+    MergeAllWindows,
     Fit((u32, u32)),
     MinWidth(u32),
     ImeCursor((i32, i32, i32, i32)),

@@ -13,9 +13,27 @@ impl Runtime {
         };
         let pending = std::mem::take(&mut *pending);
         for (surface_id, address) in pending {
-            let Some(index) = self.surface_index_by_id(&surface_id) else {
+            // Each tab keeps its menu's address; the window's appmenu takes the one of the tab it shows.
+            let Some(index) = self.tab_host(&surface_id) else {
                 continue;
             };
+            let window = &mut self.surfaces[index];
+            for context in window
+                .context
+                .iter_mut()
+                .chain(
+                    window
+                        .parked
+                        .iter_mut()
+                        .filter_map(|tab| tab.context.as_mut()),
+                )
+                .filter(|context| context.controls.surface_id == surface_id)
+            {
+                context.menu_address = Some(address.clone());
+            }
+            if window.shown_id() != Some(&surface_id) {
+                continue;
+            }
             let window = &mut self.surfaces[index];
             if window.appmenu.is_none()
                 && let Some(manager) = &self.appmenu_manager

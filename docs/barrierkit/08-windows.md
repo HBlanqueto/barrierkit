@@ -316,9 +316,18 @@ and an app gives the same id to the scenes whose windows tab together.
    content AppKit gives (`contentLayoutRect`: 88 under a unified bar, the 28 pt
    tab bar and its 8 pt margin), so a `safe_area_bar`'s content keeps clear of it
    as Finder's does.
-5. Not built on Linux: a tab opens as a window of its own and the tab actions
-   do nothing. There a tab group would be one `xdg_toplevel` that presents one
-   tab's `AppInstance` at a time, with the tab bar drawn by the kit.
+5. On Linux the kit keeps the tabs: a window is one `xdg_toplevel` that shows
+   one tab's view and keeps the others with their state, and nothing new is
+   declared to the compositor. Each tab has an id of its own (a region the
+   compositor forgets at once), so it keeps it when it moves. The `Titlebar`
+   draws the kit's tab bar under its row while the window has more than one
+   tab or Show Tab Bar: equal tabs, the selected one a darker capsule, a close
+   button on the hovered one, a "+", and Finder's springs as a tab comes and
+   goes (`ctdesign::TAB_BAR`). Previous and Next Tab wrap around; Move Tab to New
+   Window gives the tab a toplevel of its own; Merge All Windows brings the
+   tabs of every window with the same identifier into this one, last. Not built
+   there: the tab overview (Show All Tabs stays disabled), dragging tabs, and
+   keeping Show Tab Bar for new windows.
 
 ## Utility windows
 
