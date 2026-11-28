@@ -20,14 +20,19 @@ use objc2_app_kit::{
     NSWindowDelegate, NSWindowDidMoveNotification, NSWindowStyleMask,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSNotFound, NSNotification,
-    NSNotificationCenter, NSObject, NSObjectProtocol, NSPoint, NSRange, NSRect, NSSize, NSString,
-    NSUInteger,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSKeyValueObservingOptions, NSNotFound,
+    NSNotification, NSNotificationCenter, NSObject, NSObjectNSKeyValueObserverRegistration,
+    NSObjectProtocol, NSPoint, NSRange, NSRect, NSSize, NSString, NSUInteger, ns_string,
 };
 use objc2_quartz_core::{CADisplayLink, CALayer, CAMetalLayer};
 use torin::prelude::CursorPoint;
 
 use super::{input, with_runtime};
+use crate::app::NEW_TAB;
+
+fn content_layout_rect() -> &'static NSString {
+    ns_string!("contentLayoutRect")
+}
 
 fn pump() {
     with_runtime(|runtime| {
@@ -529,6 +534,7 @@ impl ContentView {
 
 pub(super) struct DelegateIvars {
     id: u64,
+    observes_layout: bool,
 }
 
 define_class!(
@@ -545,6 +551,24 @@ define_class!(
             if let Some(bar) = window_of(note) {
                 self.follow_bar(&bar);
             }
+        }
+
+        // AppKit shows the tab bar's "+" while the window's responder chain answers this.
+        #[unsafe(method(newWindowForTab:))]
+        fn new_window_for_tab(&self, _: Option<&AnyObject>) {
+            super::menu::fire(NEW_TAB.id, Some(self.ivars().id));
+        }
+
+        // The tab bar shows or hides without a resize; only `contentLayoutRect` (KVO compliant, NSWindow.h) tells.
+        #[unsafe(method(observeValueForKeyPath:ofObject:change:context:))]
+        fn observe_value(
+            &self,
+            _: Option<&NSString>,
+            _: Option<&AnyObject>,
+            _: Option<&AnyObject>,
+            _: *mut std::ffi::c_void,
+        ) {
+            with_runtime(|runtime| runtime.tab_bar_changed(self.ivars().id));
         }
     }
 
@@ -672,7 +696,11 @@ define_class!(
         }
 
         #[unsafe(method(windowWillClose:))]
-        fn window_will_close(&self, _: &NSNotification) {
+        fn window_will_close(&self, note: &NSNotification) {
+            if let Some(window) = window_of(note).filter(|_| self.ivars().observes_layout) {
+                // SAFETY: `observing` registered this delegate for this key path on this window.
+                unsafe { window.removeObserver_forKeyPath(self, content_layout_rect()) };
+            }
             with_runtime(|runtime| runtime.closed(self.ivars().id));
         }
     }
@@ -729,13 +757,38 @@ impl WindowDelegate {
         }
     }
 
+    fn new(mtm: MainThreadMarker, id: u64, observes_layout: bool) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(DelegateIvars {
+            id,
+            observes_layout,
+        });
+        // SAFETY: init is NSObject's initializer, called once on the allocated object.
+        unsafe { msg_send![super(this), init] }
+    }
+
     pub(super) fn object(
         mtm: MainThreadMarker,
         id: u64,
     ) -> Retained<ProtocolObject<dyn NSWindowDelegate>> {
-        let this = Self::alloc(mtm).set_ivars(DelegateIvars { id });
-        // SAFETY: init is NSObject's initializer, called once on the allocated object.
-        let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+        ProtocolObject::from_retained(Self::new(mtm, id, false))
+    }
+
+    /// A scene window's delegate, which also follows the window's tab bar.
+    pub(super) fn observing(
+        mtm: MainThreadMarker,
+        id: u64,
+        window: &NSWindow,
+    ) -> Retained<ProtocolObject<dyn NSWindowDelegate>> {
+        let this = Self::new(mtm, id, true);
+        // SAFETY: `Window` keeps the delegate alive with the window, and `windowWillClose:` removes the observer first.
+        unsafe {
+            window.addObserver_forKeyPath_options_context(
+                &this,
+                content_layout_rect(),
+                NSKeyValueObservingOptions::empty(),
+                std::ptr::null_mut(),
+            )
+        };
         ProtocolObject::from_retained(this)
     }
 }

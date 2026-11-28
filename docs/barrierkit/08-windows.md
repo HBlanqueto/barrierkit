@@ -90,6 +90,7 @@ method changes one field (the fields are also public).
 | `.window_style(WindowStyle)` | `TitleBar` | Who frames the window on macOS ([Window style](#window-style)). On Linux it only sets the bar the limits add and whether `Application` adds its `Titlebar`. An `Application` window with `HiddenTitleBar` and no `Titlebar` or sidebar keeps the title bar's height (`TITLEBAR.thickness`, 32) free above its view, SwiftUI's safe area under `.hiddenTitleBar` |
 | `.window_resizability(WindowResizability)` | `Automatic` | `ContentSize` sizes a scene's window to its view and keeps it there, as SwiftUI's `.windowResizability(.contentSize)`; the view gives the size, so it should not fill. For an `Application` window |
 | `.window_toolbar_full_screen_visibility(WindowToolbarFullScreenVisibility)` | `Automatic` | `OnHover` keeps a `HiddenTitleBar` window's bar out of full screen until the pointer reaches the top edge, where it comes down with the menu bar, as SwiftUI's `.windowToolbarFullScreenVisibility(.onHover)` (AppKit's `.autoHideToolbar`); Linux ignores it |
+| `.tabbing_identifier(id)` | `None` | Windows with the same id can be tabs of one window ([Tabs](#tabs)); a window without one never becomes a tab |
 | `.hud(bool)` | `false` | The HUD panel look ([Utility windows](#utility-windows)) |
 | `.panel(PanelBehavior)` | `PanelBehavior::UTILITY` | How a utility window behaves on Linux; ignored by main windows and on macOS |
 | `.theme(Theme)` | `Theme::tengen()` | The [`Theme`](../../.claude/skills/barrierkit-app/styles.md#levels) of every control of the window, its title bar and full-screen band included. `Application::theme` sets it |
@@ -261,7 +262,7 @@ Open and close from a component of a scene window
 
 | Hook | Returns | Methods |
 |---|---|---|
-| `use_open_window()` | `OpenWindowAction` | `open(id)`; `open_value(value)` finds the group by the type of `value` |
+| `use_open_window()` | `OpenWindowAction` | `open(id)`; `open_value(value)` finds the group by the type of `value`; `open_value_in_tab(value)` opens it as a tab of this window ([Tabs](#tabs)) |
 | `use_dismiss_window()` | `DismissWindowAction` | `dismiss()` closes this window; `dismiss_id(id)` closes every open window with that id |
 
 Both panic where there is no `Application` above (a test, a `run_window` app).
@@ -292,6 +293,32 @@ Not built: `defaultLaunchBehavior`, `openSettings` and `SettingsLink`,
 `openWindow(id:value:)`, `dismissWindow(value:)`, `handlesExternalEvents`, a
 `Codable` value that restores the window, and a Window menu title that follows
 `set_title` (the list keeps the title the scene declared).
+
+## Tabs
+
+Windows whose scenes share a `tabbing_identifier` can be tabs of one window, as
+AppKit's window tabbing. SwiftUI has no modifier: it gives each `WindowGroup`
+an identifier of its own and makes a single `Window` `.disallowed`. In the kit
+tabbing is opt-in, so Settings, About and utility windows never become tabs,
+and an app gives the same id to the scenes whose windows tab together.
+
+1. `open_value_in_tab(value)` opens like `open_value`, but a new window joins
+   the calling window's tabs, last and selected, as Finder's New Tab and
+   ⌘-double-click. `NEW_TAB` opens the new-window scene that way, and so does the
+   tab bar's "+".
+2. Every tab is a window of its scene, with its own component tree and state.
+3. On macOS the tab bar, the tab overview, dragging a tab out or into another
+   window, reordering, the close buttons and all their motion are AppKit's.
+   The tab actions are AppKit's own items, which validate and retitle themselves
+   ([13](13-app.md#standard-menus)). AppKit saves the Show Tab Bar choice per
+   identifier in the app's defaults (`NSWindowTabbingShoudShowTabBarKey-<id>`).
+4. While the tab bar shows, the window's `Titlebar` grows to the top of the
+   content AppKit gives (`contentLayoutRect`: 88 under a unified bar, the 28 pt
+   tab bar and its 8 pt margin), so a `safe_area_bar`'s content keeps clear of it
+   as Finder's does.
+5. Not built on Linux: a tab opens as a window of its own and the tab actions
+   do nothing. There a tab group would be one `xdg_toplevel` that presents one
+   tab's `AppInstance` at a time, with the tab bar drawn by the kit.
 
 ## Utility windows
 

@@ -14,7 +14,10 @@ use objc2_foundation::{NSBundle, NSData, NSObject, NSObjectProtocol, NSSize, NSS
 
 use super::symbol::symbol_image;
 use super::with_runtime;
-use crate::app::{ABOUT, BRING_ALL_TO_FRONT, HELP, MINIMIZE, QUIT, TOGGLE_FULL_SCREEN, ZOOM};
+use crate::app::{
+    ABOUT, BRING_ALL_TO_FRONT, HELP, MERGE_ALL_WINDOWS, MINIMIZE, MOVE_TAB_TO_NEW_WINDOW, QUIT,
+    SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR, ZOOM,
+};
 use crate::main_menu::{Menu, MenuHandle, field_edit_key};
 use crate::menu::{CheckState, MenuIcon, MenuItem, normalize_separators, shortcut_keys};
 use crate::status_item::STATUS_ITEM_ACTIVATE;
@@ -447,6 +450,7 @@ fn native(
     enabled: bool,
 ) -> Option<(objc2::runtime::Sel, &'static str, NSEventModifierFlags)> {
     let (command, none) = (NSEventModifierFlags::Command, NSEventModifierFlags::empty());
+    let (control, shift) = (NSEventModifierFlags::Control, NSEventModifierFlags::Shift);
     match id {
         // macOS 27 shows full screen on Globe-F (🌐F), as Finder's menu does.
         _ if id == TOGGLE_FULL_SCREEN.id => {
@@ -455,6 +459,12 @@ fn native(
         _ if id == MINIMIZE.id => Some((sel!(performMiniaturize:), "m", command)),
         _ if id == ZOOM.id => Some((sel!(performZoom:), "", none)),
         _ if id == BRING_ALL_TO_FRONT.id => Some((sel!(arrangeInFront:), "", none)),
+        _ if id == TOGGLE_TAB_BAR.id => Some((sel!(toggleTabBar:), "t", command | shift)),
+        _ if id == SHOW_ALL_TABS.id => Some((sel!(toggleTabOverview:), "\\", command | shift)),
+        _ if id == SHOW_PREVIOUS_TAB.id => Some((sel!(selectPreviousTab:), "\t", control | shift)),
+        _ if id == SHOW_NEXT_TAB.id => Some((sel!(selectNextTab:), "\t", control)),
+        _ if id == MOVE_TAB_TO_NEW_WINDOW.id => Some((sel!(moveTabToNewWindow:), "", none)),
+        _ if id == MERGE_ALL_WINDOWS.id => Some((sel!(mergeAllWindows:), "", none)),
         _ if id == HELP.id && !enabled => Some((sel!(showHelp:), "?", command)),
         _ if id == ABOUT.id => Some((sel!(orderFrontStandardAboutPanel:), "", none)),
         _ if id == QUIT.id => Some((sel!(terminate:), "q", command)),
@@ -667,7 +677,7 @@ fn field_serves(id: &str, owner: Option<u64>) -> bool {
         })
 }
 
-fn fire(id: &str, owner: Option<u64>) {
+pub(super) fn fire(id: &str, owner: Option<u64>) {
     let Some(owner) = shown_owner(owner) else {
         return;
     };

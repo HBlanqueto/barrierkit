@@ -8,7 +8,7 @@ use freya_core::prelude::*;
 use torin::prelude::Gaps;
 
 use crate::app::commands::{
-    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, Commands, Layout, MINIMIZE, NEW_WINDOW, QUIT,
+    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, Commands, Layout, MINIMIZE, NEW_TAB, NEW_WINDOW, QUIT,
     SETTINGS, TOGGLE_FULL_SCREEN, WINDOW_ACTIVATE, WINDOW_OPEN, ZOOM,
 };
 use crate::app::use_menu_action;
@@ -286,10 +286,16 @@ impl Scenes {
             tracing::warn!(id, "bk: no scene has this id");
             return;
         };
-        self.open_index(index, value, from);
+        self.open_index(index, value, from, false);
     }
 
-    fn open_index(&self, index: usize, value: Option<Rc<dyn Any>>, from: &WindowControls) {
+    fn open_index(
+        &self,
+        index: usize,
+        value: Option<Rc<dyn Any>>,
+        from: &WindowControls,
+        tabbed: bool,
+    ) {
         let scene = &self.0.scenes[index];
         if scene.value.is_some() != value.is_some() {
             tracing::warn!(
@@ -309,13 +315,19 @@ impl Scenes {
         match shown {
             Some(window) => window.controls.make_key_and_order_front(),
             None => {
-                let (options, root) = self.window(index, value);
+                let (mut options, root) = self.window(index, value);
+                options.tabbed = tabbed;
                 from.open_window(root, options);
             }
         }
     }
 
-    fn open_value<T: Clone + PartialEq + 'static>(&self, value: T, from: &WindowControls) {
+    fn open_value<T: Clone + PartialEq + 'static>(
+        &self,
+        value: T,
+        from: &WindowControls,
+        tabbed: bool,
+    ) {
         let wanted = TypeId::of::<T>();
         match self
             .0
@@ -323,7 +335,7 @@ impl Scenes {
             .iter()
             .position(|scene| scene.value.is_some_and(|kind| kind.id == wanted))
         {
-            Some(index) => self.open_index(index, Some(Rc::new(value)), from),
+            Some(index) => self.open_index(index, Some(Rc::new(value)), from, tabbed),
             None => tracing::warn!("bk: no window group takes this value type"),
         }
     }
@@ -342,9 +354,9 @@ impl Scenes {
                 window.controls.make_key_and_order_front();
             }
         };
-        if action == NEW_WINDOW.id {
+        if action == NEW_WINDOW.id || action == NEW_TAB.id {
             if let Some(index) = self.new_window_scene() {
-                self.open_index(index, None, own);
+                self.open_index(index, None, own, action == NEW_TAB.id);
             }
         } else if action == ABOUT.id {
             self.open_scene(ABOUT_WINDOW, None, own);
@@ -479,7 +491,12 @@ impl OpenWindowAction {
     }
 
     pub fn open_value<T: Clone + PartialEq + 'static>(&self, value: T) {
-        self.scenes.open_value(value, &self.controls);
+        self.scenes.open_value(value, &self.controls, false);
+    }
+
+    /// As `open_value`, but a new window joins this window's tabs, last and selected.
+    pub fn open_value_in_tab<T: Clone + PartialEq + 'static>(&self, value: T) {
+        self.scenes.open_value(value, &self.controls, true);
     }
 }
 

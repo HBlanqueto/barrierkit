@@ -85,11 +85,13 @@ pub struct WindowOptions {
     pub status_item: Option<crate::status_item::StatusItem>,
     pub panel: PanelBehavior,
     pub(crate) modal: bool,
+    pub(crate) tabbed: bool,
     pub theme: crate::styles::Theme,
     pub scene: Option<&'static str>,
     pub window_style: WindowStyle,
     pub window_toolbar_full_screen_visibility: WindowToolbarFullScreenVisibility,
     pub window_resizability: WindowResizability,
+    pub tabbing_identifier: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,11 +129,13 @@ impl WindowOptions {
             status_item: None,
             panel: PanelBehavior::UTILITY,
             modal: false,
+            tabbed: false,
             theme: crate::styles::Theme::tengen(),
             scene: None,
             window_style: WindowStyle::TitleBar,
             window_toolbar_full_screen_visibility: WindowToolbarFullScreenVisibility::Automatic,
             window_resizability: WindowResizability::Automatic,
+            tabbing_identifier: None,
         }
     }
 
@@ -147,6 +151,12 @@ impl WindowOptions {
 
     pub fn window_resizability(mut self, resizability: WindowResizability) -> Self {
         self.window_resizability = resizability;
+        self
+    }
+
+    /// Windows with the same identifier can be tabs of one window; a window without one never is.
+    pub fn tabbing_identifier(mut self, identifier: &'static str) -> Self {
+        self.tabbing_identifier = Some(identifier);
         self
     }
 
@@ -236,6 +246,8 @@ pub struct WindowControls {
     pub(crate) shown_title: State<Cow<'static, str>>,
     // Where the sidebar spans the window, left and width: on macOS the full-screen bar leaves a soft edge over it.
     pub(crate) sidebar_span: State<(f32, f32)>,
+    // Where the content starts below the window's top while the system shows a tab bar, or 0 without one.
+    pub(crate) tab_bar_inset: State<f32>,
     pub hud: bool,
     pub panel: bool,
     pub toolbar_on_hover: bool,
@@ -283,6 +295,7 @@ impl WindowControls {
             subtitle: State::create_global(String::new()),
             shown_title: State::create_global(options.title.clone()),
             sidebar_span: State::create_global((0.0, 0.0)),
+            tab_bar_inset: State::create_global(0.0),
             hud: options.hud,
             panel,
             toolbar_on_hover: options.window_toolbar_full_screen_visibility

@@ -550,6 +550,19 @@ impl Component for Titlebar {
             let mut taken = controls.titlebar_height;
             taken.set_if_modified(if overlaid || on_hover { 0.0 } else { height });
         }
+        // The system draws its tab bar under the bar row; the content keeps clear of it, as Finder's.
+        let tab_bar = controls
+            .as_ref()
+            .map_or(0.0, |controls| *controls.tab_bar_inset.read() - height);
+        let bar = if tab_bar > 0.0 && !overlaid && !on_hover {
+            rect()
+                .width(Size::fill())
+                .child(bar)
+                .child(rect().height(Size::px(tab_bar)))
+                .into_element()
+        } else {
+            bar
+        };
         place_overlaid(bar, height, controls.as_ref(), overlaid)
     }
 }

@@ -29,7 +29,7 @@ use objc2_app_kit::{
     NSSplitViewItemAccessoryViewController, NSTitlebarAccessoryViewController,
     NSTitlebarSeparatorStyle, NSToolbar, NSToolbarDisplayMode, NSView, NSWindow, NSWindowButton,
     NSWindowCollectionBehavior, NSWindowDelegate, NSWindowOrderingMode, NSWindowStyleMask,
-    NSWindowTitleVisibility, NSWindowToolbarStyle,
+    NSWindowTabbingMode, NSWindowTitleVisibility, NSWindowToolbarStyle,
 };
 use objc2_core_foundation::{
     CFFileDescriptor, CFFileDescriptorContext, CFRunLoop, CGSize, kCFRunLoopCommonModes,
@@ -923,8 +923,15 @@ impl Runtime {
         self.windows.iter_mut().find(|window| window.id == id)
     }
 
-    fn create_window(&mut self, app: AppComponent, options: WindowOptions, parent: Option<u64>) {
+    fn create_window(
+        &mut self,
+        app: AppComponent,
+        options: WindowOptions,
+        parent: Option<u64>,
+        tab_of: Option<u64>,
+    ) {
         let parent = parent.and_then(|id| self.window_of(id));
+        let tab_of = tab_of.and_then(|id| self.window_of(id));
         let sheet = parent.is_some() && options.modal;
         let utility = parent.is_some();
         let id = self.next_window;
@@ -995,7 +1002,7 @@ impl Runtime {
         if let Some((w, h)) = below_bar(options.max_size, bar).filter(|(w, h)| *w > 0 && *h > 0) {
             window.setContentMaxSize(NSSize::new(f64::from(w), f64::from(h)));
         }
-        let delegate = WindowDelegate::object(self.mtm, id);
+        let delegate = WindowDelegate::observing(self.mtm, id, &window);
         window.setDelegate(Some(&delegate));
         let view = ContentView::new(self.mtm, id, frame);
         let layer = configure_metal_layer(&self.gpu.device, &view);
@@ -1027,6 +1034,10 @@ impl Runtime {
         self.follow_scheme(&window);
         // The kit's Window menu lists its windows itself; AppKit would list each one twice.
         window.setExcludedFromWindowsMenu(true);
+        match options.tabbing_identifier {
+            Some(identifier) => window.setTabbingIdentifier(&NSString::from_str(identifier)),
+            None => window.setTabbingMode(NSWindowTabbingMode::Disallowed),
+        }
         window.center();
 
         let controls = WindowControls::new(
@@ -1108,7 +1119,13 @@ impl Runtime {
                 unsafe { parent.addChildWindow_ordered(&window, NSWindowOrderingMode::Above) };
                 window.makeKeyAndOrderFront(None);
             }
-            None => window.makeKeyAndOrderFront(None),
+            None => {
+                // `addWindow:` appends, as Finder places a new tab last.
+                if let Some(group) = tab_of.and_then(|host| host.tabGroup()) {
+                    group.addWindow(&window);
+                }
+                window.makeKeyAndOrderFront(None);
+            }
         }
         self.resized(id);
     }
@@ -1376,9 +1393,34 @@ impl Runtime {
         }
     }
 
+    pub(super) fn tab_bar_changed(&mut self, id: u64) {
+        let Some(window) = self.window(id) else {
+            return;
+        };
+        let shown = window
+            .window
+            .tabGroup()
+            .is_some_and(|group| group.isTabBarVisible());
+        let (Some(controls), Some(container)) = (&window.controls, &window.container) else {
+            return;
+        };
+        let obscured =
+            container.bounds().size.height - window.window.contentLayoutRect().size.height;
+        let inset = if shown { obscured as f32 } else { 0.0 };
+        let mut tab_bar_inset = controls.tab_bar_inset;
+        if *tab_bar_inset.peek() != inset {
+            tab_bar_inset.set(inset);
+            window.needs_redraw = true;
+            self.poll_all();
+            self.redraw_all();
+        }
+    }
+
     pub(super) fn key_changed(&mut self, id: u64, key: bool) {
         if key {
             menu::show(id);
+            // A hidden tab may miss the tab bar's change while it is ordered out.
+            self.tab_bar_changed(id);
         }
         let popup = self.window(id).is_some_and(|window| window.popup.is_some());
         if popup && !key {
@@ -1809,8 +1851,11 @@ impl Runtime {
                     WindowCommand::ImeCursor(area) | WindowCommand::FieldCursor(area) => {
                         areas.push((id, area))
                     }
-                    WindowCommand::Open(window) => open.push((window, None)),
-                    WindowCommand::Sheet(window) => open.push((window, Some(id))),
+                    WindowCommand::Open(window) => {
+                        let tab_of = window.1.tabbed.then_some(id);
+                        open.push((window, None, tab_of))
+                    }
+                    WindowCommand::Sheet(window) => open.push((window, Some(id), None)),
                     _ => {}
                 }
             }
@@ -1820,9 +1865,9 @@ impl Runtime {
                 window.ime_area = Some(area);
             }
         }
-        for (window, parent) in open {
+        for (window, parent, tab_of) in open {
             let (app, options) = *window;
-            self.create_window(app, options, parent);
+            self.create_window(app, options, parent, tab_of);
         }
     }
 
@@ -1844,7 +1889,7 @@ impl Runtime {
                 if event.is::<OpenUtility>() {
                     if let Ok(open) = event.downcast::<OpenUtility>() {
                         let open = *open;
-                        self.create_window(open.app, open.options, Some(owner.raw()));
+                        self.create_window(open.app, open.options, Some(owner.raw()), None);
                     }
                     continue;
                 }
@@ -2015,7 +2060,7 @@ pub(super) fn run_window(app: AppComponent, options: WindowOptions) -> Result<()
     system::observe(&NSApplication::sharedApplication(mtm));
     serve_loop(event_loop)?;
 
-    with_runtime(|runtime| runtime.create_window(app, options, None));
+    with_runtime(|runtime| runtime.create_window(app, options, None, None));
     ping.ping();
     application.activate();
     application.run();

@@ -190,6 +190,9 @@ keyboard layout.
 | `MINIMIZE` | Ctrl+M | the kit | always |
 | `ZOOM` | none | the kit: maximizes or restores | not for a fixed-size window |
 | `BRING_ALL_TO_FRONT` | none | the kit | always |
+| `NEW_TAB` | Ctrl+T | the kit: opens the new-window scene as a tab of this window ([8](08-windows.md#tabs)) | always; no standard group holds it, as in SwiftUI |
+| `TOGGLE_TAB_BAR`, `SHOW_ALL_TABS` | Ctrl+Shift+T, Ctrl+Shift+\\ | AppKit (`toggleTabBar:`, `toggleTabOverview:`); nothing on Linux yet | as AppKit validates them; no standard group holds them |
+| `SHOW_PREVIOUS_TAB`, `SHOW_NEXT_TAB`, `MOVE_TAB_TO_NEW_WINDOW`, `MERGE_ALL_WINDOWS` | Ctrl+Shift+Tab, Ctrl+Tab (⌃⇧⇥, ⌃⇥ on macOS), none, none | AppKit (`selectPreviousTab:`, `selectNextTab:`, `moveTabToNewWindow:`, `mergeAllWindows:`); nothing on Linux yet | as AppKit validates them; no standard group holds them |
 | `TOGGLE_FULL_SCREEN` | F11 (⌃⌘F on macOS) | the kit: enters or leaves full screen | not for a fixed-size window |
 | `UNDO`, `REDO` | Ctrl+Z, Ctrl+Shift+Z | [`use_undo`](#undo) | while a stack has a value |
 | `CUT`, `COPY`, `PASTE`, `SELECT_ALL` | Ctrl+X, C, V, A | a focused text field, else the app | while a text field is focused, or after `use_menu_enabled` |

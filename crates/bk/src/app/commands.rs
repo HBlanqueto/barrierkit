@@ -10,6 +10,29 @@ use crate::menu::{CheckState, MenuItem, normalize_separators};
 
 pub const NEW_WINDOW: Action = Action::new("new-window", || text!("new-window"))
     .shortcut(Shortcut::ctrl(ShortcutKey::Char('n')));
+pub const NEW_TAB: Action =
+    Action::new("new-tab", || text!("new-tab")).shortcut(Shortcut::ctrl(ShortcutKey::Char('t')));
+pub const TOGGLE_TAB_BAR: Action = Action::new("toggle-tab-bar", || text!("show-tab-bar"))
+    .shortcut(Shortcut::new(
+        Modifiers::CONTROL.union(Modifiers::SHIFT),
+        ShortcutKey::Char('t'),
+    ));
+pub const SHOW_ALL_TABS: Action =
+    Action::new("show-all-tabs", || text!("show-all-tabs")).shortcut(Shortcut::new(
+        Modifiers::CONTROL.union(Modifiers::SHIFT),
+        ShortcutKey::Char('\\'),
+    ));
+pub const SHOW_PREVIOUS_TAB: Action =
+    Action::new("show-previous-tab", || text!("show-previous-tab")).shortcut(Shortcut::new(
+        Modifiers::CONTROL.union(Modifiers::SHIFT),
+        ShortcutKey::Named(NamedKey::Tab),
+    ));
+pub const SHOW_NEXT_TAB: Action = Action::new("show-next-tab", || text!("show-next-tab"))
+    .shortcut(Shortcut::ctrl(ShortcutKey::Named(NamedKey::Tab)));
+pub const MOVE_TAB_TO_NEW_WINDOW: Action =
+    Action::new("move-tab-to-new-window", || text!("move-tab-to-new-window"));
+pub const MERGE_ALL_WINDOWS: Action =
+    Action::new("merge-all-windows", || text!("merge-all-windows"));
 pub const CLOSE_WINDOW: Action = Action::new("close-window", || text!("window-close"))
     .shortcut(Shortcut::ctrl(ShortcutKey::Char('w')));
 pub const ABOUT: Action = Action::new("about", || text!("about"));
