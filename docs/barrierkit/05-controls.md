@@ -937,7 +937,7 @@ stretches it past an edge by a rubber band and, on release, glides to a stop wit
 the distance and the path measured on a Mac Catalyst `UIScrollView`; a glide that
 reaches an edge bounces. A mouse wheel moves the content at once, `SCROLL_PHYSICS.line_step`
 per line, with no stretch (Freya animates a line by frames the kit's runner never
-draws), and with reduced motion nothing stretches or glides. On macOS the system's momentum events
+draws); in a horizontal `ScrollView` a vertical wheel scrolls sideways, as AppKit's `NSScrollView` and Finder's gallery strip. With reduced motion nothing stretches or glides. On macOS the system's momentum events
 already glide, so only the stretch and the return act. The constants and their
 measures are in [UIKit animations](../research/uikit-animations.md#6-scroll); `List` and `OutlineView` inherit it.
 The kit owns the offset because Freya clamps it and flings linearly, while the measured stop distance is not linear in the velocity.

@@ -228,7 +228,12 @@ impl Elastic {
         // Freya animates a line scroll by frames the kit's runner never draws, so a mouse wheel's lines move the content at once.
         if event.source == WheelSource::Line {
             event.stop_propagation();
-            controller.scroll_by_wheel(event);
+            // AppKit turns a mouse wheel sideways in a view that only scrolls sideways, as Finder's gallery strip.
+            let mut lines = event.data().clone();
+            if horizontal && lines.delta_x == 0.0 {
+                (lines.delta_x, lines.delta_y) = (lines.delta_y, 0.0);
+            }
+            controller.scroll_by_wheel(&lines);
             return;
         }
         if event.source != WheelSource::Pixel || *self.reduced_motion.peek() {
