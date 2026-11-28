@@ -5,9 +5,9 @@ use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_app_kit::{
     NSAccessibility, NSAutoresizingMaskOptions, NSColor, NSGlassEffectViewStyle,
-    NSSplitViewController, NSSplitViewItem, NSSplitViewItemAccessoryViewController, NSView,
-    NSViewController, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
-    NSWindowOrderingMode,
+    NSSplitViewController, NSSplitViewItem, NSSplitViewItemAccessoryViewController,
+    NSSplitViewItemBehavior, NSView, NSViewController, NSVisualEffectBlendingMode,
+    NSVisualEffectMaterial, NSVisualEffectState, NSWindowOrderingMode,
 };
 use objc2_core_foundation::CFData;
 use objc2_core_graphics::{CGColor, CGDataProvider, CGImage};
@@ -389,7 +389,7 @@ pub(super) fn pane(mtm: MainThreadMarker, inspector: bool) -> Retained<NSSplitVi
         split.addSplitViewItem(&NSSplitViewItem::sidebarWithViewController(
             &empty_controller(mtm),
         ));
-        // A collapsed item beside the sidebar keeps AppKit from giving the hosted content its bottom scroll pocket (chapter 15).
+        // Before macOS 26.1 there is no hosted content, whose pocket that item would take away (`follow_tab_bar`).
         if AnyClass::get(c"NSScrollEdgeEffectStyle").is_none() {
             split.addSplitViewItem(&content);
         }
@@ -467,6 +467,24 @@ pub(super) fn host(
     split.view().setFrame(bounds);
     split.view().setAutoresizingMask(fill);
     Some((split, scroll))
+}
+
+// The window's tab bar starts at the sidebar split's other item, which also takes the hosted content's bottom scroll pocket
+// away; so the sidebar has one only while the tab bar shows, as Finder's bar starts at the sidebar (chapter 15).
+pub(super) fn follow_tab_bar(mtm: MainThreadMarker, split: &NSSplitViewController, tab_bar: bool) {
+    let items = split.splitViewItems();
+    let content = items
+        .iter()
+        .find(|item| item.behavior() == NSSplitViewItemBehavior::Default);
+    match (content, tab_bar) {
+        (None, true) => {
+            let item = NSSplitViewItem::splitViewItemWithViewController(&empty_controller(mtm));
+            item.setCollapsed(true);
+            split.addSplitViewItem(&item);
+        }
+        (Some(item), false) => split.removeSplitViewItem(&item),
+        _ => {}
+    }
 }
 
 pub(super) fn place_pane(split: &NSSplitViewController, frame: NSRect) {

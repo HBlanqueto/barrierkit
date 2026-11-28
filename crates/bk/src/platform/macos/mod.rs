@@ -432,8 +432,11 @@ impl Window {
         match edge {
             Edge::Top => {
                 let titlebar = height - self.window.contentLayoutRect().size.height;
+                // Under a tab bar the title bar's pocket spans the bar and the tab bar, as Finder's.
+                let fits = (f64::from(depth) - titlebar).abs() < 1.0
+                    || (self.tab_bar_shown() && f64::from(depth) < titlebar);
                 y == 0
-                    && (f64::from(depth) - titlebar).abs() < 1.0
+                    && fits
                     && !self
                         .window
                         .styleMask()
@@ -441,6 +444,12 @@ impl Window {
             }
             Edge::Bottom => (f64::from(y) + f64::from(depth) - height).abs() < 1.0,
         }
+    }
+
+    fn tab_bar_shown(&self) -> bool {
+        self.window
+            .tabGroup()
+            .is_some_and(|group| group.isTabBarVisible())
     }
 
     fn set_pockets(&mut self, mtm: MainThreadMarker, top: u32, bottom: Option<u32>) {
@@ -1394,13 +1403,11 @@ impl Runtime {
     }
 
     pub(super) fn tab_bar_changed(&mut self, id: u64) {
+        let mtm = self.mtm;
         let Some(window) = self.window(id) else {
             return;
         };
-        let shown = window
-            .window
-            .tabGroup()
-            .is_some_and(|group| group.isTabBarVisible());
+        let shown = window.tab_bar_shown();
         let (Some(controls), Some(container)) = (&window.controls, &window.container) else {
             return;
         };
@@ -1410,6 +1417,13 @@ impl Runtime {
         let mut tab_bar_inset = controls.tab_bar_inset;
         if *tab_bar_inset.peek() != inset {
             tab_bar_inset.set(inset);
+            // The tab bar changes the title bar's pocket and the sidebar split it starts from, so the chromes are built again.
+            if window.host.is_some() {
+                if let Some(split) = &window.sidebar {
+                    blur::follow_tab_bar(mtm, split, shown);
+                }
+                window.chromes.drain(..).for_each(ChromeLayer::remove);
+            }
             window.needs_redraw = true;
             self.poll_all();
             self.redraw_all();
@@ -1803,6 +1817,9 @@ impl Runtime {
             ];
             for (slot, rect, inspector, above) in panes {
                 place_pane(mtm, &container, &root, slot, rect, inspector, above);
+            }
+            if let Some(split) = window.sidebar.as_ref().filter(|_| window.host.is_some()) {
+                blur::follow_tab_bar(mtm, split, window.tab_bar_shown());
             }
             window.layer.setOpaque(false);
         }
