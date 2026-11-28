@@ -953,6 +953,62 @@ impl HostSplit {
 }
 
 define_class!(
+    // AppKit keeps a split item's accessory from the kit's view's tracking area, so the bar over it tracks the pointer and hands it on.
+    #[unsafe(super(NSView))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "BKPocketBar"]
+    pub(super) struct PocketBar;
+
+    impl PocketBar {
+        #[unsafe(method(updateTrackingAreas))]
+        fn update_tracking_areas(&self) {
+            // SAFETY: calls NSView's own implementation, which takes no arguments.
+            let _: () = unsafe { msg_send![super(self), updateTrackingAreas] };
+            for area in self.trackingAreas().iter() {
+                self.removeTrackingArea(&area);
+            }
+            let options = NSTrackingAreaOptions::MouseMoved
+                | NSTrackingAreaOptions::MouseEnteredAndExited
+                | NSTrackingAreaOptions::ActiveAlways
+                | NSTrackingAreaOptions::InVisibleRect;
+            // SAFETY: a fresh NSTrackingArea, with valid options and this view as its owner.
+            let area = unsafe {
+                NSTrackingArea::initWithRect_options_owner_userInfo(
+                    NSTrackingArea::alloc(),
+                    NSRect::ZERO,
+                    options,
+                    Some(self),
+                    None,
+                )
+            };
+            self.addTrackingArea(&area);
+        }
+
+        #[unsafe(method(mouseMoved:))]
+        fn mouse_moved(&self, event: &NSEvent) {
+            if let Some(kit) = kit_view(self) {
+                kit.mouseMoved(event);
+            }
+        }
+
+        #[unsafe(method(mouseExited:))]
+        fn mouse_exited(&self, event: &NSEvent) {
+            if let Some(kit) = kit_view(self) {
+                kit.mouseExited(event);
+            }
+        }
+    }
+);
+
+impl PocketBar {
+    pub(super) fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: NSView's designated initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+define_class!(
     // The kit scrolls its own content, so the scroll view that hosts it never takes a wheel event.
     #[unsafe(super(NSScrollView))]
     #[thread_kind = MainThreadOnly]

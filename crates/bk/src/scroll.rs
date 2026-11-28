@@ -219,13 +219,19 @@ impl Elastic {
         horizontal: bool,
         event: &Event<WheelEventData>,
     ) {
-        if event.source != WheelSource::Pixel || *self.reduced_motion.peek() {
-            return;
-        }
         let along = |(width, height): (f32, f32)| if horizontal { width } else { height };
         let viewport = along(*controller.viewport.peek());
         let limit = (along(*controller.content.peek()) - viewport).max(0.0);
         if limit == 0.0 && *self.over.peek() == 0.0 && self.refresh.borrow().is_none() {
+            return;
+        }
+        // Freya animates a line scroll by frames the kit's runner never draws, so a mouse wheel's lines move the content at once.
+        if event.source == WheelSource::Line {
+            event.stop_propagation();
+            controller.scroll_by_wheel(event);
+            return;
+        }
+        if event.source != WheelSource::Pixel || *self.reduced_motion.peek() {
             return;
         }
         event.stop_propagation();

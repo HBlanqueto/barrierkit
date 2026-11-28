@@ -15,7 +15,7 @@ use objc2_foundation::{NSArray, NSNumber, NSObjectProtocol, NSString, ns_string}
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use objc2_quartz_core::{CAGradientLayer, CALayer, CATransaction, kCACornerCurveContinuous};
 
-use super::view::{Effect, Glass, GlassGroup, HostScroll, HostSplit, PaneSplit};
+use super::view::{Effect, Glass, GlassGroup, HostScroll, HostSplit, PaneSplit, PocketBar};
 use crate::platform::backdrop::{Chrome, Effect as Declared, strip_rect};
 use crate::platform::window_style::Edge;
 
@@ -406,7 +406,7 @@ pub(super) fn hard_accessory(
     // SAFETY: `hardStyle` is a class property of NSScrollEdgeEffectStyle returning a shared instance.
     let hard: Retained<AnyObject> = unsafe { msg_send![style_class, hardStyle] };
     let accessory = NSSplitViewItemAccessoryViewController::new(mtm);
-    let bar = NSView::new(mtm);
+    let bar = PocketBar::new(mtm);
     bar.heightAnchor()
         .constraintEqualToConstant(f64::from(depth))
         .setActive(true);
