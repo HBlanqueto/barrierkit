@@ -236,6 +236,7 @@ and the title.
 | `.toolbar_style(WindowToolbarStyle)` | `Unified` with a sidebar, a `.left` view or items, else `UnifiedCompact` | `Unified`, `UnifiedCompact` or `Expanded`, as SwiftUI's `windowToolbarStyle`; in a `HiddenTitleBar` window it also moves the native lights ([8](08-windows.md#window-style)) |
 | `.with_sidebar(bool)` | `false` | Aligns the bar with a sidebar: the title at the start of the detail, the lights in the sidebar |
 | `.left(view)` | empty; with a `SplitView` above, the `SidebarToggle` | Items before the navigation items |
+| `.toolbar_removing(ToolbarDefaultItemKind::SidebarToggle)` | the toggle shows | SwiftUI's `toolbar(removing: .sidebarToggle)`: no `SidebarToggle` in the bar, as Finder's |
 | `.spacing(px)` | 0; `SETTINGS.toolbar_gap` (13) beside a sidebar | Gap between the bar's items. Beside a sidebar it is the gap before the title, so the title sits 20 from the sidebar's edge |
 | `.close_only(bool)` | `false` | Only the close button works, for dialogs and panels |
 | `.hairline(bool)` | `false` | Draws `TitlebarStyle::line()` under the bar, as `NSTitlebarSeparatorStyle.line` |
@@ -315,8 +316,14 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
   «»» `MenuButton` in a glass circle takes the place of the first one. Its menu
   lists their rows in toolbar order and sends the chosen id to the item's
   `on_activate`. An item comes back when it fits again. Items that share a
-  glass leave it one at a time, as Finder's Share, Edit Tags and Action. Items without a menu
-  form, the `.left` view and the `Navigation` items never leave.
+  glass leave it one at a time, as Finder's Share, Edit Tags and Action. `Navigation`
+  items with a menu form leave last, as Finder's Back/Forward below 559 pt, and «»»
+  stays with the trailing items; the title then takes their place. Items without a
+  menu form and the `.left` view never leave. Once every item has left, the title
+  shrinks below its minimum; it never takes negative room, so a window narrower than
+  its items lets the trailing ones run past the bar's end, never over the sidebar or
+  the lights. Finder never gets there: its window stops at the sidebar plus 316 pt
+  (`fushi/docs/finder-behavior/animations.md`, "Minimum window size").
 - Collapsed forms, as Finder's View control: `ToolbarItem::collapsed(view)`
   (`NSToolbarItemGroup`'s collapsed representation) shows `view` instead of the
   item while the title would keep less than `TITLEBAR_TITLE_MIN_WIDTH` plus

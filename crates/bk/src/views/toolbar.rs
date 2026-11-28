@@ -16,9 +16,15 @@ pub enum ToolbarItemPlacement {
     Status,
 }
 
+/// SwiftUI's `ToolbarDefaultItemKind`: an item the bar adds by itself, which `Titlebar::toolbar_removing` takes away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolbarDefaultItemKind {
+    SidebarToggle,
+}
+
 #[derive(Clone, PartialEq)]
 pub struct ToolbarItem {
-    placement: ToolbarItemPlacement,
+    pub(crate) placement: ToolbarItemPlacement,
     pub(crate) view: Element,
     bare_button: bool,
     pub(crate) menu_form: Option<(Vec<MenuItem>, Callback<String, ()>)>,

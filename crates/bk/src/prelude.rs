@@ -57,4 +57,6 @@ pub use crate::views::form::{Form, Row, Section};
 pub use crate::views::list::List;
 pub use crate::views::split::SplitView;
 pub use crate::views::tabs::TabView;
-pub use crate::views::toolbar::{ToolbarItem, ToolbarItemPlacement, ToolbarSpacer};
+pub use crate::views::toolbar::{
+    ToolbarDefaultItemKind, ToolbarItem, ToolbarItemPlacement, ToolbarSpacer,
+};

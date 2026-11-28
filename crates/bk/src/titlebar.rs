@@ -12,7 +12,9 @@ use crate::symbol::Symbol;
 use crate::traffic::TrafficLights;
 use crate::views::split::{BarOverhang, SidebarToggle};
 use crate::views::table::Visibility;
-use crate::views::toolbar::{ToolbarContent, ToolbarItem, ToolbarItemPlacement, lay_out, row};
+use crate::views::toolbar::{
+    ToolbarContent, ToolbarDefaultItemKind, ToolbarItem, ToolbarItemPlacement, lay_out, row,
+};
 use ctappearance::window::{
     TitlebarAction, WindowBehavior, double_click_action, green_action, read_window_behavior,
 };
@@ -54,6 +56,7 @@ pub struct Titlebar {
     sidebar: bool,
     toolbar_style: Option<WindowToolbarStyle>,
     left: Option<Element>,
+    sidebar_toggle: bool,
     toolbar: Vec<ToolbarContent>,
     probe: Option<&'static str>,
     close_only: bool,
@@ -83,6 +86,7 @@ impl Titlebar {
             sidebar: false,
             toolbar_style: None,
             left: None,
+            sidebar_toggle: true,
             toolbar: Vec::new(),
             probe: None,
             close_only: false,
@@ -139,6 +143,14 @@ impl Titlebar {
             sidebar_spacing: spacing,
             ..s
         })
+    }
+
+    /// SwiftUI's `toolbar(removing:)`: without the `SidebarToggle` the left slot holds only `.left` and the navigation items, as Finder's bar.
+    pub fn toolbar_removing(mut self, kind: ToolbarDefaultItemKind) -> Self {
+        match kind {
+            ToolbarDefaultItemKind::SidebarToggle => self.sidebar_toggle = false,
+        }
+        self
     }
 
     pub fn toolbar_style(mut self, style: WindowToolbarStyle) -> Self {
@@ -810,6 +822,18 @@ impl Titlebar {
             .filter_map(menu_forms)
             .skip(shown)
             .collect();
+        // Navigation items leave last, as Finder's Back/Forward, and «»» stays with the trailing items.
+        let placements: Vec<_> = self
+            .toolbar
+            .iter()
+            .filter_map(|content| match content {
+                ToolbarContent::Item(item) if item.menu_form.is_some() => Some(item.placement),
+                _ => None,
+            })
+            .collect();
+        let opens = (shown..placements.len())
+            .find(|&at| placements[at] != ToolbarItemPlacement::Navigation)
+            .unwrap_or(shown);
         let mut index = 0;
         let mut form = 0;
         let collapsed = *overflow.collapsed.read();
@@ -840,7 +864,7 @@ impl Titlebar {
                 }
                 let at = index;
                 index += 1;
-                if at == shown {
+                if at == opens {
                     return Some(overflow_item(hidden_rows.clone(), overflow));
                 }
                 (at < shown).then(|| {
@@ -906,9 +930,8 @@ impl Titlebar {
         let (traffic_x, traffic_y) = sidebar.lights_position;
         let lights_end = traffic_x + lights.length();
         let lights_space = !matches!(traffic, Lights::Absent);
-        let item_first = self.left.is_some()
-            || crate::sidebar::sidebar_control().is_some()
-            || slots.navigation.is_some();
+        let toggle = crate::sidebar::sidebar_control().filter(|_| self.sidebar_toggle);
+        let item_first = self.left.is_some() || toggle.is_some() || slots.navigation.is_some();
         let lights_beside_title = lights_space && self.left.is_none() && slots.navigation.is_none();
         let lights_gap = if item_first {
             TITLEBAR_TOOLBAR_START.unified
@@ -946,9 +969,11 @@ impl Titlebar {
             .main_align(Alignment::Center)
             .spacing(padding_x)
             .probe("titlebar-left-slot")
-            .maybe_child(self.left.clone().or_else(|| {
-                crate::sidebar::sidebar_control().map(|_| SidebarToggle.into_element())
-            }))
+            .maybe_child(
+                self.left
+                    .clone()
+                    .or_else(|| toggle.map(|_| SidebarToggle.into_element())),
+            )
             .maybe_child(slots.navigation);
 
         let principal = slots.principal.map(|principal| {
@@ -966,6 +991,8 @@ impl Titlebar {
         });
         let title = rect()
             .width(Size::flex(1.0))
+            // Never below zero: a bar too narrow for its items runs past its trailing end, never over the sidebar.
+            .min_width(Size::px(0.0))
             .height(Size::fill())
             .direction(Direction::Horizontal)
             .cross_align(Alignment::Center)
