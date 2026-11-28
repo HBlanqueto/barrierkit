@@ -1265,6 +1265,8 @@ pub struct TableMetrics {
     pub label_row_height: f32,
     pub disclosure_width: f32,
     pub disclosure_indent: f32,
+    pub disclosure_open_ms: f32,
+    pub disclosure_close_ms: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

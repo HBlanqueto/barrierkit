@@ -1042,6 +1042,8 @@
   --bk-table-label-row-height: 24.5;
   --bk-table-disclosure-width: 16;
   --bk-table-disclosure-indent: 15;
+  --bk-table-disclosure-open-ms: 240;
+  --bk-table-disclosure-close-ms: 200;
   --bk-collection-tile: 112;
   --bk-collection-icon: 64;
   --bk-collection-inset: 10;

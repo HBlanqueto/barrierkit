@@ -652,7 +652,9 @@
       "icon-gap": 2,
       "label-row-height": 24.5,
       "disclosure-width": 16,
-      "disclosure-indent": 15
+      "disclosure-indent": 15,
+      "disclosure-open-ms": 240,
+      "disclosure-close-ms": 200
     },
     "collection": {
       "tile": 112,

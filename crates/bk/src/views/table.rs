@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
-use crate::animation::{Clock, effective, transaction_at};
+use crate::animation::{Clock, effective, transaction_at, with_animation};
 use crate::context_menu::{context_menu, open_context_menu};
 use crate::drag::{DragPayload, StartDrag};
 use crate::elements::{Overrides, forward_key, forward_overrides};
@@ -472,6 +472,7 @@ impl Component for Table {
         let mut body_frame = use_state(|| (0.0f32, 0.0f32, 0.0f32));
         let mut drag_start = use_state(|| None::<(CursorPoint, Vec<usize>)>);
         let dropped = use_hook(|| Rc::new(RefCell::new((None::<usize>, Vec::<PathBuf>::new()))));
+        let disclosed = use_hook(|| Rc::new(Cell::new(None::<Animation>)));
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
         let dragging = self.draggable.is_some();
         let clicked = use_state(|| None::<usize>);
@@ -701,12 +702,16 @@ impl Component for Table {
         });
         clock.get();
         if *motion.borrow().rows != *self.rows {
+            let disclosing = disclosed.take();
             let animation = transaction_at(Instant::now()).map_or(Animation::None, |_| {
-                effective(style.animation, crate::theme::resolved().reduced_motion)
+                effective(
+                    disclosing.unwrap_or(style.animation),
+                    crate::theme::resolved().reduced_motion,
+                )
             });
             motion
                 .borrow_mut()
-                .change(self.rows.clone(), animation, |row| {
+                .change(self.rows.clone(), animation, disclosing.is_some(), |row| {
                     ghosts.borrow_mut().remove(&row)
                 });
             ghosts.borrow_mut().clear();
@@ -731,7 +736,7 @@ impl Component for Table {
             Some((progress, slots)) => {
                 let (progress, slots) = (*progress, slots.clone());
                 ItemSize::from(move |index: usize| {
-                    slots[index].grow_at(progress).max(0.0) * row_height
+                    slots[index].height_at(progress).max(0.0) * row_height
                 })
             }
             None => ItemSize::from(row_height),
@@ -790,6 +795,7 @@ impl Component for Table {
             })
             .collect::<Vec<_>>();
         let row_elastic = elastic.clone();
+        let row_disclosed = disclosed.clone();
         let body = rows_view(
             self.scrolled_outside,
             data,
@@ -915,6 +921,7 @@ impl Component for Table {
                                     expanded: None,
                                 });
                                 let on_toggle = on_toggle.clone();
+                                let disclosed = row_disclosed.clone();
                                 let chevron = row.expanded.map(|open| {
                                     rect()
                                         .width(Size::px(TABLE.disclosure_width))
@@ -922,10 +929,10 @@ impl Component for Table {
                                         .a11y_role(AccessibilityRole::Button)
                                         .on_press(move |event: Event<PressEventData>| {
                                             event.stop_propagation();
-                                            on_toggle.call((
-                                                offset + index,
-                                                held.peek().contains(Modifiers::ALT),
-                                            ));
+                                            let all = held.peek().contains(Modifiers::ALT);
+                                            disclose(&disclosed, !open, || {
+                                                on_toggle.call((offset + index, all))
+                                            });
                                         })
                                         .child(symbol(
                                             if open {
@@ -1172,7 +1179,8 @@ impl Component for Table {
                             let right = *key == NamedKey::ArrowRight;
                             if open == Some(!right) {
                                 event.stop_propagation();
-                                toggle.call((offset + only, held.contains(Modifiers::ALT)));
+                                let all = held.contains(Modifiers::ALT);
+                                disclose(&disclosed, right, || toggle.call((offset + only, all)));
                             }
                         }
                     }
@@ -1280,6 +1288,24 @@ impl Component for Table {
     }
 }
 
+// Finder's list view opens a folder along Core Animation's ease-in-out and closes it along its ease-out
+// (docs/finder-behavior/micro-animations.md, "List disclosure"); the rows the toggle adds or takes take that motion.
+fn disclose(disclosed: &Cell<Option<Animation>>, opening: bool, toggle: impl FnOnce()) {
+    let motion = if opening {
+        Animation::Custom {
+            duration_ms: TABLE.disclosure_open_ms as u64,
+            curve: ctdesign::ease_in_ease_out,
+        }
+    } else {
+        Animation::Custom {
+            duration_ms: TABLE.disclosure_close_ms as u64,
+            curve: ctdesign::ease_out_appkit,
+        }
+    };
+    disclosed.set(Some(motion));
+    with_animation(motion, toggle);
+}
+
 // A VirtualScrollView rebuilds its items whenever an outer scroll moves it, so rows scrolled outside sit in a column.
 fn rows_view<D: PartialEq + 'static>(
     scrolled_outside: bool,
@@ -1316,6 +1342,8 @@ struct Slot {
     grow: (f32, f32),
     shift: f32,
     ghost: Option<Element>,
+    // Its place in a run of rows a disclosure adds or takes, and the run's length: the run slides as one block.
+    block: Option<(usize, usize)>,
 }
 
 impl Slot {
@@ -1325,6 +1353,37 @@ impl Slot {
 
     fn shift_at(&self, progress: f32) -> f32 {
         self.shift * (1.0 - progress)
+    }
+
+    // A disclosed run shows its last rows first, as Finder's children slide out from under their folder.
+    fn height_at(&self, progress: f32) -> f32 {
+        let grow = self.grow_at(progress);
+        match self.block {
+            Some((index, length)) => {
+                (index as f32 + 1.0 - (1.0 - grow) * length as f32).clamp(0.0, 1.0)
+            }
+            None => grow,
+        }
+    }
+}
+
+// Marks each run of rows coming in, or going out, so it slides as one block.
+fn slide_runs(slots: &mut [Slot]) {
+    let entering = |slot: &Slot| slot.grow == (0.0, 1.0);
+    let leaving = |slot: &Slot| slot.grow.1 == 0.0;
+    let mut start = 0;
+    while start < slots.len() {
+        let kind = |slot: &Slot| (entering(slot), leaving(slot));
+        let run = slots[start..]
+            .iter()
+            .take_while(|slot| kind(slot) == kind(&slots[start]))
+            .count();
+        if kind(&slots[start]) != (false, false) {
+            for (index, slot) in slots[start..start + run].iter_mut().enumerate() {
+                slot.block = Some((index, run));
+            }
+        }
+        start += run;
     }
 }
 
@@ -1350,6 +1409,7 @@ fn settled(rows: &[Vec<String>]) -> Vec<Slot> {
             grow: (1.0, 1.0),
             shift: 0.0,
             ghost: None,
+            block: None,
         })
         .collect()
 }
@@ -1384,6 +1444,7 @@ fn rearranged(
                 row: None,
                 grow: (grow, 0.0),
                 ghost: slot.ghost.clone().or_else(|| slot.row.and_then(&mut ghost)),
+                block: None,
                 ..slot.clone()
             });
         }
@@ -1396,6 +1457,7 @@ fn rearranged(
             grow: (before.get(key).map_or(0.0, |&(grow, _)| grow), 1.0),
             shift: 0.0,
             ghost: None,
+            block: None,
         });
         slots.extend(leaving.remove(&Some(key)).unwrap_or_default());
     }
@@ -1428,6 +1490,7 @@ impl RowMotion {
         &mut self,
         rows: Rc<Vec<Vec<String>>>,
         animation: Animation,
+        slide: bool,
         ghost: impl FnMut(usize) -> Option<Element>,
     ) {
         if animation.duration_ms() > 0 {
@@ -1436,7 +1499,11 @@ impl RowMotion {
                 true => self.slots.to_vec(),
                 false => settled(&self.rows),
             };
-            self.slots = Rc::new(rearranged(&old, progress, &rows, ghost));
+            let mut slots = rearranged(&old, progress, &rows, ghost);
+            if slide {
+                slide_runs(&mut slots);
+            }
+            self.slots = Rc::new(slots);
         }
         self.rows = rows;
         self.start = Instant::now();
@@ -1450,15 +1517,19 @@ impl RowMotion {
 }
 
 fn placed(row: Option<Element>, slot: &Slot, progress: f32, row_height: f32) -> Element {
-    let grow = slot.grow_at(progress);
+    let height = slot.height_at(progress);
+    let (opacity, lift) = match slot.block {
+        Some(_) => (1.0, (height - 1.0) * row_height),
+        None => (height.clamp(0.0, 1.0), 0.0),
+    };
     rect()
         .width(Size::fill())
-        .height(Size::px(grow.max(0.0) * row_height))
+        .height(Size::px(height.max(0.0) * row_height))
         .offset_y(slot.shift_at(progress) * row_height)
-        .opacity(grow.clamp(0.0, 1.0))
+        .opacity(opacity)
         .overflow(Overflow::Clip)
         .interactive(slot.row.is_some())
-        .maybe_child(row)
+        .maybe_child(row.map(|row| rect().width(Size::fill()).offset_y(lift).child(row)))
         .into_element()
 }
 
@@ -1608,6 +1679,19 @@ mod tests {
         );
         let start: Vec<f32> = shown(&slots, 0.0).iter().map(|(_, at, _)| *at).collect();
         assert_eq!(start, [2.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn a_disclosed_run_slides_in_showing_its_last_rows_first() {
+        let mut slots = rearranged(
+            &settled(&rows(&["a", "d"])),
+            1.0,
+            &rows(&["a", "b", "c", "d"]),
+            |_| None,
+        );
+        slide_runs(&mut slots);
+        let heights: Vec<f32> = slots.iter().map(|slot| slot.height_at(0.5)).collect();
+        assert_eq!(heights, [1.0, 0.0, 1.0, 1.0]);
     }
 
     #[test]
