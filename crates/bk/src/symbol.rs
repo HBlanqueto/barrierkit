@@ -230,6 +230,12 @@ pub enum Symbol {
     Gear,
     SquaresBelowRectangle,
     WrenchAndScrewdriver,
+    Person2,
+    Person2Fill,
+    OpticalDisc,
+    Bonjour,
+    Pc,
+    CircleBadge2,
 }
 
 impl Symbol {
@@ -289,7 +295,7 @@ impl Symbol {
                 "M8 13.03 6.37 11.35A3.2 3.2 0 0 1 9.63 11.35zM3.98 8.37A7 7 0 0 1 12.02 8.37L11.67 8.86A6.4 6.4 0 0 0 4.33 8.86zM1.34 5.34A11 11 0 0 1 14.66 5.34L14.3 5.82A10.4 10.4 0 0 0 1.7 5.82z"
             }
             Self::Bluetooth => "M4.3 4.8l6.2 5.6-3.2 3.3V1.3l3.2 3.3-6.2 5.6",
-            Self::Network => {
+            Self::Network | Self::Bonjour => {
                 "M8 14a6 6 0 1 0 0-12a6 6 0 0 0 0 12M10.54 2.56a2.6 6 25 0 0-5.07 10.88a2.6 6 25 0 0 5.07-10.88M2.06 8.87 11.15 13.11M2.56 5.46 13.44 10.54M4.85 2.89 13.94 7.13"
             }
             Self::Vpn => {
@@ -667,6 +673,18 @@ impl Symbol {
             Self::WrenchAndScrewdriver => {
                 "M1.45 2.43L7.77 8.40M8.80 11.41L12.54 14.95L14.69 12.91L10.95 9.37ZM2.82 14.56L10.07 7.71L8.50 6.22L1.25 13.08ZM14.90 5.28A3.51 3.32 0 1 1 12.42 1.21"
             }
+            Self::Person2 | Self::Person2Fill => {
+                "M6.50 5.30A1.90 1.90 0 0 1 2.70 5.30A1.90 1.90 0 0 1 6.50 5.30ZM1.20 13.00A3.40 3.60 0 0 1 8.00 13.00ZM13.50 4.90A2.30 2.30 0 0 1 8.90 4.90A2.30 2.30 0 0 1 13.50 4.90ZM7.30 13.00A3.90 4.10 0 0 1 15.10 13.00Z"
+            }
+            Self::OpticalDisc => {
+                "M13.60 8.00A5.60 5.60 0 0 1 2.40 8.00A5.60 5.60 0 0 1 13.60 8.00ZM9.50 8.00A1.50 1.50 0 0 1 6.50 8.00A1.50 1.50 0 0 1 9.50 8.00Z"
+            }
+            Self::Pc => {
+                "M3.60 2.60L12.40 2.60A1.2 1.2 0 0 1 13.60 3.80L13.60 9.60A1.2 1.2 0 0 1 12.40 10.80L3.60 10.80A1.2 1.2 0 0 1 2.40 9.60L2.40 3.80A1.2 1.2 0 0 1 3.60 2.60ZM8.00 10.80L8.00 13.40M5.40 13.40L10.60 13.40"
+            }
+            Self::CircleBadge2 => {
+                "M10.00 8.10A4.00 4.00 0 0 1 2.00 8.10A4.00 4.00 0 0 1 10.00 8.10ZM14.00 8.10A4.00 4.00 0 0 1 6.00 8.10A4.00 4.00 0 0 1 14.00 8.10Z"
+            }
         }
     }
 }
@@ -718,6 +736,7 @@ impl Symbol {
                 | Self::Bold
                 | Self::EjectFill
                 | Self::AppStore
+                | Self::Person2Fill
         )
     }
 
@@ -878,6 +897,12 @@ impl Symbol {
             Self::Gear => "gear",
             Self::SquaresBelowRectangle => "squares.below.rectangle",
             Self::WrenchAndScrewdriver => "wrench.and.screwdriver",
+            Self::Person2 => "person.2",
+            Self::Person2Fill => "person.2.fill",
+            Self::OpticalDisc => "opticaldisc",
+            Self::Bonjour => "bonjour",
+            Self::Pc => "pc",
+            Self::CircleBadge2 => "circlebadge.2",
             _ => return None,
         })
     }
@@ -989,6 +1014,12 @@ impl Symbol {
             Self::Gear => (1.3, 1.3),
             Self::SquaresBelowRectangle => (1.3875, 1.0562),
             Self::WrenchAndScrewdriver => (1.4125, 1.3687),
+            Self::Person2 => (1.6125, 1.15),
+            Self::Person2Fill => (1.5813, 1.125),
+            Self::OpticalDisc => (1.175, 1.175),
+            Self::Bonjour => (1.275, 1.2812),
+            Self::Pc => (1.2, 1.15),
+            Self::CircleBadge2 => (1.1875, 0.925),
             Self::GoBackward => (1.1707, 1.2968),
             Self::GoForward => (1.1707, 1.2968),
             Self::Heart => (1.2395, 1.0854),

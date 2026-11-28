@@ -18,7 +18,9 @@ use crate::platform::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, Popu
 use crate::style::with_font;
 use crate::styles::Painted;
 use crate::styles::{LayoutDirection, Paints, PopUpButtonStyle, Theme, resolve};
-use crate::symbol::{Image, Symbol, stroked_symbol};
+use crate::symbol::{
+    Image, ImageScale, Symbol, SymbolWeight, SystemLook, control_symbol, stroked_symbol,
+};
 use crate::theme::SurfaceKind;
 
 #[derive(PartialEq)]
@@ -146,20 +148,29 @@ impl Component for PopUpButton {
             .center()
             .painted(&paints, &style.indicator)
             .bordered(&paints, style.indicator_border.as_ref())
-            .child(stroked_symbol(
-                if pulls_down {
-                    Symbol::ChevronDown
-                } else {
-                    Symbol::ChevronUpDown
-                },
-                if pulls_down {
-                    style.pulldown_chevron.0
-                } else {
-                    style.chevron_size
-                },
-                style.chevron_stroke,
-                paints.color(style.chevron.resolve(state)),
-            ));
+            .child(if pulls_down {
+                stroked_symbol(
+                    Symbol::ChevronDown,
+                    style.pulldown_chevron.0,
+                    style.chevron_stroke,
+                    paints.color(style.chevron.resolve(state)),
+                )
+                .into_element()
+            } else {
+                // AppKit draws a pop-up's arrows at the control's font size, semibold, small (Finder, macOS 27).
+                let look = SystemLook {
+                    points: style.font.size as f32,
+                    weight: SymbolWeight::Semibold,
+                    scale: ImageScale::Small,
+                };
+                control_symbol(
+                    Symbol::ChevronUpDown,
+                    style.chevron_size,
+                    style.chevron_stroke,
+                    paints.color(style.chevron.resolve(state)),
+                    look,
+                )
+            });
 
         let button = interaction
             .attach(rect(), !disabled)

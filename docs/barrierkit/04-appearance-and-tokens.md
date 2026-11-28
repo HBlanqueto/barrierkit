@@ -166,7 +166,8 @@ and a `PathControl` symbol draw it as Finder does: medium weight, large scale, a
 the whole point size whose large glyph fills their box (13 pt for 21 px). The
 sidebar's eject button draws `eject.fill` at 13 pt regular small in the tertiary
 label color, a section's chevron 11 pt semibold, a pop-up `MenuButton`'s
-indicator 13 pt semibold small and a pull-down's 10.5 pt bold small; a
+indicator 13 pt semibold small and a pull-down's 10.5 pt bold small, a
+`PopUpButton`'s arrows semibold small at its font size (13 pt, 11 pt when small), and a
 `PathControl` separates its items with AppKit's own `NSPathLocationArrow`. All of them
 were measured pixel for pixel on Finder's window, and all center the symbol's
 cap-height box (`NSImage.alignmentRect`) in their box, as an `NSImageView` does;
@@ -217,8 +218,8 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 | Actions | `MagnifyingGlass`, `XMark`, `Plus`, `Minus`, `Ellipsis`, `Checkmark`, `Expand`, `QuestionMark` |
 | Media | `Play`, `Pause`, `Shuffle`, `ChevronLeftForwardSlashChevronRight`, `Backward`, `Forward`, `SpeakerWave`, `Captions`, `Film`, `Tv` |
 | Layout | `ListBullet`, `SquareGrid`, `SquareGrid3x1BelowLineGrid1x2`, `SlidersVertical`, `SidebarLeft`, `SquaresBelowRectangle` |
-| Places and things | `House`, `Folder`, `Document`, `Star`, `StarFill`, `Clock`, `Bookmark`, `CircleHalf`, `Accessibility`, `Display`, `MenubarDockRectangle`, `Photo`, `Flower`, `Moon`, `Bell`, `Bed`, `Person`, `Briefcase`, `Printer`, `Phone`, `SquareOnSquare`, `Keyboard` |
-| Connections and power | `Wifi`, `Bluetooth`, `Network`, `Vpn`, `Lock`, `Bolt`, `Battery` |
+| Places and things | `House`, `Folder`, `Document`, `Star`, `StarFill`, `Clock`, `Bookmark`, `CircleHalf`, `Accessibility`, `Display`, `MenubarDockRectangle`, `Photo`, `Flower`, `Moon`, `Bell`, `Bed`, `Person`, `Person2`, `Person2Fill`, `Briefcase`, `Printer`, `Phone`, `SquareOnSquare`, `Keyboard`, `OpticalDisc`, `Pc`, `CircleBadge2` |
+| Connections and power | `Wifi`, `Bluetooth`, `Network`, `Bonjour`, `Vpn`, `Lock`, `Bolt`, `Battery` |
 | Row actions | `EllipsisCircle` |
 | Shapes | `Square`, `Circle`, `CircleFill`, `CapsuleOnRectangle`, `CapsuleOnRectangleFill`, `Dot`, `DiamondFill`, `TriangleLeft`, `TriangleRight`, `TriangleUp`, `TriangleDown` |
 | Sidebar and places | `ArrowDownCircle`, `ICloud`, `InternalDrive`, `ExternalDrive`, `Trash`, `Tag`, `MusicNote`, `DesktopComputer`, `Eject`, `EjectFill`, `AppStore`, `PersonCropCircle` |
