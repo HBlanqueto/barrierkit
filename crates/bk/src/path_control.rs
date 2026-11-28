@@ -1,7 +1,7 @@
 use ctdesign::{Rgba, SYMBOL};
 use freya_core::prelude::*;
 use std::borrow::Cow;
-use torin::prelude::{Alignment, Area, Direction, Gaps, Position, Size};
+use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 
 use crate::animation::use_animated;
 use crate::context_menu::context_menu;
@@ -250,7 +250,17 @@ impl Component for Crumb {
         let on_select = self.on_select.clone();
         let icon_ink = paints.color(style.icon.resolve(state));
         let chevron_ink = paints.color(style.chevron.resolve(state));
-        let ground = paints.color(&style.background);
+        let label_width = self.name_width.ceil();
+        let label_fill = if width < self.natural {
+            faded(
+                paints.color(style.label.resolve(state)),
+                label_width,
+                name_box - style.gap,
+                style.fade,
+            )
+        } else {
+            paints.fill(&style.label)
+        };
         rect()
             .a11y_role(AccessibilityRole::Link)
             .a11y_alt(self.name.clone())
@@ -299,13 +309,10 @@ impl Component for Crumb {
                     .main_align(Alignment::Center)
                     .child(
                         with_font(label().text(self.name.clone()), style.font)
-                            .width(Size::px(self.name_width.ceil()))
+                            .width(Size::px(label_width))
                             .max_lines(1)
-                            .color(paints.fill(&style.label)),
-                    )
-                    .maybe(width < self.natural, |el| {
-                        el.child(fade(ground, style.fade, style.gap))
-                    }),
+                            .color(label_fill),
+                    ),
             )
             .maybe(!self.last, |el| {
                 el.child(
@@ -322,21 +329,22 @@ impl Component for Crumb {
     }
 }
 
-// A cut name fades into the bar over `length` points, ending `pad` before its box does; at 90° a gradient's first
-// stop is on the right, as in the scroll view's edge fade.
-fn fade(ground: Rgba, length: f32, pad: f32) -> Rect {
-    let solid = pad / (length + pad) * 100.0;
-    rect()
-        .position(Position::new_absolute().top(0.0).right(0.0))
-        .width(Size::px(length + pad))
-        .height(Size::fill())
-        .background(
-            LinearGradient::new()
-                .angle(90.0)
-                .stop((color(ground), 0.0))
-                .stop((color(ground), solid))
-                .stop((color(Rgba { a: 0.0, ..ground }), 100.0)),
-        )
+// The ink itself fades: an overlay needs the bar's color, and Freya may paint it under the text (a layer is a hash
+// set). At 90° a gradient's first stop is on the right, as in the scroll view's edge fade.
+fn faded(ink: Rgba, label_width: f32, visible: f32, length: f32) -> Fill {
+    let at = |x: f32| Rgba {
+        a: ink.a * ((visible - x) / length).clamp(0.0, 1.0),
+        ..ink
+    };
+    let from_right = |x: f32| ((label_width - x) / label_width.max(1.0) * 100.0).clamp(0.0, 100.0);
+    let solid = (visible - length).max(0.0);
+    LinearGradient::new()
+        .angle(90.0)
+        .stop((color(at(visible)), 0.0))
+        .stop((color(at(visible)), from_right(visible)))
+        .stop((color(at(solid)), from_right(solid)))
+        .stop((color(at(0.0)), 100.0))
+        .into()
 }
 
 #[cfg(test)]

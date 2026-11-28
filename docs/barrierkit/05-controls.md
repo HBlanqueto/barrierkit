@@ -764,7 +764,8 @@ keeps `name_padding` (3) more, as AppKit's text cell. When the parts do not fit:
 1. The middle parts shrink first: the widest ones go down to one common width, until they fit
    or every middle part is at its minimum, the part without its name.
 2. Then the first part shrinks to its minimum, then the last one's parent, then the last.
-3. A cut name keeps its start and fades into `background` over `fade` (12) before its box ends.
+3. A cut name keeps its start and its ink fades out over `fade` (10), clear `gap` before its box
+   ends, so it shows over any bar.
 4. Under the pointer a cut part opens to its whole name in `animation` (linear, 200 ms), with no
    delay; the parts after it move right and the last ones are clipped at the control's end. It
    closes the same way when the pointer leaves.

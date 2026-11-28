@@ -16,8 +16,6 @@ pub struct PathControlStyle {
     pub name_padding: f32,
     /// Tengen: `PATH_CONTROL.fade`, how far a cut name fades out before its end.
     pub fade: f32,
-    /// Tengen: `Role(WindowBackground)`: what a cut name fades into.
-    pub background: ShapeStyle,
     /// Tengen: linear `PATH_CONTROL.hover_ms`: a cut item opens to its whole name under the pointer.
     pub animation: Animation,
     /// Tengen: `PATH_CONTROL.icon`.
@@ -47,7 +45,6 @@ impl ControlStyle for PathControlStyle {
             separator: PATH_CONTROL.separator,
             name_padding: PATH_CONTROL.name_padding,
             fade: PATH_CONTROL.fade,
-            background: ShapeStyle::Role(Role::WindowBackground),
             animation: Animation::Custom {
                 duration_ms: PATH_CONTROL.hover_ms,
                 curve: |t| t,
