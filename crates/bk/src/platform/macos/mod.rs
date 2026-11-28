@@ -1021,6 +1021,20 @@ impl Runtime {
         self.draw(id);
     }
 
+    // The content view draws while AppKit autoresizes the container's subviews, so the chromes after it take the height change once more.
+    pub(super) fn place_chromes(&mut self, id: u64) {
+        let Some(window) = self.window(id) else {
+            return;
+        };
+        let Some(container) = window.container.clone() else {
+            return;
+        };
+        let height = container.bounds().size.height;
+        for chrome in &mut window.chromes {
+            chrome.slide(chrome.wanted.placement.origin, height);
+        }
+    }
+
     pub(super) fn push(&mut self, id: u64, event: PlatformEvent) {
         if matches!(event, PlatformEvent::Mouse { .. }) {
             self.pointer_window = Some(id);

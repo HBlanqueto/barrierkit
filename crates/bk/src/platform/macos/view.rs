@@ -553,6 +553,11 @@ define_class!(
 
     // SAFETY: each method keeps the selector and signature of NSWindowDelegate.
     unsafe impl NSWindowDelegate for WindowDelegate {
+        #[unsafe(method(windowDidResize:))]
+        fn window_did_resize(&self, _: &NSNotification) {
+            with_runtime(|runtime| runtime.place_chromes(self.ivars().id));
+        }
+
         #[unsafe(method(windowDidBecomeKey:))]
         fn window_did_become_key(&self, _: &NSNotification) {
             with_runtime(|runtime| runtime.key_changed(self.ivars().id, true));
