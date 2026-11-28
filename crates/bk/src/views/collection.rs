@@ -27,6 +27,10 @@ use crate::theme::{color, resolved};
 use crate::views::text_view::{KeyPress, TextView};
 
 type ContextMenu = (Callback<Vec<usize>, Vec<MenuItem>>, Callback<String, ()>);
+// A drag that left this view: its items, where it started and the files it carries, sorted.
+type Flight = (Vec<usize>, CursorPoint, Vec<PathBuf>);
+
+type FreeArrangement = (Rc<Vec<Option<(f32, f32)>>>, Callback<Vec<(f32, f32)>, ()>);
 pub(crate) type DropDestination = (
     Callback<usize, bool>,
     Callback<(Vec<PathBuf>, Option<usize>), ()>,
@@ -42,6 +46,8 @@ pub struct CollectionView {
     editing: Option<(usize, FieldEditor)>,
     rename_action: Option<Callback<usize, ()>>,
     draggable: Option<Callback<Vec<usize>, DragPayload>>,
+    free: Option<FreeArrangement>,
+    snaps_to_grid: bool,
     drop_destination: Option<DropDestination>,
     sections: Vec<(usize, Cow<'static, str>)>,
     style: Theme,
@@ -59,6 +65,8 @@ impl CollectionView {
             editing: None,
             rename_action: None,
             draggable: None,
+            free: None,
+            snaps_to_grid: false,
             drop_destination: None,
             sections: Vec::new(),
             style: Theme::tengen(),
@@ -124,6 +132,26 @@ impl CollectionView {
     /// makes of the selection, or of that item alone without `.selection`.
     pub fn draggable(mut self, payload: impl Fn(Vec<usize>) -> DragPayload + 'static) -> Self {
         self.draggable = Some(Callback::new(payload));
+        self
+    }
+
+    /// Finder's free arrangement (Sort By None): each item's tile at its position in grid cells, or,
+    /// without one, in the next free cell in reading order, which `on_move` then reports so the item
+    /// keeps it once any item has a position. A drag of the view's own items onto space or onto themselves moves them by the
+    /// pointer's offset instead of dropping them (⌥ still drops, to copy); `on_move` gets every
+    /// item's position. The dragged items are no drop target.
+    pub fn free_positions(
+        mut self,
+        positions: Vec<Option<(f32, f32)>>,
+        on_move: impl Into<Callback<Vec<(f32, f32)>, ()>>,
+    ) -> Self {
+        self.free = Some((Rc::new(positions), on_move.into()));
+        self
+    }
+
+    /// In a free arrangement, a moved item lands in the nearest free cell, as Finder's snap to grid.
+    pub fn snaps_to_grid(mut self, snaps: bool) -> Self {
+        self.snaps_to_grid = snaps;
         self
     }
 
@@ -360,13 +388,23 @@ struct Grid {
     label_height: f32,
     // Each visual row: its items and its top; a section's header sits above its first row.
     rows: Rc<Vec<(Range<usize>, f32)>>,
+    // A free arrangement's cell of each item, which replaces the rows.
+    cells: Option<Rc<Vec<(f32, f32)>>>,
+    columns: usize,
     height: f32,
 }
 
 impl Grid {
-    fn new(style: &CollectionViewStyle, width: f32, count: usize, sections: &[usize]) -> Self {
+    fn new(
+        style: &CollectionViewStyle,
+        width: f32,
+        count: usize,
+        sections: &[usize],
+        free: Option<&[Option<(f32, f32)>]>,
+    ) -> Self {
         let icon_box = style.icon_size + 2.0 * style.icon_padding;
         let columns = (((width - 2.0 * style.padding) / style.tile_width).floor() as usize).max(1);
+        let cells = free.map(|positions| Rc::new(placed(positions, count, columns)));
         let header = if sections.is_empty() {
             0.0
         } else {
@@ -393,9 +431,44 @@ impl Grid {
             label_inset: style.label_padding_x,
             label_height: COLLECTION.label_lines * style.font.line_height as f32
                 + 2.0 * style.label_padding_y,
+            height: cells.as_ref().map_or(top + style.padding, |cells| {
+                cells
+                    .iter()
+                    .map(|cell| style.padding + (cell.1 + 1.0) * style.tile_height)
+                    .fold(style.padding, f32::max)
+                    + style.padding
+            }),
             rows: Rc::new(rows),
-            height: top + style.padding,
+            cells,
+            columns,
         }
+    }
+
+    // The free arrangement's step from `from` toward the arrow: the nearest tile that way, a tile off
+    // to the side counting double; with nothing selected, the first tile in reading order.
+    // shortcut: the weights are not measured against Finder; measure them if arrows land oddly.
+    fn free_step(&self, from: Option<usize>, key: NamedKey) -> Option<usize> {
+        let cells = self.cells.as_ref()?;
+        let Some(from) = from.filter(|&from| from < cells.len()) else {
+            return (0..cells.len())
+                .min_by(|&a, &b| reading(cells[a]).total_cmp(&reading(cells[b])));
+        };
+        let at = cells[from];
+        let score = |cell: (f32, f32)| {
+            let (dx, dy) = (cell.0 - at.0, cell.1 - at.1);
+            let (ahead, aside) = match key {
+                NamedKey::ArrowLeft => (-dx, dy),
+                NamedKey::ArrowRight => (dx, dy),
+                NamedKey::ArrowUp => (-dy, dx),
+                _ => (dy, dx),
+            };
+            (ahead > 0.0).then_some(ahead + 2.0 * aside.abs())
+        };
+        (0..cells.len())
+            .filter(|&index| index != from)
+            .filter_map(|index| score(cells[index]).map(|score| (index, score)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(index, _)| index)
     }
 
     fn rows(&self) -> Vec<Range<usize>> {
@@ -404,6 +477,12 @@ impl Grid {
 
     // The left edge and top of the tile of `index`.
     fn slot(&self, index: usize) -> (f32, f32) {
+        if let Some(cell) = self.cells.as_ref().and_then(|cells| cells.get(index)) {
+            return (
+                self.padding + cell.0 * self.tile.0,
+                self.padding + cell.1 * self.tile.1,
+            );
+        }
         self.rows
             .iter()
             .find(|(items, _)| items.contains(&index))
@@ -452,6 +531,141 @@ impl Grid {
                 })
         })
     }
+}
+
+// Rows first, then columns: the order Finder reads a free arrangement in.
+fn reading(cell: (f32, f32)) -> f32 {
+    cell.1 * 1e4 + cell.0
+}
+
+// The whole cells a tile at `tile` overlaps, those less than a cell away both ways: one or two each way.
+fn covered(tile: (f32, f32)) -> impl Iterator<Item = (i32, i32)> {
+    let span = |at: f32| {
+        let first = at.floor() as i32;
+        first..=first + i32::from(at.fract() != 0.0)
+    };
+    span(tile.0).flat_map(move |x| span(tile.1).map(move |y| (x, y)))
+}
+
+fn taken(tiles: impl IntoIterator<Item = (f32, f32)>) -> HashSet<(i32, i32)> {
+    tiles.into_iter().flat_map(covered).collect()
+}
+
+// Every item's cell: its own position, or for an item without one the next cell in reading order,
+// `columns` wide, that no tile overlaps, where Finder puts a new item.
+fn placed(positions: &[Option<(f32, f32)>], count: usize, columns: usize) -> Vec<(f32, f32)> {
+    let columns = columns.max(1);
+    let mut taken = taken(positions.iter().flatten().copied());
+    let mut next = 0;
+    (0..count)
+        .map(|index| {
+            if let Some(cell) = positions.get(index).copied().flatten() {
+                return cell;
+            }
+            let cell = loop {
+                let cell = ((next % columns) as i32, (next / columns) as i32);
+                next += 1;
+                if !taken.contains(&cell) {
+                    break cell;
+                }
+            };
+            taken.insert(cell);
+            (cell.0 as f32, cell.1 as f32)
+        })
+        .collect()
+}
+
+// The whole cell nearest `at` that no tile in `taken` overlaps, never left of column 0 or above row 0,
+// as Finder's snap to grid places a dropped item; distances are in points, by the grid's `pitch`.
+fn nearest_free_cell(at: (f32, f32), taken: &HashSet<(i32, i32)>, pitch: (f32, f32)) -> (i32, i32) {
+    let start = (at.0.round().max(0.0) as i32, at.1.round().max(0.0) as i32);
+    // Ties go to the same row, then left, as Finder's Clean Up moved f.txt off e.txt.
+    let key = |cell: (i32, i32)| {
+        let (dx, dy) = (cell.0 as f32 - at.0, cell.1 as f32 - at.1);
+        (
+            (dx * pitch.0).powi(2) + (dy * pitch.1).powi(2),
+            dy.abs(),
+            cell.0 as f32,
+        )
+    };
+    let mut best: Option<(i32, i32)> = None;
+    for ring in 0i32.. {
+        // A ring's cells are at least `ring - 0.5` cells away one way: past the best, nothing nearer.
+        let near = (ring as f32 - 0.5).max(0.0) * pitch.0.min(pitch.1);
+        if best.is_some_and(|best| near * near > key(best).0) {
+            break;
+        }
+        let edges = (-ring..=ring)
+            .flat_map(|dx| [(dx, -ring), (dx, ring)])
+            .chain((1 - ring..ring).flat_map(|dy| [(-ring, dy), (ring, dy)]));
+        for cell in edges.map(|(dx, dy)| (start.0 + dx, start.1 + dy)) {
+            let free = cell.0 >= 0 && cell.1 >= 0 && !taken.contains(&cell);
+            if free && best.is_none_or(|best| key(cell) < key(best)) {
+                best = Some(cell);
+            }
+        }
+    }
+    best.expect("an unbounded grid always has a free cell")
+}
+
+/// Finder's Clean Up of a free arrangement: in reading order, each position (in grid cells, as
+/// [`CollectionView::free_positions`] takes them) goes to its nearest whole cell no other item holds,
+/// distances weighed by the grid's `pitch` in points.
+pub fn clean_up(positions: &[(f32, f32)], pitch: (f32, f32)) -> Vec<(f32, f32)> {
+    let mut order: Vec<usize> = (0..positions.len()).collect();
+    order.sort_by(|&a, &b| reading(positions[a]).total_cmp(&reading(positions[b])));
+    let mut cleaned = positions.to_vec();
+    let mut taken = HashSet::new();
+    for index in order {
+        let cell = nearest_free_cell(positions[index], &taken, pitch);
+        taken.insert(cell);
+        cleaned[index] = (cell.0 as f32, cell.1 as f32);
+    }
+    cleaned
+}
+
+// The dragged items moved by `delta` cells, kept right of column 0, below row 0 and within the
+// `columns` that fit; snapping puts each, in reading order, in its nearest free cell.
+// shortcut: the view scrolls one way only, so a move stops at the last column; Finder scrolls sideways.
+fn moved(
+    cells: &[(f32, f32)],
+    dragged: &[usize],
+    delta: (f32, f32),
+    snaps: bool,
+    columns: usize,
+    pitch: (f32, f32),
+) -> Vec<(f32, f32)> {
+    let span = |axis: fn(&(f32, f32)) -> f32| {
+        let values = dragged.iter().map(|&index| axis(&cells[index]));
+        (
+            values.clone().fold(f32::MAX, f32::min),
+            values.fold(f32::MIN, f32::max),
+        )
+    };
+    let ((left, right), (top, _)) = (span(|cell| cell.0), span(|cell| cell.1));
+    let delta = (
+        delta.0.min(columns.max(1) as f32 - 1.0 - right).max(-left),
+        delta.1.max(-top),
+    );
+    let mut next = cells.to_vec();
+    let mut taken = taken(
+        (0..cells.len())
+            .filter(|index| !dragged.contains(index))
+            .map(|index| cells[index]),
+    );
+    let mut order = dragged.to_vec();
+    order.sort_by(|&a, &b| reading(cells[a]).total_cmp(&reading(cells[b])));
+    for index in order {
+        let to = (cells[index].0 + delta.0, cells[index].1 + delta.1);
+        next[index] = if snaps {
+            let cell = nearest_free_cell(to, &taken, pitch);
+            taken.insert(cell);
+            (cell.0 as f32, cell.1 as f32)
+        } else {
+            to
+        };
+    }
+    next
 }
 
 // The tiles wrapped in rows, each section under its header; torin 0.5.3 adds a wrapping node's extra
@@ -548,11 +762,27 @@ impl Component for CollectionView {
         let mut drag_start = use_state(|| None::<(CursorPoint, Vec<usize>)>);
         let mut drop_target = use_state(|| None::<usize>);
         let mut origin = use_state(|| (0.0f32, 0.0f32));
-        let dropped = use_hook(|| Rc::new(RefCell::new((None::<usize>, Vec::<PathBuf>::new()))));
+        let dropped = use_hook(|| {
+            Rc::new(RefCell::new((
+                None::<usize>,
+                Vec::<PathBuf>::new(),
+                CursorPoint::default(),
+            )))
+        });
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
         let section_starts: Vec<usize> = self.sections.iter().map(|(start, _)| *start).collect();
-        let grid = Grid::new(&style, *width.read(), self.items.len(), &section_starts);
-        let (band_grid, key_grid) = (grid.clone(), grid.clone());
+        let free = self.free.clone();
+        let grid = Grid::new(
+            &style,
+            *width.read(),
+            self.items.len(),
+            &section_starts,
+            free.as_ref().map(|(positions, _)| &positions[..]),
+        );
+        // The items of a drag that left this view and where it started, to tell its drop back here.
+        let in_flight = use_hook(|| Rc::new(RefCell::new(None::<Flight>)));
+        let (band_grid, key_grid, placed_grid) = (grid.clone(), grid.clone(), grid.clone());
+        let (flying, snaps) = (in_flight.clone(), self.snaps_to_grid);
         let draggable = self.draggable.clone();
         let kit = KitSender::get();
         let destination = self.drop_destination.clone();
@@ -561,6 +791,7 @@ impl Component for CollectionView {
             let grid = grid.clone();
             let accepts = destination.as_ref().map(|(accepts, _)| accepts.clone());
             let count = self.items.len();
+            let flight = in_flight.clone();
             Rc::new(move |cursor: CursorPoint| {
                 let (left, top) = *origin.peek();
                 let (_, offset): (i32, i32) = controller.into();
@@ -568,12 +799,40 @@ impl Component for CollectionView {
                 let inside =
                     (0.0..*width.peek()).contains(&x) && (0.0..*viewport.peek()).contains(&y);
                 let y = y - offset as f32 - insets.top;
+                // The topmost item takes the point: in a free arrangement tiles may overlap.
                 inside
-                    .then(|| grid.hits((x, y, x, y), count).next())
+                    .then(|| grid.hits((x, y, x, y), count).last())
                     .flatten()
                     .filter(|&index| accepts.as_ref().is_some_and(|accepts| accepts.call(index)))
+                    // Finder neither highlights nor springs open the items being dragged.
+                    .filter(|index| {
+                        !flight
+                            .borrow()
+                            .as_ref()
+                            .is_some_and(|(dragged, ..)| dragged.contains(index))
+                    })
             })
         };
+        // Once some item has a position, one without keeps the cell it first gets, as Finder places a
+        // new file; with none placed yet the view stays a reading-order layout and stores nothing.
+        let unplaced = use_reactive(
+            &free
+                .as_ref()
+                .filter(|(positions, _)| {
+                    *width.peek() > 0.0
+                        && positions.iter().any(Option::is_some)
+                        && (positions.len() < self.items.len() || positions.contains(&None))
+                })
+                .and(grid.cells.clone()),
+        );
+        let recorded = free.as_ref().map(|(_, on_move)| on_move.clone());
+        let record = use_hook(|| Rc::new(RefCell::new(None)));
+        *record.borrow_mut() = recorded;
+        use_side_effect(move || {
+            if let (Some(cells), Some(on_move)) = (&*unplaced.read(), &*record.borrow()) {
+                on_move.call(cells.to_vec());
+            }
+        });
         let edited_span = use_reactive(
             &self
                 .editing
@@ -603,6 +862,7 @@ impl Component for CollectionView {
         let tiles = self.items.iter().enumerate().map(|(index, (icon, name))| {
             let is_selected = chosen.contains(&index);
             let dragging = self.draggable.is_some();
+            let cancelled = in_flight.clone();
             let editor = editing
                 .as_ref()
                 .filter(|(at, _)| *at == index)
@@ -629,6 +889,8 @@ impl Component for CollectionView {
                                 selection.set(select(&current, index, held));
                             }
                             cursor.set(Some(index));
+                            // A drag that ended outside the view never dropped here.
+                            cancelled.borrow_mut().take();
                             if dragging {
                                 let dragged = selection
                                     .map_or_else(|| vec![index], |chosen| chosen.peek().clone());
@@ -698,12 +960,20 @@ impl Component for CollectionView {
                 }
             })
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                let flight = &flying;
                 let pressed = drag_start.peek().clone();
                 if let Some((start, dragged)) = pressed {
                     if (event.global_location() - start).length() as f32 > DRAG.threshold {
                         drag_start.set(None);
                         if let Some(payload) = draggable.as_ref().filter(|_| !dragged.is_empty()) {
-                            kit.send(StartDrag(payload.call(dragged)));
+                            let payload = payload.call(dragged.clone());
+                            let mut paths = match &payload {
+                                DragPayload::Files(paths) => paths.clone(),
+                                _ => Vec::new(),
+                            };
+                            paths.sort();
+                            *flight.borrow_mut() = Some((dragged, start, paths));
+                            kit.send(StartDrag(payload));
                         }
                     }
                     return;
@@ -801,7 +1071,11 @@ impl Component for CollectionView {
                             .peek()
                             .filter(|at| current.contains(at))
                             .or(current.last().copied());
-                        grid_step(from, &key_grid.rows(), *key).map(|next| {
+                        let step = match key_grid.cells {
+                            Some(_) => key_grid.free_step(from, *key),
+                            None => grid_step(from, &key_grid.rows(), *key),
+                        };
+                        step.map(|next| {
                             if event.modifiers.contains(Modifiers::SHIFT) {
                                 (select(&current, next, Modifiers::SHIFT), next)
                             } else {
@@ -832,7 +1106,19 @@ impl Component for CollectionView {
                     controller.reveal_y(top, bottom + cleared);
                 }
             })
-            .children(sectioned(tiles.collect(), &self.sections, &style))
+            .children(match &placed_grid.cells {
+                Some(_) => tiles
+                    .enumerate()
+                    .map(|(index, tile)| {
+                        let (left, top) = placed_grid.slot(index);
+                        rect()
+                            .position(Position::new_absolute().left(left).top(top))
+                            .child(tile)
+                            .into_element()
+                    })
+                    .collect(),
+                None => sectioned(tiles.collect(), &self.sections, &style),
+            })
             .maybe_child(band_area.map(|(left, top, right, bottom)| {
                 rect()
                     .position(Position::new_absolute().left(left).top(top))
@@ -851,7 +1137,9 @@ impl Component for CollectionView {
             })
             .map(destination, |root, (_, action)| {
                 let (over, dropping, left) = (hovered.clone(), dropped.clone(), dropped);
-                let springs = hovers.clone();
+                let (landed, free_drop, drop_grid) =
+                    (in_flight.clone(), free.clone(), grid.clone());
+                let (springs, sprung) = (hovers.clone(), in_flight.clone());
                 root.on_global_file_hover(move |event: Event<FileEventData>| {
                     let target = over(event.cursor);
                     if target == *drop_target.peek() {
@@ -859,7 +1147,7 @@ impl Component for CollectionView {
                     }
                     drop_target.set(target);
                     hovers.set(hovers.get() + 1);
-                    let (hover, hovers) = (hovers.get(), hovers.clone());
+                    let (hover, hovers, sprung) = (hovers.get(), hovers.clone(), sprung.clone());
                     if let (Some(index), Some(primary)) = (target, primary.clone()) {
                         Timers::get().after(
                             Duration::from_millis(DRAG.spring_delay_ms as u64),
@@ -867,6 +1155,8 @@ impl Component for CollectionView {
                                 if hovers.get() == hover {
                                     let mut drop_target = drop_target;
                                     drop_target.set(None);
+                                    // The view may show another folder now: a drop is no longer a move.
+                                    sprung.borrow_mut().take();
                                     primary.call(vec![index]);
                                 }
                             },
@@ -877,6 +1167,7 @@ impl Component for CollectionView {
                     let mut dropped = dropping.borrow_mut();
                     dropped.0 = hovered(event.cursor);
                     dropped.1.extend(event.file_paths.iter().cloned());
+                    dropped.2 = event.cursor;
                 })
                 // Each dropped file comes as its own event; the hover's end after them closes the drop.
                 .on_global_file_hover_cancelled(move |_| {
@@ -884,9 +1175,28 @@ impl Component for CollectionView {
                     if drop_target.peek().is_some() {
                         drop_target.set(None);
                     }
-                    let (target, paths) = std::mem::take(&mut *left.borrow_mut());
-                    if !paths.is_empty() {
-                        action.call((paths, target));
+                    let (target, paths, at) = std::mem::take(&mut *left.borrow_mut());
+                    let flight = landed.borrow_mut().take();
+                    if paths.is_empty() {
+                        return;
+                    }
+                    let mut sorted = paths.clone();
+                    sorted.sort();
+                    // This view's own drag dropped on space or on its own items moves them on the
+                    // canvas; with ⌥ it copies them, as Finder's.
+                    let option = crate::platform::modifier_flags().contains(Modifiers::ALT);
+                    match (flight, &free_drop, &drop_grid.cells) {
+                        (Some((dragged, start, sent)), Some((_, on_move)), Some(cells))
+                            if target.is_none() && !option && sent == sorted =>
+                        {
+                            let delta = (
+                                (at.x - start.x) as f32 / drop_grid.tile.0,
+                                (at.y - start.y) as f32 / drop_grid.tile.1,
+                            );
+                            let (columns, pitch) = (drop_grid.columns, drop_grid.tile);
+                            on_move.call(moved(cells, &dragged, delta, snaps, columns, pitch));
+                        }
+                        _ => action.call((paths, target)),
                     }
                 })
             })
@@ -1110,6 +1420,8 @@ mod tests {
             label_inset: 4.0,
             label_height: 32.0,
             rows: Rc::new(vec![(0..5, 10.0), (5..7, 122.0)]),
+            cells: None,
+            columns: 5,
             height: 244.0,
         };
         let across_first_icons: Vec<usize> = grid.hits((20.0, 20.0, 150.0, 30.0), 7).collect();
@@ -1118,6 +1430,116 @@ mod tests {
         assert!(between_tiles.is_empty());
         let second_row: Vec<usize> = grid.hits((40.0, 130.0, 50.0, 140.0), 7).collect();
         assert_eq!(second_row, [5]);
+    }
+
+    #[test]
+    fn unplaced_items_take_the_next_cells_no_tile_overlaps_in_reading_order() {
+        assert_eq!(placed(&[], 3, 2), [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)]);
+        assert_eq!(
+            placed(&[None, Some((0.0, 0.0)), None], 3, 4),
+            [(1.0, 0.0), (0.0, 0.0), (2.0, 0.0)]
+        );
+        // A tile half a cell over blocks both cells it touches.
+        assert_eq!(
+            placed(&[Some((0.5, 0.0)), None], 2, 4),
+            [(0.5, 0.0), (2.0, 0.0)]
+        );
+        assert_eq!(covered((1.0, 2.0)).collect::<Vec<_>>(), [(1, 2)]);
+        assert_eq!(covered((0.5, 1.0)).count(), 2);
+    }
+
+    #[test]
+    fn snapping_takes_the_nearest_free_cell_by_points() {
+        let square = (1.0, 1.0);
+        assert_eq!(nearest_free_cell((1.3, 0.2), &taken([]), square), (1, 0));
+        assert_eq!(
+            nearest_free_cell((1.3, 0.2), &taken([(1.0, 0.0)]), square),
+            (2, 0)
+        );
+        assert_eq!(nearest_free_cell((-2.0, -1.0), &taken([]), square), (0, 0));
+        // A tie goes to the same row, then left.
+        assert_eq!(
+            nearest_free_cell((1.0, 1.0), &taken([(1.0, 1.0)]), square),
+            (0, 1)
+        );
+        // Finder's rows are taller than its columns are wide: the cell beside can be nearer.
+        let blocked = taken([(1.0, 0.0)]);
+        assert_eq!(nearest_free_cell((1.0, 0.1), &blocked, square), (1, 1));
+        assert_eq!(
+            nearest_free_cell((1.0, 0.1), &blocked, (126.0, 158.0)),
+            (0, 0)
+        );
+        // A cell two rings out can be nearer than a ring's corner.
+        let ring = taken([(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (1.0, 1.0), (2.0, 1.0)]);
+        assert_eq!(nearest_free_cell((1.49, 0.0), &ring, square), (3, 0));
+    }
+
+    #[test]
+    fn clean_up_moves_each_item_to_its_nearest_free_cell_in_reading_order() {
+        let pitch = (126.0, 158.0);
+        assert_eq!(
+            clean_up(&[(0.4, 0.2), (2.6, 0.1)], pitch),
+            [(0.0, 0.0), (3.0, 0.0)]
+        );
+        assert_eq!(
+            clean_up(&[(1.0, 1.0), (1.0, 1.0)], pitch),
+            [(1.0, 1.0), (0.0, 1.0)]
+        );
+    }
+
+    #[test]
+    fn a_free_move_keeps_offsets_inside_the_grid_or_snaps_to_free_cells() {
+        let cells = [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)];
+        let pitch = (1.0, 1.0);
+        assert_eq!(
+            moved(&cells, &[0], (1.5, 0.25), false, 4, pitch),
+            [(1.5, 0.25), (1.0, 0.0), (2.0, 0.0)]
+        );
+        assert_eq!(
+            moved(&cells, &[0], (1.4, 0.0), true, 4, pitch),
+            [(1.0, 1.0), (1.0, 0.0), (2.0, 0.0)]
+        );
+        // The group stops at the edges: column 0, row 0 and the last column that fits.
+        assert_eq!(
+            moved(&cells, &[0, 1], (-1.0, -2.0), false, 4, pitch),
+            [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]
+        );
+        assert_eq!(
+            moved(&cells, &[1, 2], (5.0, 1.0), false, 4, pitch),
+            [(0.0, 0.0), (2.0, 1.0), (3.0, 1.0)]
+        );
+        // Dragged items leave their own cells free for each other.
+        assert_eq!(
+            moved(&cells, &[0, 1], (1.0, 0.0), true, 4, pitch),
+            [(1.0, 0.0), (3.0, 0.0), (2.0, 0.0)]
+        );
+    }
+
+    #[test]
+    fn free_tiles_hit_topmost_first_and_arrows_step_toward_the_nearest() {
+        let grid = |cells: Vec<(f32, f32)>| Grid {
+            padding: 10.0,
+            tile: (112.0, 112.0),
+            icon_box: 70.0,
+            label_top: 73.0,
+            label_inset: 4.0,
+            label_height: 32.0,
+            rows: Rc::new(Vec::new()),
+            cells: Some(Rc::new(cells)),
+            columns: 5,
+            height: 244.0,
+        };
+        let overlapping = grid(vec![(1.0, 0.0), (1.0, 0.0), (0.0, 1.0)]);
+        assert_eq!(
+            overlapping.hits((160.0, 40.0, 160.0, 40.0), 3).last(),
+            Some(1)
+        );
+        let scattered = grid(vec![(0.0, 0.0), (2.0, 0.0), (1.0, 1.0), (2.2, 1.1)]);
+        assert_eq!(scattered.free_step(None, NamedKey::ArrowRight), Some(0));
+        assert_eq!(scattered.free_step(Some(0), NamedKey::ArrowRight), Some(1));
+        assert_eq!(scattered.free_step(Some(0), NamedKey::ArrowDown), Some(2));
+        assert_eq!(scattered.free_step(Some(1), NamedKey::ArrowLeft), Some(0));
+        assert_eq!(scattered.free_step(Some(0), NamedKey::ArrowUp), None);
     }
 
     #[test]

@@ -582,6 +582,8 @@ CollectionView::new("Documents")
 | `.context_menu(\|items: Vec<usize>\| menu, on_activate)` | SwiftUI's `contextMenu(forSelectionType:menu:)`: a secondary click builds the menu for the selection, for the clicked item alone when it is not selected, or for no items on empty space; `on_activate` gets the chosen id |
 | `.draggable(\|items: Vec<usize>\| payload)` | SwiftUI's `draggable(_:)`: a press on an item that moves past `DRAG.threshold` (8) starts a [system drag](05-controls.md#drag-source) of the [`DragPayload`](05-controls.md#drag-source) made from the selection, or from that item alone without `.selection` |
 | `.drop_destination(\|index\| accepts, \|(paths, index)\| ..)` | SwiftUI's `dropDestination(for:action:)`: files dropped on the view reach the closure with the item under the pointer when `accepts` takes it, or `None` |
+| `.free_positions(positions, \|positions\| ..)` | Finder's free arrangement (Sort By None): each item's tile at its position in grid cells, `(column, row)` as `f32`; see below |
+| `.snaps_to_grid(true)` | In a free arrangement a moved item lands in the nearest free cell, as Finder's «Snap to Grid» |
 
 1. A press on an icon or a name selects as in [`Table`](#table), on the way
    down. A plain press on an item already selected writes nothing.
@@ -617,6 +619,23 @@ CollectionView::new("Documents")
    Finder's spring-loaded folders. Each dropped file comes as its own Freya
    event; the view gathers them and calls the closure once when the hover
    ends. The closure reads `platform::modifier_flags()` for the keys held.
+9. With `.free_positions` the tiles stand where their positions put them, and
+   may overlap; the topmost (the last) takes a click. An item without a
+   position takes the next cell in reading order that no tile overlaps, as
+   Finder places a new file; once any item has a position the closure gets
+   the new one's, so a resize moves nothing. Dragging the view's own items onto
+   space or onto themselves moves them by the pointer's offset, and the
+   closure gets every item's position; the dragged items are no drop target
+   and do not spring. ⌥ drops them as usual (Finder copies). With
+   `.snaps_to_grid` each moved item, in reading order, takes the free cell
+   nearest in points (Finder's rows are taller than its columns are wide).
+   Arrows step to the nearest tile that way. Positions are in cells because
+   Finder keeps them so: at 56 pt icons its tiles keep their cells, gaps
+   included, at the new pitch (measured on macOS 27.2).
+   `views::collection::clean_up(positions, pitch)` is Finder's Clean Up:
+   each position, in reading order, to its nearest free whole cell.
+   Sections are ignored. A move stops at the last column that fits: the view
+   scrolls one way, where Finder's scrolls sideways too.
 
 ### `FieldEditor`
 
