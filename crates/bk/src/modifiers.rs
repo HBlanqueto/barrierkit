@@ -343,6 +343,8 @@ impl Component for SafeAreaBar {
                 rect()
                     .position(position)
                     .width(Size::fill())
+                    // Freya gives an enter or a press to one node, the highest layer's first; the bar floats over the content, so it takes the pointer there.
+                    .layer(crate::scroll::THUMB_LAYER)
                     .on_sized(move |event: Event<SizedEventData>| {
                         height.set_if_modified(event.area.height())
                     })
