@@ -26,16 +26,17 @@ use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSApplicationActivationPolicy, NSAutoresizingMaskOptions, NSBackingStoreType,
     NSColor, NSEvent, NSEventModifierFlags, NSEventType, NSLayoutAttribute, NSSplitViewController,
-    NSTitlebarAccessoryViewController, NSTitlebarSeparatorStyle, NSToolbar, NSToolbarDisplayMode,
-    NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate,
-    NSWindowOrderingMode, NSWindowStyleMask, NSWindowTitleVisibility, NSWindowToolbarStyle,
+    NSSplitViewItemAccessoryViewController, NSTitlebarAccessoryViewController,
+    NSTitlebarSeparatorStyle, NSToolbar, NSToolbarDisplayMode, NSView, NSWindow, NSWindowButton,
+    NSWindowCollectionBehavior, NSWindowDelegate, NSWindowOrderingMode, NSWindowStyleMask,
+    NSWindowTitleVisibility, NSWindowToolbarStyle,
 };
 use objc2_core_foundation::{
     CFFileDescriptor, CFFileDescriptorContext, CFRunLoop, CGSize, kCFRunLoopCommonModes,
 };
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceSRGB};
 use objc2_foundation::{
-    NSLocale, NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSString,
+    NSEdgeInsets, NSLocale, NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSString,
 };
 use objc2_metal::{
     MTLCommandBuffer, MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLDrawable,
@@ -51,7 +52,7 @@ use super::timer::{Wake, WakeQueue};
 use super::window::{
     OpenUtility, WindowCommand, WindowControls, WindowOptions, WindowStyle, below_bar,
 };
-use super::window_style::{Bar as TitlebarBar, ScrollEdgeEffectStyle};
+use super::window_style::{Bar as TitlebarBar, Edge, ScrollEdgeEffectStyle};
 use super::{EditShortcut, RunError, Sent, calloop::ping::Ping};
 use crate::platform::macos::blur::PlacedGlass;
 
@@ -162,7 +163,7 @@ pub(crate) use system::appearance;
 
 use blur::Pocket;
 use popups::PopupState;
-use view::{BarView, ChromeView, ContentView, Glass, Toplevel, WindowDelegate};
+use view::{BarView, ChromeView, ContentView, Glass, HostScroll, Toplevel, WindowDelegate};
 
 thread_local! {
     static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
@@ -228,6 +229,14 @@ struct Bar {
     pocket: Option<Pocket>,
 }
 
+// From macOS 26.1 the content view is the fixed document of a scroll view in a split item, so AppKit draws the scroll pockets
+// of the bars over it as over Finder's: the title bar's under a top bar, the item's bottom accessory's under a bottom one (chapter 15).
+struct ScrollHost {
+    split: Retained<NSSplitViewController>,
+    scroll: Retained<HostScroll>,
+    bottom: Option<(Retained<NSSplitViewItemAccessoryViewController>, u32)>,
+}
+
 // A pane is AppKit's own split item, above the content view when the kit draws its contents in a chrome, removed when the kit stops publishing it.
 fn place_pane(
     mtm: MainThreadMarker,
@@ -272,6 +281,7 @@ struct Window {
     view: Retained<ContentView>,
     // The content view's parent, which also holds the native panes and the chromes.
     container: Option<Retained<NSView>>,
+    host: Option<ScrollHost>,
     bar: Option<Bar>,
     sidebar: Option<Retained<NSSplitViewController>>,
     inspector: Option<Retained<NSSplitViewController>>,
@@ -356,6 +366,58 @@ impl ChromeLayer {
 }
 
 impl Window {
+    fn content_root(&self) -> Retained<NSView> {
+        self.host.as_ref().map_or_else(
+            || Retained::into_super(self.view.clone()),
+            |host| host.split.view(),
+        )
+    }
+
+    // The title bar's pocket covers the title bar, so only a top bar of its height and at the window's top takes it; in full screen the title bar is another window's.
+    fn takes_pocket(&self, edge: Edge, (y, depth): (i32, u32)) -> bool {
+        let Some(container) = self.container.as_ref().filter(|_| self.host.is_some()) else {
+            return false;
+        };
+        let height = container.bounds().size.height;
+        match edge {
+            Edge::Top => {
+                let titlebar = height - self.window.contentLayoutRect().size.height;
+                y == 0
+                    && (f64::from(depth) - titlebar).abs() < 1.0
+                    && !self
+                        .window
+                        .styleMask()
+                        .contains(NSWindowStyleMask::FullScreen)
+            }
+            Edge::Bottom => (f64::from(y) + f64::from(depth) - height).abs() < 1.0,
+        }
+    }
+
+    fn set_pockets(&mut self, mtm: MainThreadMarker, top: u32, bottom: Option<u32>) {
+        let Some(host) = &mut self.host else {
+            return;
+        };
+        host.scroll.setContentInsets(NSEdgeInsets {
+            top: f64::from(top),
+            left: 0.0,
+            bottom: f64::from(bottom.unwrap_or(0)),
+            right: 0.0,
+        });
+        if host.bottom.as_ref().map(|(_, depth)| *depth) == bottom {
+            return;
+        }
+        if let Some((old, _)) = host.bottom.take() {
+            old.removeFromParentViewController();
+        }
+        host.bottom = bottom
+            .and_then(|depth| Some((blur::hard_accessory(mtm, depth)?, depth)))
+            .inspect(|(accessory, _)| {
+                if let Some(item) = host.split.splitViewItems().firstObject() {
+                    item.addBottomAlignedAccessoryViewController(accessory);
+                }
+            });
+    }
+
     fn new_bar(&self, mtm: MainThreadMarker, windowed: bool) -> Option<Bar> {
         self.window.toolbar()?;
         // Beside the lights an `.expanded` window gives an accessory only 32 high, so its toolbar row rides as a row of its own below AppKit's strip.
@@ -475,6 +537,7 @@ impl Window {
     }
 
     fn place_pocket(&mut self) {
+        let root = self.content_root();
         let (Some(bar), Some(container), Some(controls)) =
             (self.bar.as_mut(), &self.container, &self.controls)
         else {
@@ -501,7 +564,7 @@ impl Window {
         // SAFETY: the view is alive; its parent is only checked, never kept.
         if unsafe { pocket.capture.superview() }.is_none() {
             let split = self.sidebar.as_ref().map(|split| split.view());
-            let floor: &NSView = split.as_deref().unwrap_or(&self.view);
+            let floor: &NSView = split.as_deref().unwrap_or(&root);
             container.addSubview_positioned_relativeTo(
                 &pocket.capture,
                 NSWindowOrderingMode::Above,
@@ -897,7 +960,19 @@ impl Runtime {
             NSAutoresizingMaskOptions::ViewWidthSizable
                 | NSAutoresizingMaskOptions::ViewHeightSizable,
         );
-        container.addSubview(&view);
+        let scroll_host =
+            titled
+                .then(|| blur::host(self.mtm, &view))
+                .flatten()
+                .map(|(split, scroll)| ScrollHost {
+                    split,
+                    scroll,
+                    bottom: None,
+                });
+        match &scroll_host {
+            Some(host) => container.addSubview(&host.split.view()),
+            None => container.addSubview(&view),
+        }
         window.setContentView(Some(&container));
         self.follow_scheme(&window);
         // The kit's Window menu lists its windows itself; AppKit would list each one twice.
@@ -953,6 +1028,7 @@ impl Runtime {
             link: frame_link(&window, &view),
             view,
             container: Some(container),
+            host: scroll_host,
             sidebar: None,
             inspector: None,
             chromes: Vec::new(),
@@ -1146,6 +1222,12 @@ impl Runtime {
     fn show_system_bar(&mut self, id: u64) {
         let mtm = self.mtm;
         if let Some(window) = self.window(id) {
+            // The toolbar sets the title bar's height, which decides whether a top bar takes its pocket: the next draw builds the chromes again.
+            if window.host.is_some() {
+                window.chromes.drain(..).for_each(ChromeLayer::remove);
+                window.needs_redraw = true;
+                return;
+            }
             let shown = window.chromes.iter().any(|chrome| chrome.wanted.titlebar);
             window.show_system_bar(mtm, shown);
             window.place_bar();
@@ -1235,6 +1317,10 @@ impl Runtime {
                     ctdesign::CORNER_WINDOW.fitted
                 };
                 window.layer.setCornerRadius(f64::from(radius));
+            }
+            // A top bar takes the title bar's pocket in a window and the split's hard edge in full screen, so its chrome is built again.
+            if window.host.is_some() {
+                window.chromes.drain(..).for_each(ChromeLayer::remove);
             }
             window.needs_redraw = true;
         }
@@ -1441,12 +1527,22 @@ impl Runtime {
             return;
         }
         window.chromes.drain(..).for_each(ChromeLayer::remove);
+        let (mut top_pocket, mut bottom_pocket) = (0, None);
         for wanted in wanted {
             let (x, y) = wanted.placement.origin;
             let (width, strip) = wanted.placement.size;
             let mut effects = Vec::new();
             let mut hard_edge = None;
-            if let Some(edge) = wanted.requests.scroll_edge {
+            let pocket = wanted.requests.scroll_edge.filter(|edge| {
+                edge.style == ScrollEdgeEffectStyle::Hard
+                    && window.takes_pocket(edge.edge, (y, edge.depth))
+            });
+            match pocket.map(|edge| (edge.edge, edge.depth)) {
+                Some((Edge::Top, depth)) => top_pocket = depth,
+                Some((Edge::Bottom, depth)) => bottom_pocket = Some(depth),
+                None => {}
+            }
+            if let Some(edge) = wanted.requests.scroll_edge.filter(|_| pocket.is_none()) {
                 let rect = blur::frame(
                     blur::edge_rect(edge.edge, (x, y), (width, strip), edge.depth),
                     height,
@@ -1529,8 +1625,15 @@ impl Runtime {
                 _edge: hard_edge,
             });
         }
-        let system_bar = window.chromes.iter().any(|chrome| chrome.wanted.titlebar);
+        window.set_pockets(mtm, top_pocket, bottom_pocket);
+        let system_bar =
+            top_pocket > 0 || window.chromes.iter().any(|chrome| chrome.wanted.titlebar);
         window.show_system_bar(mtm, system_bar);
+        if top_pocket > 0 {
+            window
+                .window
+                .setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
+        }
         window.place_bar();
         window.needs_redraw = true;
     }
@@ -1592,6 +1695,7 @@ impl Runtime {
                 continue;
             };
             window.needs_redraw = true;
+            let root = window.content_root();
             let panes = [
                 (
                     &mut window.sidebar,
@@ -1602,7 +1706,7 @@ impl Runtime {
                 (&mut window.inspector, panels.inspector, true, true),
             ];
             for (slot, rect, inspector, above) in panes {
-                place_pane(mtm, &container, &window.view, slot, rect, inspector, above);
+                place_pane(mtm, &container, &root, slot, rect, inspector, above);
             }
             window.layer.setOpaque(false);
         }

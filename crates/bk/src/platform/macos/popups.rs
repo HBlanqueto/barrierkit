@@ -353,6 +353,7 @@ impl Runtime {
             app,
             controls: None,
             container: None,
+            host: None,
             sidebar: None,
             inspector: None,
             chromes: Vec::new(),

@@ -4,9 +4,9 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSColor, NSGlassEffectViewStyle, NSSplitViewController,
-    NSSplitViewItem, NSSplitViewItemAccessoryViewController, NSView, NSViewController,
-    NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
+    NSAccessibility, NSAutoresizingMaskOptions, NSColor, NSGlassEffectViewStyle,
+    NSSplitViewController, NSSplitViewItem, NSSplitViewItemAccessoryViewController, NSView,
+    NSViewController, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
 };
 use objc2_core_foundation::CFData;
 use objc2_core_graphics::{CGColor, CGDataProvider, CGImage};
@@ -14,7 +14,7 @@ use objc2_foundation::{NSArray, NSNumber, NSObjectProtocol, NSString, ns_string}
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use objc2_quartz_core::{CAGradientLayer, CALayer, CATransaction, kCACornerCurveContinuous};
 
-use super::view::{Effect, Glass, GlassGroup, PaneSplit};
+use super::view::{Effect, Glass, GlassGroup, HostScroll, HostSplit, PaneSplit};
 use crate::platform::backdrop::{Chrome, Effect as Declared, strip_rect};
 use crate::platform::window_style::Edge;
 
@@ -388,17 +388,19 @@ pub(super) fn pane(mtm: MainThreadMarker, inspector: bool) -> Retained<NSSplitVi
         split.addSplitViewItem(&NSSplitViewItem::sidebarWithViewController(
             &empty_controller(mtm),
         ));
-        split.addSplitViewItem(&content);
+        // A collapsed item beside the sidebar keeps AppKit from giving the hosted content its bottom scroll pocket (chapter 15).
+        if AnyClass::get(c"NSScrollEdgeEffectStyle").is_none() {
+            split.addSplitViewItem(&content);
+        }
     }
     split
 }
 
-// Behind a split item's accessory AppKit draws its hard pocket over what lies below, Metal included (chapter 15); None before macOS 26.1.
-pub(super) fn hard_edge(
+// A split item's accessory as tall as a bar, whose hard scroll edge AppKit draws; None before macOS 26.1.
+pub(super) fn hard_accessory(
     mtm: MainThreadMarker,
-    edge: Edge,
     depth: u32,
-) -> Option<Retained<NSSplitViewController>> {
+) -> Option<Retained<NSSplitViewItemAccessoryViewController>> {
     let style_class = AnyClass::get(c"NSScrollEdgeEffectStyle")?;
     // SAFETY: `hardStyle` is a class property of NSScrollEdgeEffectStyle returning a shared instance.
     let hard: Retained<AnyObject> = unsafe { msg_send![style_class, hardStyle] };
@@ -411,6 +413,16 @@ pub(super) fn hard_edge(
     accessory.setAutomaticallyAppliesContentInsets(false);
     // SAFETY: public macOS 26.1 API that objc2-app-kit 0.3 does not bind; the class check above ensures it exists.
     let _: () = unsafe { msg_send![&accessory, setPreferredScrollEdgeEffectStyle: &*hard] };
+    Some(accessory)
+}
+
+// Where the kit's view has no scroll view around it, AppKit draws its hard pocket behind an empty item's accessory over what lies below, Metal included (chapter 15).
+pub(super) fn hard_edge(
+    mtm: MainThreadMarker,
+    edge: Edge,
+    depth: u32,
+) -> Option<Retained<NSSplitViewController>> {
+    let accessory = hard_accessory(mtm, depth)?;
     let item = NSSplitViewItem::splitViewItemWithViewController(&empty_controller(mtm));
     match edge {
         Edge::Top => item.addTopAlignedAccessoryViewController(&accessory),
@@ -418,12 +430,42 @@ pub(super) fn hard_edge(
     }
     let split = NSSplitViewController::new(mtm);
     split.setSplitView(&PaneSplit::new(mtm));
+    split.splitView().setAccessibilityElement(false);
     split.addSplitViewItem(&item);
     // Under Auto Layout the split grows by the title bar's safe area and a top accessory slides below the bar.
     split
         .splitView()
         .setTranslatesAutoresizingMaskIntoConstraints(true);
     Some(split)
+}
+
+// The kit's view as the fixed document of a scroll view in a split item, so AppKit draws macOS 26.1's scroll pockets over it as over Finder's (chapter 15).
+pub(super) fn host(
+    mtm: MainThreadMarker,
+    content: &NSView,
+) -> Option<(Retained<NSSplitViewController>, Retained<HostScroll>)> {
+    AnyClass::get(c"NSScrollEdgeEffectStyle")?;
+    let bounds = NSRect::new(NSPoint::ZERO, content.frame().size);
+    let fill =
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable;
+    let scroll = HostScroll::new(mtm, bounds);
+    scroll.setAutoresizingMask(fill);
+    scroll.setDocumentView(Some(content));
+    let item_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
+    item_view.addSubview(&scroll);
+    let controller = NSViewController::new(mtm);
+    controller.setView(&item_view);
+    let split = NSSplitViewController::new(mtm);
+    split.setSplitView(&HostSplit::new(mtm));
+    split.addSplitViewItem(&NSSplitViewItem::splitViewItemWithViewController(
+        &controller,
+    ));
+    split
+        .splitView()
+        .setTranslatesAutoresizingMaskIntoConstraints(true);
+    split.view().setFrame(bounds);
+    split.view().setAutoresizingMask(fill);
+    Some((split, scroll))
 }
 
 pub(super) fn place_pane(split: &NSSplitViewController, frame: NSRect) {

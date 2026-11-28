@@ -11,13 +11,13 @@ use objc2::{
     AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
 };
 use objc2_app_kit::{
-    NSApplicationPresentationOptions, NSBackingStoreType, NSDragOperation, NSDraggingContext,
-    NSDraggingDestination, NSDraggingInfo, NSDraggingSession, NSDraggingSource, NSEvent,
-    NSEventModifierFlags, NSGlassEffectContainerView, NSGlassEffectView, NSPanel,
-    NSPasteboardTypeFileURL, NSResponder, NSSplitView, NSSplitViewDividerStyle, NSTextInputClient,
-    NSTrackingArea, NSTrackingAreaOptions, NSView, NSViewFrameDidChangeNotification,
-    NSVisualEffectView, NSWindow, NSWindowButton, NSWindowDelegate, NSWindowDidMoveNotification,
-    NSWindowStyleMask,
+    NSAccessibility, NSApplicationPresentationOptions, NSBackingStoreType, NSClipView,
+    NSDragOperation, NSDraggingContext, NSDraggingDestination, NSDraggingInfo, NSDraggingSession,
+    NSDraggingSource, NSEvent, NSEventModifierFlags, NSGlassEffectContainerView, NSGlassEffectView,
+    NSPanel, NSPasteboardTypeFileURL, NSResponder, NSScrollView, NSSplitView,
+    NSSplitViewDividerStyle, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSViewFrameDidChangeNotification, NSVisualEffectView, NSWindow, NSWindowButton,
+    NSWindowDelegate, NSWindowDidMoveNotification, NSWindowStyleMask,
 };
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSNotFound, NSNotification,
@@ -785,10 +785,14 @@ define_class!(
 );
 
 fn kit_view(view: &NSView) -> Option<Retained<ContentView>> {
-    let content = view.window()?.contentView()?;
-    std::iter::once(content.clone())
-        .chain(content.subviews())
-        .find_map(|view| view.downcast::<ContentView>().ok())
+    find_kit_view(view.window()?.contentView()?)
+}
+
+fn find_kit_view(view: Retained<NSView>) -> Option<Retained<ContentView>> {
+    match view.downcast::<ContentView>() {
+        Ok(kit) => Some(kit),
+        Err(view) => view.subviews().into_iter().find_map(find_kit_view),
+    }
 }
 
 impl Glass {
@@ -856,6 +860,93 @@ impl PaneSplit {
         split.setArrangesAllSubviews(false);
         split.setTranslatesAutoresizingMaskIntoConstraints(false);
         split
+    }
+}
+
+define_class!(
+    // The split that hosts the kit's view gives every event over it to that view, as the container did, and none to AppKit's accessories and divider strips.
+    #[unsafe(super(NSSplitView))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "BKHostSplit"]
+    pub(super) struct HostSplit;
+
+    impl HostSplit {
+        #[unsafe(method(hitTest:))]
+        fn hit_test(&self, point: NSPoint) -> *mut NSView {
+            // SAFETY: NSView's own hit test of this split and its subviews.
+            let hit: Option<Retained<NSView>> = unsafe { msg_send![super(self), hitTest: point] };
+            let (Some(hit), Some(kit)) = (hit, kit_view(self)) else {
+                return std::ptr::null_mut();
+            };
+            if hit.isDescendantOf(&kit) {
+                Retained::autorelease_return(hit)
+            } else {
+                Retained::autorelease_return(Retained::into_super(kit))
+            }
+        }
+    }
+);
+
+impl HostSplit {
+    pub(super) fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: NSView's designated initializer, inherited by NSSplitView.
+        let split: Retained<Self> = unsafe { msg_send![super(this), init] };
+        split.setVertical(true);
+        split.setDividerStyle(NSSplitViewDividerStyle::Thin);
+        split.setAccessibilityElement(false);
+        split
+    }
+}
+
+define_class!(
+    // The kit scrolls its own content, so the scroll view that hosts it never takes a wheel event.
+    #[unsafe(super(NSScrollView))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "BKHostScroll"]
+    pub(super) struct HostScroll;
+
+    impl HostScroll {
+        #[unsafe(method(scrollWheel:))]
+        fn scroll_wheel(&self, _: &NSEvent) {}
+    }
+);
+
+impl HostScroll {
+    pub(super) fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: NSScrollView's designated initializer.
+        let scroll: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
+        let clip = PinnedClip::new(mtm);
+        clip.setAccessibilityElement(false);
+        scroll.setContentView(&clip);
+        scroll.setDrawsBackground(false);
+        scroll.setAutomaticallyAdjustsContentInsets(false);
+        scroll.setAccessibilityElement(false);
+        scroll
+    }
+}
+
+define_class!(
+    // The kit's view fills the clip and never moves, so AppKit sees its content under the bars' insets and draws the scroll pockets there.
+    #[unsafe(super(NSClipView))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "BKPinnedClip"]
+    pub(super) struct PinnedClip;
+
+    impl PinnedClip {
+        #[unsafe(method(constrainBoundsRect:))]
+        fn constrain_bounds_rect(&self, proposed: NSRect) -> NSRect {
+            NSRect::new(NSPoint::ZERO, proposed.size)
+        }
+    }
+);
+
+impl PinnedClip {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: NSView's designated initializer, inherited by NSClipView.
+        unsafe { msg_send![super(this), init] }
     }
 }
 
