@@ -166,7 +166,8 @@ and a `PathControl` symbol draw it as Finder does: medium weight, large scale, a
 the whole point size whose large glyph fills their box (13 pt for 21 px). The
 sidebar's eject button draws `eject.fill` at 13 pt regular small in the tertiary
 label color, a section's chevron 11 pt semibold, a pop-up `MenuButton`'s
-indicator 13 pt semibold small and a pull-down's 10.5 pt bold small. All of them
+indicator 13 pt semibold small and a pull-down's 10.5 pt bold small; a
+`PathControl` separates its items with AppKit's own `NSPathLocationArrow`. All of them
 were measured pixel for pixel on Finder's window, and all center the symbol's
 cap-height box (`NSImage.alignmentRect`) in their box, as an `NSImageView` does;
 the kit's glyph in those places is centered the same way with `Symbol::cap_ratio`.

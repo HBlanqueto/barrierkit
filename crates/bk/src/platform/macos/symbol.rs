@@ -41,7 +41,8 @@ pub(super) fn symbol_image(name: &str) -> Option<Retained<NSImage>> {
     NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None)
 }
 
-/// The coverage of the SF symbol `name` on whole device pixels at `backing`, its frame centered.
+/// The coverage of the SF symbol, or else the AppKit image, `name` on whole device pixels at `backing`, its frame
+/// centered.
 pub(crate) fn system_symbol(
     name: &str,
     points: f32,
@@ -60,8 +61,12 @@ pub(crate) fn system_symbol(
     } else {
         NSImageSymbolConfiguration::configurationPreferringMonochrome()
     };
-    let image = symbol_image(name)?
-        .imageWithSymbolConfiguration(&size.configurationByApplyingConfiguration(&layers))?;
+    let image = match symbol_image(name) {
+        Some(symbol) => symbol
+            .imageWithSymbolConfiguration(&size.configurationByApplyingConfiguration(&layers))?,
+        // An AppKit control image, such as NSPathControl's NSPathLocationArrow, keeps its own size.
+        None => NSImage::imageNamed(&NSString::from_str(name))?,
+    };
     let frame = image.size();
     let backing = f64::from(backing);
     let pixels = |points: f64| (points * backing).ceil().max(1.0) as usize;

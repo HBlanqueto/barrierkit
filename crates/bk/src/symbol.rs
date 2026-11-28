@@ -1510,7 +1510,7 @@ type SystemRaster = (ImageHandle, f32);
 const SYSTEM_CACHE_CAPACITY: usize = 512;
 
 type SystemKey = (
-    Symbol,
+    &'static str,
     u32,
     SymbolWeight,
     ImageScale,
@@ -1534,10 +1534,34 @@ fn system_image(
     mode: SymbolRenderingMode,
     color: Rgba,
 ) -> Option<(Element, f32)> {
-    let name = symbol.system_name()?;
+    system_raster(symbol.system_name()?, points, weight, scale, mode, color)
+}
+
+/// NSPathControl's separator as AppKit draws it, `NSPathLocationArrow` at its own size; `None` off macOS.
+pub(crate) fn path_location_arrow(color: Rgba) -> Option<Element> {
+    let monochrome = SymbolRenderingMode::Monochrome;
+    system_raster(
+        "NSPathLocationArrow",
+        0.0,
+        SymbolWeight::Regular,
+        ImageScale::Medium,
+        monochrome,
+        color,
+    )
+    .map(|(image, _)| image)
+}
+
+fn system_raster(
+    name: &'static str,
+    points: f32,
+    weight: SymbolWeight,
+    scale: ImageScale,
+    mode: SymbolRenderingMode,
+    color: Rgba,
+) -> Option<(Element, f32)> {
     let backing = *Platform::get().current_window().scale_factor.read() as f32;
     let key = (
-        symbol,
+        name,
         points.to_bits(),
         weight,
         scale,

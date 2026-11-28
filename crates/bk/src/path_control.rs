@@ -9,7 +9,7 @@ use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::menu::MenuItem;
 use crate::style::with_font;
 use crate::styles::{ControlState, Paints, PathControlStyle, Theme, resolve};
-use crate::symbol::{Image, Symbol, item_symbol, symbol};
+use crate::symbol::{Image, Symbol, item_symbol, path_location_arrow, symbol};
 
 #[derive(Clone, PartialEq)]
 enum ItemIcon {
@@ -152,7 +152,9 @@ impl Component for PathControl {
                     )
                     .into_element();
                 let separator = (index < last).then(|| {
-                    symbol(Symbol::ChevronRight, style.chevron_size, chevron_ink).into_element()
+                    path_location_arrow(chevron_ink).unwrap_or_else(|| {
+                        symbol(Symbol::ChevronRight, style.chevron_size, chevron_ink).into_element()
+                    })
                 });
                 std::iter::once(crumb).chain(separator)
             });
