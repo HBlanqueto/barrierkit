@@ -9,7 +9,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
-use ctdesign::{COLLECTION, DRAG, FOCUS_RING, Font, HAIRLINE};
+/// The grid's tokens, for an app that lays items out on it (a free arrangement's Clean Up By).
+pub use ctdesign::COLLECTION;
+use ctdesign::{DRAG, FOCUS_RING, Font, HAIRLINE};
 
 use crate::context_menu::open_context_menu;
 use crate::drag::{DragPayload, StartDrag};
@@ -814,7 +816,8 @@ impl Component for CollectionView {
             })
         };
         // Once some item has a position, one without keeps the cell it first gets, as Finder places a
-        // new file; with none placed yet the view stays a reading-order layout and stores nothing.
+        // new file. shortcut: with none placed yet the view reflows on resize and stores nothing, where
+        // Finder keeps the first layout; record it too once apps can store every folder they show.
         let unplaced = use_reactive(
             &free
                 .as_ref()
@@ -1110,9 +1113,15 @@ impl Component for CollectionView {
                 Some(_) => tiles
                     .enumerate()
                     .map(|(index, tile)| {
+                        // The grid's padding already offsets its children; `slot` counts it too.
                         let (left, top) = placed_grid.slot(index);
+                        let padding = placed_grid.padding;
                         rect()
-                            .position(Position::new_absolute().left(left).top(top))
+                            .position(
+                                Position::new_absolute()
+                                    .left(left - padding)
+                                    .top(top - padding),
+                            )
                             .child(tile)
                             .into_element()
                     })
