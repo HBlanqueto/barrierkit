@@ -698,6 +698,8 @@ pub(crate) fn use_scroll_bar(
     enabled: bool,
     autohides: bool,
     style: &ScrollViewStyle,
+    // The safe area's bars at the start and end of the axis: the bar runs between them, as Finder's below the toolbar and above the path bar.
+    (start, end): (f32, f32),
 ) -> ScrollBarParts {
     let paints = Paints::current(ControlState::default());
     let ink = |paint: &StateValue<ShapeStyle>| paints.color(paint.resolve(ControlState::default()));
@@ -739,7 +741,7 @@ pub(crate) fn use_scroll_bar(
     } else {
         (style.thumb_width, style.thumb_opacity, 0.0)
     };
-    let track_length = along(*viewport.read()) - 2.0 * edge;
+    let track_length = along(*viewport.read()) - 2.0 * edge - start - end;
     let bar = thumb(
         track_length,
         along(*content.read()) - 2.0 * edge,
@@ -757,7 +759,7 @@ pub(crate) fn use_scroll_bar(
         let click = resolved.scroll_bar_click;
         let (shown, whole) = (along(*viewport.peek()), along(*content.peek()));
         let mut inner = controller.inner;
-        bar_rect(style, horizontal, edge, track_length, breadth)
+        bar_rect(style, horizontal, edge + start, track_length, breadth)
             .background(color(Rgba {
                 a: style.track_opacity,
                 ..ink(&style.track)
@@ -781,10 +783,12 @@ pub(crate) fn use_scroll_bar(
             })
     });
     let thumb = bar.map(|(offset, length)| {
-        bar_rect(style, horizontal, edge + offset, length, breadth).background(color(Rgba {
-            a: opacity * visibility,
-            ..ink(&style.thumb)
-        }))
+        bar_rect(style, horizontal, edge + start + offset, length, breadth).background(color(
+            Rgba {
+                a: opacity * visibility,
+                ..ink(&style.thumb)
+            },
+        ))
     });
     ScrollBarParts {
         reserved,
@@ -813,12 +817,18 @@ impl Component for ScrollView {
         let scrolled = if horizontal { scrolled_x } else { scrolled_y };
         let along = move |(width, height): (f32, f32)| if horizontal { width } else { height };
         let size = |area: Area| (area.width(), area.height());
+        let insets = crate::modifiers::use_safe_area_insets();
         let bars = use_scroll_bar(
             controller,
             horizontal,
             self.scroll_bar,
             self.autohides,
             &style,
+            if horizontal {
+                (0.0, 0.0)
+            } else {
+                (insets.top, insets.bottom)
+            },
         );
         let elastic = use_elastic(controller, self.refresh.clone().filter(|_| !horizontal));
         use_scroll_position(controller, self.position);
@@ -834,7 +844,6 @@ impl Component for ScrollView {
             }
         });
         let reserved = bars.reserved;
-        let insets = crate::modifiers::use_safe_area_insets();
         let root = rect()
             .expanded()
             .on_sized(move |event: Event<SizedEventData>| {
