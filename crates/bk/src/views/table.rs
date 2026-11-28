@@ -546,13 +546,14 @@ impl Component for Table {
             (width_of(index), content.into_element())
         });
         let inset = style.row_inset;
+        // The table pads itself by the insets, so the body its bar runs along is already clear of the bars.
         let bars = use_scroll_bar(
             controller,
             false,
             self.scroll_bar,
             true,
             &scroll_style,
-            (insets.top, insets.bottom),
+            (0.0, 0.0),
         );
         controller.set_content((
             0.0,
