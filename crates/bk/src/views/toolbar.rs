@@ -22,6 +22,7 @@ pub struct ToolbarItem {
     pub(crate) view: Element,
     bare_button: bool,
     pub(crate) menu_form: Option<(Vec<MenuItem>, Callback<String, ()>)>,
+    pub(crate) collapsed: Option<Element>,
 }
 
 impl ToolbarItem {
@@ -32,7 +33,14 @@ impl ToolbarItem {
             bare_button: [TypeId::of::<IconButton>(), TypeId::of::<MenuButton>()]
                 .contains(&TypeId::of::<V>()),
             menu_form: None,
+            collapsed: None,
         }
+    }
+
+    /// `NSToolbarItemGroup`'s collapsed representation: the unified bar shows `view` instead while its title lacks room for the item's own view, as Finder's View control turns from segments into a pop-up.
+    pub fn collapsed(mut self, view: impl IntoElement) -> Self {
+        self.collapsed = Some(view.into_element());
+        self
     }
 
     /// `NSToolbarItem.menuFormRepresentation`: when the unified bar runs out of room, items with one leave it right to left for its «»» menu, as these rows (one per control of a group); the chosen id goes to `on_activate`.

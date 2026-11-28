@@ -378,7 +378,7 @@ MenuButton::new("Sort", items).style(|s| MenuButtonStyle { shape: Shape::Capsule
 | Item | Module | Build | Behavior |
 |---|---|---|---|
 | `ToolGroup` | `controls` | `ToolGroup::new()`, `.child(..)`, `.children(..)`, `.style(\|s\| ..)` | Puts each child in a 34.5 × 38 slot (36 × 24 in the compact bar, 38 × 28 in the expanded one) on a capsule background; only the compact bar draws separators, 1 × 14 |
-| `ToolbarSearch` | `compact` | `ToolbarSearch::new(value, placeholder)`, `.collapsed(bool)`, `.is_presented(State<bool>)` (SwiftUI's `isPresented`: `true` opens and focuses a collapsed field, as a Find shortcut does; it turns `false` when the field closes), `.style(\|s\| ..)` | A 325 wide `SearchField` (`TOOLBAR_SEARCH_WIDTH`, SwiftUI `.searchable` on macOS 27.2). Collapsed, it shows a magnifying-glass `IconButton` until pressed or while the text is not empty, and grows into the field and back as Finder's ([Animations](14-animations.md#what-animates-in-the-kit)) |
+| `ToolbarSearch` | `compact` | `ToolbarSearch::new(value, placeholder)`, `.collapsed(bool)`, `.is_presented(State<bool>)` (SwiftUI's `isPresented`: `true` opens and focuses a collapsed field, as a Find shortcut does; it turns `false` when the field closes), `.style(\|s\| ..)` | A 327 wide `SearchField` (`TOOLBAR_SEARCH_WIDTH`). Collapsed, it shows a magnifying-glass `IconButton` until pressed, while the text is not empty or while the unified bar has room for the field ([9](09-titlebars.md#toolbar-items)), and grows into the field and back as Finder's ([Animations](14-animations.md#what-animates-in-the-kit)) |
 | `ToolbarOverflow` | `compact` | `ToolbarOverflow::new(items)`, `.on_activate(\|id: String\| ..)`, `.style(\|s\| ..)` | A `»` `IconButton` that opens the items as a menu |
 
 Where they sit in the title bar is in [9](09-titlebars.md).
@@ -460,7 +460,7 @@ Each takes in `new` the `State` of the chosen index and writes it when the user 
 | Item | Module | Build |
 |---|---|---|
 | `RadioGroup` | `choices` | `RadioGroup::new(label, State<usize>)`, `.option(text)`, `.disabled(bool)`, `.tint(Tint)`, `.style(\|s\| ..)` |
-| `SegmentedControl` | `controls` | `SegmentedControl::new(label, State<usize>)`, `.segment(text)`, `.disabled(bool)`, `.style(\|s\| ..)` |
+| `SegmentedControl` | `controls` | `SegmentedControl::new(label, State<usize>)`, `.segment(text)`, `.segment_image(symbol, label)`, `.disabled(bool)`, `.style(\|s\| ..)` |
 | `PopUpButton` | `popup_button` | `PopUpButton::new(label, State<usize>)`, `.pulls_down(bool)` (the first item is the title and the chevron points down; the chosen item is still written to the `State`; for actions use [`MenuButton`](#menu-buttons)), `.item(text)`, `.icon_item(text, MenuIcon)`, `.section_header(title)` (a separator and a title before the next item), `.separator()` (a line before the next item), `.disabled(bool)`, `.style(\|s\| ..)` |
 | `ColorWell` | `choices` | `ColorWell::new(label, swatches, State<Option<usize>>)` (`None`: no swatch chosen), `.multicolor(name)`, `.disabled(bool)`, `.style(\|s\| ..)` |
 | `ChoiceCards` | `choices` | `ChoiceCards::new(label, State<usize>)`, `.option(caption, preview)`, `.disabled(bool)`, `.style(\|s\| ..)` |

@@ -21,11 +21,11 @@ use crate::level;
 use crate::style::{text_style, with_font};
 use crate::styles::Painted;
 use crate::styles::{
-    Axis, ButtonStyle, CheckboxStyle, ControlState, Edge, LayoutDirection, Paints,
+    Axis, ButtonStyle, CheckboxStyle, ControlState, Edge, IconButtonStyle, LayoutDirection, Paints,
     SegmentedControlStyle, ShadowStyle, Shape, ShapeStyle, StateValue, SwitchStyle, TextStyleScope,
     Theme, ToolGroupStyle, resolve,
 };
-use crate::symbol::{Symbol, stroked_symbol};
+use crate::symbol::{Symbol, item_symbol, stroked_symbol};
 use crate::theme::color;
 
 mod button;

@@ -7,6 +7,7 @@ use objc2_app_kit::{
     NSAccessibility, NSAutoresizingMaskOptions, NSColor, NSGlassEffectViewStyle,
     NSSplitViewController, NSSplitViewItem, NSSplitViewItemAccessoryViewController, NSView,
     NSViewController, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
+    NSWindowOrderingMode,
 };
 use objc2_core_foundation::CFData;
 use objc2_core_graphics::{CGColor, CGDataProvider, CGImage};
@@ -486,7 +487,8 @@ impl Chrome {
     // The protocol's backdrop holds one radius and one variant; macOS draws a native view per glass, so a nested one keeps its own.
     pub(crate) fn glasses(&self, scale: f32) -> Vec<PlacedGlass> {
         let origin = self.placement(scale).origin;
-        self.effects
+        let mut glasses = self
+            .effects
             .iter()
             .filter_map(|(effect, area)| match *effect {
                 Declared::Glass {
@@ -497,6 +499,73 @@ impl Chrome {
                 } => Some((strip_rect(area, origin, scale), radius, clear, tint)),
                 _ => None,
             })
-            .collect()
+            .collect::<Vec<_>>();
+        // Merged chromes come in subtree-size order, which a morph changes; reshaping in place reuses views by index.
+        glasses.sort_by_key(|&((left, top, ..), ..)| (left, top));
+        glasses
+    }
+}
+
+// Reframes a chrome's glass views where they are and adds or removes the tail, so AppKit keeps their press lens and their merge.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn reshape_glasses(
+    mtm: MainThreadMarker,
+    container: &NSView,
+    chrome: &NSView,
+    effects: &mut Vec<Retained<NSView>>,
+    glasses: &[PlacedGlass],
+    (x, y): (i32, i32),
+    strip: NSRect,
+    height: f64,
+) {
+    let holder = effects
+        .iter()
+        .find_map(|view| view.clone().downcast::<GlassGroup>().ok())
+        .and_then(|group| {
+            group.setFrame(strip);
+            let holder = group.contentView()?;
+            holder.setFrame(NSRect::new(NSPoint::ZERO, strip.size));
+            Some(holder)
+        });
+    let current: Vec<Retained<Glass>> = match &holder {
+        Some(holder) => holder
+            .subviews()
+            .into_iter()
+            .filter_map(|view| view.downcast::<Glass>().ok())
+            .collect(),
+        None => effects
+            .iter()
+            .filter_map(|view| view.clone().downcast::<Glass>().ok())
+            .collect(),
+    };
+    for (index, &((left, top, width, glass_height), radius, clear, tint)) in
+        glasses.iter().enumerate()
+    {
+        let glass = current.get(index).cloned().unwrap_or_else(|| {
+            let added = glass(mtm, radius as f32, clear, tint);
+            match &holder {
+                Some(holder) => holder.addSubview(&added),
+                None => {
+                    added.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinYMargin);
+                    container.addSubview_positioned_relativeTo(
+                        &added,
+                        NSWindowOrderingMode::Below,
+                        Some(chrome),
+                    );
+                    effects.push(Retained::into_super(Retained::into_super(added.clone())));
+                }
+            }
+            added
+        });
+        glass.setFrame(match holder {
+            Some(_) => frame((left, top, width, glass_height), strip.size.height),
+            None => frame((x + left, y + top, width, glass_height), height),
+        });
+        glass.setCornerRadius(f64::from(radius));
+    }
+    for extra in current.iter().skip(glasses.len()) {
+        extra.removeFromSuperview();
+        let extra: &NSView = extra;
+        effects.retain(|view| !std::ptr::eq(&**view, extra));
     }
 }

@@ -352,6 +352,56 @@ impl ChromeLayer {
             } == *wanted
     }
 
+    // A toolbar morph changes only glass rects each frame; anything else about the chrome rebuilds it.
+    fn only_reshapes_glass_to(&self, wanted: &Wanted) -> bool {
+        let old = &self.wanted;
+        let grouped =
+            |chrome: &Wanted| chrome.glasses.len() > 1 && chrome.requests.glass_spacing > 0;
+        let look = old
+            .glasses
+            .first()
+            .map(|&(_, _, clear, tint)| (clear, tint));
+        old.native == Some(Backing::Glass)
+            && wanted.native == old.native
+            && wanted.titlebar == old.titlebar
+            && wanted.requests.scroll_edge == old.requests.scroll_edge
+            && (old.requests.scroll_edge.is_none() || wanted.placement == old.placement)
+            && wanted.requests.glass_spacing == old.requests.glass_spacing
+            && wanted.requests.backdrop.material == old.requests.backdrop.material
+            && grouped(wanted) == grouped(old)
+            && wanted
+                .glasses
+                .iter()
+                .chain(&old.glasses)
+                .all(|&(_, _, clear, tint)| Some((clear, tint)) == look)
+    }
+
+    fn reshape(
+        &mut self,
+        mtm: MainThreadMarker,
+        container: &NSView,
+        wanted: &Wanted,
+        height: f64,
+        scale: f64,
+    ) {
+        if wanted.placement != self.wanted.placement {
+            self.resize(wanted.placement, height, scale);
+        }
+        let (x, y) = wanted.placement.origin;
+        let (width, strip) = wanted.placement.size;
+        blur::reshape_glasses(
+            mtm,
+            container,
+            &self.view,
+            &mut self.effects,
+            &wanted.glasses,
+            (x, y),
+            blur::frame((x, y, width as i32, strip as i32), height),
+            height,
+        );
+        self.wanted = wanted.clone();
+    }
+
     fn resize(&mut self, placement: Placement, height: f64, scale: f64) {
         let (x, y) = placement.origin;
         let (width, strip) = placement.size;
@@ -1513,14 +1563,18 @@ impl Runtime {
         // A new glass view costs AppKit a SwiftUI layout pass, which drops refreshes while the toolbar slides with the sidebar.
         if window.chromes.len() == wanted.len()
             && window.chromes.iter().zip(&wanted).all(|(chrome, wanted)| {
-                chrome.only_moves_to(wanted) || chrome.only_resizes_to(wanted)
+                chrome.only_moves_to(wanted)
+                    || chrome.only_resizes_to(wanted)
+                    || chrome.only_reshapes_glass_to(wanted)
             })
         {
             for (chrome, wanted) in window.chromes.iter_mut().zip(&wanted) {
                 if chrome.only_moves_to(wanted) {
                     chrome.slide(wanted.placement.origin, height);
-                } else {
+                } else if chrome.only_resizes_to(wanted) {
                     chrome.resize(wanted.placement, height, scale);
+                } else {
+                    chrome.reshape(mtm, &container, wanted, height, scale);
                 }
             }
             window.place_bar();

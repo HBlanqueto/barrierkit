@@ -48,6 +48,12 @@ pub struct MenuButtonStyle {
 impl ControlStyle for MenuButtonStyle {
     fn tengen() -> Self {
         let toolbar = crate::compact::toolbar_style().is_some();
+        // An inactive window's toolbar dims its items' ink in one frame, as Finder's (as `IconButtonStyle`).
+        let ink = if toolbar && !crate::platform::window_activated() {
+            Role::TertiaryLabel
+        } else {
+            Role::Label
+        };
         Self {
             height: if toolbar {
                 TOOLGROUP.height as f32
@@ -73,9 +79,9 @@ impl ControlStyle for MenuButtonStyle {
                 .pressed(ShapeStyle::Color(pressed_palette().bezel)),
             icon_only_background: StateValue::new(ShapeStyle::Clear)
                 .pressed(ShapeStyle::Color(pressed_palette().bezel)),
-            label: StateValue::new(ShapeStyle::Role(Role::Label)),
+            label: StateValue::new(ShapeStyle::Role(ink)),
             chevron: StateValue::new(ShapeStyle::Role(if toolbar {
-                Role::Label
+                ink
             } else {
                 Role::SecondaryLabel
             })),

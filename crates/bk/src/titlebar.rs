@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crate::buttons::MenuButton;
+use crate::compact::{SearchRoom, SearchSlot};
 use crate::controls::ToolGroup;
 use crate::i18n::text;
 use crate::menu::MenuItem;
@@ -18,9 +19,12 @@ use ctappearance::window::{
 use ctdesign::{
     ButtonKind, TITLEBAR_DOUBLE_CLICK, TITLEBAR_EXPANDED_TITLE_GAP, TITLEBAR_EXPANDED_TITLE_HEIGHT,
     TITLEBAR_EXPANDED_TOOLBAR_BOTTOM, TITLEBAR_FULLSCREEN_START, TITLEBAR_TITLE_MIN_WIDTH,
-    TITLEBAR_TOOLBAR_START,
+    TITLEBAR_TITLE_RESERVE, TITLEBAR_TOOLBAR_START,
 };
-use ctdesign::{SIDEBAR, SUBHEADLINE, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP};
+use ctdesign::{
+    SIDEBAR, SUBHEADLINE, TOOLBAR_SEARCH_MIN_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
+    TOOLBAR_SEARCH_SHARE, TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP,
+};
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
@@ -225,6 +229,22 @@ impl Component for Titlebar {
             use_state(|| 0.0),
             use_state(|| None),
         );
+        let (collapsed, forms) = (use_state(|| false), use_state(Vec::new));
+        let latest = use_hook(|| Rc::new(Cell::new(None::<Overflow>)));
+        let search = use_hook(|| {
+            let latest = latest.clone();
+            let slot = SearchSlot {
+                room: State::create(SearchRoom::default()),
+                widths: State::create((0.0, 0.0)),
+                refit: Rc::new(move || {
+                    if let Some(overflow) = latest.get() {
+                        overflow.fit();
+                    }
+                }),
+            };
+            provide_context(slot.clone());
+            slot
+        });
         let (status, title, fixed) = match (&self.preview, &controls) {
             (Some(preview), _) => (preview.status, preview.title.clone(), preview.fixed),
             (None, Some(controls)) => (
@@ -341,10 +361,18 @@ impl Component for Titlebar {
             widths,
             button,
             title: title_width,
+            collapsed,
+            forms,
+            search: SearchRoomStates {
+                room: search.room,
+                widths: search.widths,
+            },
             count,
             gap: style.item_gap,
             rendered: (*hidden.read()).min(count),
+            rendered_collapsed: *collapsed.read(),
         };
+        latest.set(Some(overflow));
         let slots = self.toolbar_slots(&style, overflow);
         let title_font = if unified {
             style.sidebar_title_font
@@ -583,11 +611,16 @@ struct Overflow {
     hidden: State<usize>,
     widths: State<Vec<f32>>,
     button: State<f32>,
-    // The title's width with the hidden count of the layout that measured it.
-    title: State<Option<(f32, usize)>>,
+    // The title's width with the hidden count and the form of the layout that measured it.
+    title: State<Option<(f32, usize, bool)>>,
+    collapsed: State<bool>,
+    // Each item with a collapsed form: its width expanded and collapsed, as last measured.
+    forms: State<Vec<(f32, f32)>>,
+    search: SearchRoomStates,
     count: usize,
     gap: f32,
     rendered: usize,
+    rendered_collapsed: bool,
 }
 
 impl Overflow {
@@ -601,45 +634,118 @@ impl Overflow {
         self.fit();
     }
 
+    fn measure_form(mut self, index: usize, collapsed: bool, width: f32) {
+        let mut forms = self.forms.peek().clone();
+        forms.resize(forms.len().max(index + 1), (0.0, 0.0));
+        let (expanded, folded) = &mut forms[index];
+        *if collapsed { folded } else { expanded } = width;
+        self.forms.set_if_modified(forms);
+        self.fit();
+    }
+
     fn measure_button(mut self, width: f32) {
         self.button.set_if_modified(width);
         self.fit();
     }
 
     fn measure_title(mut self, width: f32) {
-        self.title.set_if_modified(Some((width, self.rendered)));
+        self.title
+            .set_if_modified(Some((width, self.rendered, self.rendered_collapsed)));
         self.fit();
     }
 
-    // Settles in one call, tracking the title's width as items leave and come back: a pass where the title keeps its width would not call it again.
     fn fit(mut self) {
-        let Some((mut title, mut hidden)) = *self.title.peek() else {
+        let Some((title, hidden, collapsed)) = *self.title.peek() else {
             return;
         };
-        let widths = self.widths.peek().clone();
-        let width = |index: usize| widths.get(index).copied().unwrap_or(f32::MAX);
+        let forms = self.forms.peek().clone();
+        let measured = Measured {
+            title,
+            hidden,
+            collapsed,
+            spread: forms
+                .iter()
+                .filter(|(expanded, folded)| *expanded > 0.0 && *folded > 0.0)
+                .map(|(expanded, folded)| (expanded - folded).max(0.0))
+                .sum(),
+            collapsible: !forms.is_empty(),
+            search: *self.search.widths.peek(),
+        };
         // Before it first shows, the «»» circle is a toolbar item alone: as wide as it is high.
         let button = self.button.peek().max(TOOLGROUP.height as f32) + self.gap;
-        loop {
-            let slack = title - TITLEBAR_TITLE_MIN_WIDTH;
-            if slack < 0.0 && hidden < self.count {
-                let opens = if hidden == 0 { button } else { 0.0 };
-                title += width(self.count - 1 - hidden) + self.gap - opens;
-                hidden += 1;
-                continue;
-            }
-            if hidden > 0 {
-                let back = width(self.count - hidden) + self.gap;
-                let closes = if hidden == 1 { button } else { 0.0 };
-                if slack + closes >= back {
-                    title += closes - back;
-                    hidden -= 1;
-                    continue;
-                }
-            }
-            break;
-        }
-        self.hidden.set_if_modified(hidden);
+        let fitted = fit_bar(measured, &self.widths.peek(), self.count, button, self.gap);
+        self.hidden.set_if_modified(fitted.hidden);
+        self.collapsed.set_if_modified(fitted.collapsed);
+        self.search.room.set_if_modified(fitted.room);
+    }
+}
+
+#[derive(Clone, Copy)]
+struct SearchRoomStates {
+    room: State<SearchRoom>,
+    widths: State<(f32, f32)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Measured {
+    title: f32,
+    hidden: usize,
+    collapsed: bool,
+    // How much wider the expanded forms are than the collapsed ones.
+    spread: f32,
+    collapsible: bool,
+    // The search field's own width and the width it showed; zero without one.
+    search: (f32, f32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Fitted {
+    hidden: usize,
+    collapsed: bool,
+    room: SearchRoom,
+}
+
+// Finder's bar in one pass, from a layout normalized to every item shown, expanded forms and the field at its own width, so it
+// cannot oscillate (chapter 9): an expanded form keeps the title its minimum plus the reserve, and the circle once the field
+// grows; the field stays open when that leaves it its minimum; items leave from the right while the title lacks its minimum.
+fn fit_bar(measured: Measured, widths: &[f32], count: usize, button: f32, gap: f32) -> Fitted {
+    let circle = TOOLGROUP.height as f32;
+    let floor = TITLEBAR_TITLE_MIN_WIDTH + TITLEBAR_TITLE_RESERVE;
+    let (own, shown) = measured.search;
+    let width = |index: usize| widths.get(index).copied();
+    let freed: f32 = (count.saturating_sub(measured.hidden)..count)
+        .map(|index| width(index).unwrap_or(0.0) + gap)
+        .sum::<f32>()
+        - if measured.hidden > 0 { button } else { 0.0 };
+    let folded = if measured.collapsed {
+        measured.spread
+    } else {
+        0.0
+    };
+    let base = measured.title - folded + shown - own - freed;
+    let room = base + own;
+    let spare = room - TOOLBAR_SEARCH_MIN_WIDTH - floor - circle;
+    let full = (spare >= 0.0).then(|| {
+        (TOOLBAR_SEARCH_MIN_WIDTH + TOOLBAR_SEARCH_SHARE * spare).min(TOOLBAR_SEARCH_WIDTH)
+    });
+    let grown = if own > circle { circle } else { 0.0 };
+    let collapsed = measured.collapsible && base < floor + grown;
+    let fill = if collapsed && room - circle >= floor {
+        (room + measured.spread - floor - circle).min(TOOLBAR_SEARCH_OPEN_WIDTH)
+    } else {
+        0.0
+    };
+    let mut title = base + if collapsed { measured.spread } else { 0.0 } - (own.max(fill) - own);
+    let mut hidden = 0;
+    while title < TITLEBAR_TITLE_MIN_WIDTH && hidden < count {
+        let opens = if hidden == 0 { button } else { 0.0 };
+        title += width(count - 1 - hidden).unwrap_or(f32::MAX) + gap - opens;
+        hidden += 1;
+    }
+    Fitted {
+        hidden,
+        collapsed,
+        room: SearchRoom { full, fill },
     }
 }
 
@@ -692,14 +798,32 @@ impl Titlebar {
             .skip(shown)
             .collect();
         let mut index = 0;
+        let mut form = 0;
+        let collapsed = *overflow.collapsed.read();
         self.toolbar
             .iter()
             .filter_map(|content| {
                 let ToolbarContent::Item(item) = content else {
                     return Some(content.clone());
                 };
+                let item = match &item.collapsed {
+                    Some(folded) => {
+                        let at = form;
+                        form += 1;
+                        let view = if collapsed { folded } else { &item.view };
+                        item.clone().with_view(
+                            rect()
+                                .on_sized(move |event: Event<SizedEventData>| {
+                                    overflow.measure_form(at, collapsed, event.area.width())
+                                })
+                                .child(view.clone())
+                                .into_element(),
+                        )
+                    }
+                    None => item.clone(),
+                };
                 if item.menu_form.is_none() {
-                    return Some(content.clone());
+                    return Some(ToolbarContent::Item(item));
                 }
                 let at = index;
                 index += 1;
@@ -1251,5 +1375,117 @@ fn run_action(controls: &WindowControls, action: TitlebarAction) {
         TitlebarAction::Minimize => controls.minimize(),
         TitlebarAction::Focus => controls.toggle_fullscreen(),
         TitlebarAction::None => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Finder's View control, Group, Share, Edit Tags, Action and Keka at sidebar 222 (micro-animations.md §1, §5).
+    const ITEMS: [f32; 6] = [162.0, 49.0, 36.0, 38.0, 37.0, 51.0];
+    const VIEW_POPUP: f32 = 47.0;
+    const GAP: f32 = 6.0;
+    const BUTTON: f32 = 38.0 + GAP;
+
+    fn measured(title: f32, collapsed: bool, search: (f32, f32)) -> Measured {
+        Measured {
+            title,
+            hidden: 0,
+            collapsed,
+            spread: ITEMS[0] - VIEW_POPUP,
+            collapsible: true,
+            search,
+        }
+    }
+
+    // The title of a window `width` wide: it starts at 307 and the field ends 7 before the edge.
+    fn title_of(width: f32, fitted: Fitted, shown: f32) -> f32 {
+        let visible = ITEMS.len() - fitted.hidden;
+        let items: f32 = (0..visible)
+            .map(|index| match (index, fitted.collapsed) {
+                (0, true) => VIEW_POPUP,
+                _ => ITEMS[index],
+            })
+            .map(|item| item + GAP)
+            .sum();
+        let button = if fitted.hidden > 0 { BUTTON } else { 0.0 };
+        width - 307.0 - 7.0 - GAP - shown - items - button
+    }
+
+    #[test]
+    fn closed_bar_keeps_the_expanded_form_while_the_title_has_its_reserve() {
+        let fit = |title| fit_bar(measured(title, false, (38.0, 38.0)), &ITEMS, 6, BUTTON, GAP);
+        assert!(!fit(252.0).collapsed);
+        assert!(fit(251.0).collapsed);
+    }
+
+    #[test]
+    fn a_grown_field_also_keeps_the_circle_for_the_expanded_form() {
+        let fit = |title| fit_bar(measured(title, false, (94.0, 94.0)), &ITEMS, 6, BUTTON, GAP);
+        assert!(!fit(290.0).collapsed);
+        assert!(fit(289.0).collapsed);
+    }
+
+    #[test]
+    fn a_field_that_collapses_the_view_holds_its_neighbours_still() {
+        let fitted = fit_bar(
+            measured(280.0, false, (101.0, 101.0)),
+            &ITEMS,
+            6,
+            BUTTON,
+            GAP,
+        );
+        assert!(fitted.collapsed);
+        // Finder fills 224 at 1100 pt.
+        assert!((200.0..=230.0).contains(&fitted.room.fill), "{fitted:?}");
+    }
+
+    #[test]
+    fn the_field_stays_open_from_finders_width() {
+        let full = |width: f32| {
+            let closed = Fitted {
+                hidden: 0,
+                collapsed: false,
+                room: SearchRoom::default(),
+            };
+            fit_bar(
+                measured(title_of(width, closed, 38.0), false, (38.0, 38.0)),
+                &ITEMS,
+                6,
+                BUTTON,
+                GAP,
+            )
+            .room
+            .full
+        };
+        assert_eq!(full(1160.0), None);
+        assert!(full(1200.0).is_some_and(|width| width >= TOOLBAR_SEARCH_MIN_WIDTH));
+    }
+
+    #[test]
+    fn fit_settles_in_one_pass_at_every_width() {
+        for width in 538..1400 {
+            for own in [38.0, 94.0, 160.0, TOOLBAR_SEARCH_OPEN_WIDTH] {
+                let mut fitted = Fitted {
+                    hidden: 0,
+                    collapsed: false,
+                    room: SearchRoom::default(),
+                };
+                let mut passes = Vec::new();
+                for _ in 0..4 {
+                    let shown = own.max(fitted.room.fill);
+                    let title = title_of(width as f32, fitted, shown);
+                    let mut next = measured(title, fitted.collapsed, (own, shown));
+                    next.hidden = fitted.hidden;
+                    fitted = fit_bar(next, &ITEMS, 6, BUTTON, GAP);
+                    passes.push(fitted);
+                }
+                assert_eq!(
+                    passes[2], passes[3],
+                    "width {width}, field {own}: {passes:?}"
+                );
+            }
+        }
     }
 }

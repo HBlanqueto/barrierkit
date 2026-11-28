@@ -6,7 +6,7 @@ use std::borrow::Cow;
 #[derive(PartialEq)]
 pub struct SegmentedControl {
     label: Cow<'static, str>,
-    segments: Vec<Cow<'static, str>>,
+    segments: Vec<(Cow<'static, str>, Option<Symbol>)>,
     selected: State<usize>,
     disabled: bool,
     style: Theme,
@@ -28,7 +28,13 @@ impl SegmentedControl {
     }
 
     pub fn segment(mut self, label: impl Into<Cow<'static, str>>) -> Self {
-        self.segments.push(label.into());
+        self.segments.push((label.into(), None));
+        self
+    }
+
+    /// A segment drawn as `symbol`, with `label` for accessibility, as `NSSegmentedControl.setImage(_:forSegment:)`.
+    pub fn segment_image(mut self, symbol: Symbol, label: impl Into<Cow<'static, str>>) -> Self {
+        self.segments.push((label.into(), Some(symbol)));
         self
     }
 
@@ -63,29 +69,38 @@ impl Component for SegmentedControl {
         let choice = Choice(self.selected);
         let keyed = use_state(|| false);
         let weight = FontWeight::from(style.font.weight as i32);
+        let icon: IconButtonStyle = resolve(&Theme::tengen());
         let measured: Vec<f32> = self
             .segments
             .iter()
-            .map(|text| measure_text_weight(text, style.font.size as f32, weight))
+            .map(|(text, symbol)| match symbol {
+                Some(_) => icon.icon_size + 2.0 * (style.image_padding_x - style.segment_padding_x),
+                None => measure_text_weight(text, style.font.size as f32, weight),
+            })
             .collect();
         let widest = measured.iter().copied().fold(0.0, f32::max);
         let width_of = |width: f32| {
             let width = if style.equal_segments { widest } else { width };
             width + 2.0 * style.segment_padding_x
         };
-        let segments = self.segments.iter().enumerate().map(|(index, text)| {
-            Segment {
-                width: width_of(measured[index]),
-                text: text.clone(),
-                active: choice.is(index),
-                disabled: self.disabled,
-                divider: index > 0 && !choice.is(index) && !choice.is(index - 1),
-                take_focus: choice.is(index) && *keyed.read(),
-                on_select: choice.select(index),
-                style: self.style.clone(),
-            }
-            .into_element()
-        });
+        let segments = self
+            .segments
+            .iter()
+            .enumerate()
+            .map(|(index, (text, symbol))| {
+                Segment {
+                    width: width_of(measured[index]),
+                    text: text.clone(),
+                    symbol: *symbol,
+                    active: choice.is(index),
+                    disabled: self.disabled,
+                    divider: index > 0 && !choice.is(index) && !choice.is(index - 1),
+                    take_focus: choice.is(index) && *keyed.read(),
+                    on_select: choice.select(index),
+                    style: self.style.clone(),
+                }
+                .into_element()
+            });
         let count = self.segments.len() as f32;
         let (direction, height) = match style.axis {
             Axis::Horizontal => (Direction::Horizontal, style.segment_height),
@@ -135,6 +150,7 @@ impl Component for SegmentedControl {
 struct Segment {
     width: f32,
     text: Cow<'static, str>,
+    symbol: Option<Symbol>,
     active: bool,
     disabled: bool,
     divider: bool,
@@ -174,7 +190,16 @@ impl Component for Segment {
             .corner_radius(radius)
             .center()
             .maybe(!disabled, |el| el.on_press(move |_| on_select.call(())))
-            .child(
+            .maybe_child(self.symbol.map(|symbol| {
+                let icon: IconButtonStyle = resolve(&Theme::tengen());
+                item_symbol(
+                    symbol,
+                    icon.icon_size,
+                    icon.stroke,
+                    paints.color(ink.resolve(control_state(interaction, disabled))),
+                )
+            }))
+            .maybe_child(self.symbol.is_none().then(|| {
                 rect()
                     .padding(Gaps::new(
                         0.0,
@@ -188,8 +213,8 @@ impl Component for Segment {
                             .max_lines(1)
                             .with(|el| text_style(el, font))
                             .color(paints.fill(ink)),
-                    ),
-            )
+                    )
+            }))
             .painted(&paints, paint)
             .maybe(self.divider, |el| {
                 el.child(

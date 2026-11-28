@@ -1,11 +1,14 @@
 use ctdesign::{
-    ControlSize, GLASS_CONTROL, TOOLBAR_SEARCH_COLLAPSE_MS, TOOLBAR_SEARCH_EXPAND_MS, TOOLGROUP,
+    ControlSize, GLASS_CONTROL, TOOLBAR_SEARCH_COLLAPSE_BOUNCE, TOOLBAR_SEARCH_COLLAPSE_MS,
+    TOOLBAR_SEARCH_EXPAND_BOUNCE, TOOLBAR_SEARCH_EXPAND_MS, TOOLBAR_SEARCH_GLYPH_BOUNCE,
+    TOOLBAR_SEARCH_GLYPH_MS, TOOLBAR_SEARCH_INK_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
+    TOOLBAR_SEARCH_RING_MS, TOOLGROUP,
 };
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use torin::prelude::{Alignment, Content, Direction, Gaps, Size};
+use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
 use crate::buttons::open_menu_below;
 use crate::controls::{dimmed, edge_label, labeled, opacity_when, shadowed};
@@ -17,8 +20,8 @@ use crate::layout::ambient;
 use crate::style::text_style;
 use crate::styles::Painted;
 use crate::styles::{
-    Axis, ControlState, IconButtonStyle, Paints, SearchFieldStyle, ShapeStyle, StateValue,
-    StepperStyle, Theme, ToggleGroupStyle, ToolbarSearchStyle, resolve,
+    Animation, Axis, ControlState, IconButtonStyle, Paints, SearchFieldStyle, ShapeStyle,
+    StateValue, StepperStyle, Theme, ToggleGroupStyle, ToolbarSearchStyle, resolve,
 };
 use crate::symbol::{Symbol, item_symbol, stroked_symbol};
 use crate::titlebar::WindowToolbarStyle;
@@ -533,27 +536,100 @@ impl ToolbarSearch {
 
 forward_overrides!(ToolbarSearch);
 
+// What the unified bar leaves the toolbar search, decided each layout by `titlebar.rs` (chapter 9).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct SearchRoom {
+    // The bar has room for the field: it stays open at this width without a press, as NSSearchToolbarItem.
+    pub(crate) full: Option<f32>,
+    // While a collapsed form shows because the field grew, the field fills the room that form freed.
+    pub(crate) fill: f32,
+}
+
+#[derive(Clone)]
+pub(crate) struct SearchSlot {
+    pub(crate) room: State<SearchRoom>,
+    // The field's own width and the width it shows, written by its render for the bar's next fit.
+    pub(crate) widths: State<(f32, f32)>,
+    // Fits the bar again: while the field holds its shown width, its own width changes with no new layout to measure.
+    pub(crate) refit: Rc<dyn Fn()>,
+}
+
 impl Component for ToolbarSearch {
     fn render(&self) -> impl IntoElement {
         let style: ToolbarSearchStyle = resolve(&self.style);
         let own = use_state(|| false);
+        let mut focused = use_state(|| false);
         let mut opened = self.presented.unwrap_or(own);
-        let open = !self.collapsed || *opened.read() || !self.value.read().is_empty();
+        let slot = try_consume_context::<SearchSlot>();
+        let room = slot
+            .as_ref()
+            .map(|slot| *slot.room.read())
+            .unwrap_or_default();
+        let full = room.full.filter(|_| self.collapsed);
+        let open =
+            !self.collapsed || full.is_some() || *opened.read() || !self.value.read().is_empty();
         let on_glass = toolbar_glass();
-        // Finder's morph is a critically damped spring each way, measured on macOS 27 (chapter 14).
-        let duration_ms = if open {
-            TOOLBAR_SEARCH_EXPAND_MS
+        let (duration_ms, bounce) = if open {
+            (TOOLBAR_SEARCH_EXPAND_MS, TOOLBAR_SEARCH_EXPAND_BOUNCE)
         } else {
-            TOOLBAR_SEARCH_COLLAPSE_MS
+            (TOOLBAR_SEARCH_COLLAPSE_MS, TOOLBAR_SEARCH_COLLAPSE_BOUNCE)
         };
         let progress = crate::animation::use_animated_own(
             f32::from(u8::from(open)),
-            crate::styles::Animation::Spring {
+            Animation::Spring {
                 duration_ms: u64::from(duration_ms),
-                bounce: 0.0,
+                bounce,
             },
         );
-        if !open && progress <= 0.0 {
+        let circle = TOOLGROUP.height as f32;
+        let rest = match (self.collapsed, full) {
+            (_, Some(full)) => full,
+            (true, None) => TOOLBAR_SEARCH_OPEN_WIDTH,
+            (false, None) => style.width,
+        };
+        // Finder's field never overshoots its width; glass rects are whole points, so the frames are too.
+        let width = if self.collapsed {
+            (circle + (rest - circle) * progress.clamp(0.0, 1.0)).round()
+        } else {
+            rest
+        };
+        let shown = width.max(room.fill.min(rest));
+        let ink = !self.collapsed || shown >= TOOLBAR_SEARCH_INK_WIDTH;
+        let glyph = crate::animation::use_animated_own(
+            if ink { 0.0 } else { 1.0 },
+            Animation::Spring {
+                duration_ms: u64::from(TOOLBAR_SEARCH_GLYPH_MS),
+                bounce: TOOLBAR_SEARCH_GLYPH_BOUNCE,
+            },
+        );
+        let ring_shown = open && *focused.read() && progress >= 0.99;
+        let ring = crate::animation::use_animated_own(
+            f32::from(u8::from(ring_shown)),
+            if ring_shown {
+                Animation::Custom {
+                    duration_ms: u64::from(TOOLBAR_SEARCH_RING_MS),
+                    curve: ctdesign::ease_out_appkit,
+                }
+            } else {
+                Animation::None
+            },
+        );
+        let closed = !open && progress <= 0.0 && glyph >= 1.0;
+        if let Some(mut slot) = slot {
+            let widths = if closed {
+                (circle, circle)
+            } else {
+                (width, shown)
+            };
+            let held = slot.widths.peek().1 == widths.1;
+            if *slot.widths.peek() != widths {
+                slot.widths.set(widths);
+                if held {
+                    (slot.refit)();
+                }
+            }
+        }
+        if closed {
             let button = IconButton::new(Symbol::MagnifyingGlass, self.placeholder.clone())
                 .on_press(move |_| opened.set(true));
             let root = if on_glass {
@@ -566,9 +642,10 @@ impl Component for ToolbarSearch {
         let height = GLASS_CONTROL.height;
         // SwiftUI's toolbar search field is its own glass capsule: the field draws only its ink over it.
         let field = crate::controls::SearchField::new(self.value, self.placeholder.clone())
-            .auto_focus(self.collapsed)
-            .on_focus_change(move |focused: bool| {
-                if !focused {
+            .auto_focus(self.collapsed && full.is_none())
+            .on_focus_change(move |now: bool| {
+                focused.set(now);
+                if !now {
                     opened.set(false);
                 }
             })
@@ -578,37 +655,62 @@ impl Component for ToolbarSearch {
                     padding_x: GLASS_CONTROL.search_padding_x,
                     icon_gap: GLASS_CONTROL.search_gap,
                     background: StateValue::new(ShapeStyle::Clear),
-                    border: StateValue::new(ShapeStyle::Clear).focused(ShapeStyle::Accent),
+                    border: StateValue::new(ShapeStyle::Clear),
                     ..style
                 })
             });
-        // The capsule grows from the toolbar's circle; glass rects are whole points, so the frames are too.
-        let circle = TOOLGROUP.height as f32;
-        let (width, glass_height) = if self.collapsed {
-            (
-                (circle + (style.width - circle) * progress).round(),
-                circle + (height - circle) * progress,
-            )
-        } else {
-            (style.width, height)
-        };
-        let root = rect()
-            .width(Size::px(width))
+        let icon: IconButtonStyle = resolve(&Theme::tengen());
+        let ink_color = Paints::current(ControlState::default())
+            .color(icon.icon.resolve(ControlState::default()));
+        // The circle's magnifier stays at the trailing end until the field's ink shows, then a half-size one fades out.
+        let trailing = rect()
+            .position(Position::new_absolute().top(0.0).right(0.0))
+            .width(Size::px(circle))
+            .height(Size::px(circle))
+            .center()
+            .opacity(glyph.clamp(0.0, 1.0))
+            .maybe(ink, |el| el.scale(0.5))
+            .child(item_symbol(
+                Symbol::MagnifyingGlass,
+                icon.icon_size,
+                icon.stroke,
+                ink_color,
+            ));
+        // As the toolbar's ToolGroup, the glass sits inside its HAIRLINE rim, so the morph starts from the same circle.
+        let rim = ctdesign::HAIRLINE;
+        let capsule = rect()
+            .width(Size::px(shown))
+            .height(Size::px(circle))
+            .corner_radius(circle / 2.0)
             .overflow(Overflow::Clip)
             .maybe_child(on_glass.then(|| {
                 crate::platform::backdrop::Declared::glass(
-                    glass_height / 2.0,
-                    (width, glass_height),
-                    (0.0, 0.0),
+                    circle / 2.0 - rim,
+                    (shown - 2.0 * rim, circle - 2.0 * rim),
+                    (rim, rim),
                     crate::platform::backdrop::GlassLook::default(),
                 )
             }))
             .child(
                 rect()
-                    .width(Size::px(style.width))
-                    .opacity(progress.clamp(0.0, 1.0))
+                    .width(Size::px(rest.max(shown)))
+                    .height(Size::fill())
+                    .main_align(Alignment::Center)
+                    .opacity(f32::from(u8::from(ink)))
                     .child(field),
-            );
+            )
+            .maybe_child(self.collapsed.then_some(trailing));
+        let focus = crate::theme::resolved().focus_ring;
+        let root = capsule.maybe(ring > 0.0, |el| {
+            crate::interaction::ring(
+                el,
+                circle / 2.0,
+                ctdesign::Rgba {
+                    a: focus.a * ring.clamp(0.0, 1.0),
+                    ..focus
+                },
+            )
+        });
         self.overrides.apply(root)
     }
 }

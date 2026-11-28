@@ -317,6 +317,26 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
   `on_activate`. An item comes back when it fits again. Items that share a
   glass leave it one at a time, as Finder's Share, Edit Tags and Action. Items without a menu
   form, the `.left` view and the `Navigation` items never leave.
+- Collapsed forms, as Finder's View control: `ToolbarItem::collapsed(view)`
+  (`NSToolbarItemGroup`'s collapsed representation) shows `view` instead of the
+  item while the title would keep less than `TITLEBAR_TITLE_MIN_WIDTH` plus
+  `TITLEBAR_TITLE_RESERVE` (92 = the «»» circle, its gaps and the search item, so
+  Finder's segments become the pop-up at 1004 pt and items overflow only from
+  799 pt). While a collapsed `ToolbarSearch` field is open the title also keeps
+  the circle (38): Finder swaps at a field width of about 95 pt mid-morph. The
+  swap is one frame both ways.
+- The collapsed `ToolbarSearch` takes its room from the bar: it stays open,
+  without a press, once the title keeps its minimum, the reserve and the circle
+  beside a `TOOLBAR_SEARCH_MIN_WIDTH` field, and then takes
+  `TOOLBAR_SEARCH_SHARE` of each further point up to `TOOLBAR_SEARCH_WIDTH`
+  (Finder from 1170 pt). Opened from the circle it grows to
+  `TOOLBAR_SEARCH_OPEN_WIDTH` and items overflow for it; when its growth
+  collapsed a form it fills the room that form freed, so its neighbours hold
+  still, as Finder's. The rule is fitted to Finder's measurements
+  (`fushi/docs/finder-behavior/micro-animations.md` §1): it misses Finder's split
+  above 1170 pt by up to 10 pt and its fill by 18. `titlebar.rs::fit_bar` decides
+  all of it in one pass from the layout normalized to every item shown and
+  expanded, so it cannot oscillate.
 - macOS 27.2 (probe `toolbarplace`, 2026-11-22): `.navigation` items follow the
   sidebar toggle before the inline title, `.principal` and `.status` items sit
   in the center, and `.primaryAction` and `.automatic` items trail in the order

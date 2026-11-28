@@ -124,8 +124,17 @@ IMAGE_WELL ImageWellMetrics components.image-well
 LEVEL_INDICATOR LevelIndicatorMetrics components.level-indicator
 GAUGE GaugeMetrics components.gauge
 TOOLBAR_SEARCH_WIDTH f32 components.toolbar-search-width
+TOOLBAR_SEARCH_MIN_WIDTH f32 components.toolbar-search-min-width
+TOOLBAR_SEARCH_OPEN_WIDTH f32 components.toolbar-search-open-width
+TOOLBAR_SEARCH_SHARE f32 components.toolbar-search-share
 TOOLBAR_SEARCH_EXPAND_MS u32 components.toolbar-search-motion.expand-ms
+TOOLBAR_SEARCH_EXPAND_BOUNCE f32 components.toolbar-search-motion.expand-bounce
 TOOLBAR_SEARCH_COLLAPSE_MS u32 components.toolbar-search-motion.collapse-ms
+TOOLBAR_SEARCH_COLLAPSE_BOUNCE f32 components.toolbar-search-motion.collapse-bounce
+TOOLBAR_SEARCH_INK_WIDTH f32 components.toolbar-search-motion.ink-width
+TOOLBAR_SEARCH_GLYPH_MS u32 components.toolbar-search-motion.glyph-ms
+TOOLBAR_SEARCH_GLYPH_BOUNCE f32 components.toolbar-search-motion.glyph-bounce
+TOOLBAR_SEARCH_RING_MS u32 components.toolbar-search-motion.ring-ms
 BADGE BadgeMetrics components.badge
 MEDIA MediaMetrics components.media
 MATERIAL MaterialMetrics components.material
@@ -350,6 +359,7 @@ TITLEBAR_EXPANDED_TITLE_GAP f32 components.window.titlebar.expanded-title.gap
 TITLEBAR_EXPANDED_TOOLBAR_BOTTOM f32 components.window.titlebar.expanded-title.toolbar-bottom
 TITLEBAR_TOOLBAR_START TitlebarToolbarStart components.window.titlebar.toolbar-start
 TITLEBAR_TITLE_MIN_WIDTH f32 components.window.titlebar.title-min-width
+TITLEBAR_TITLE_RESERVE f32 components.window.titlebar.title-reserve
 TITLEBAR_FULLSCREEN_START TitlebarToolbarStart components.window.titlebar.fullscreen-start
 MENU_MARK_TEXT_GAP f32 components.shell.menu.mark.text-gap
 MENU_ICON_TEXT_GAP f32 components.shell.menu.icon.text-gap
