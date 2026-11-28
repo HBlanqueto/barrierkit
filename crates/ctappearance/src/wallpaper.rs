@@ -1,10 +1,12 @@
 use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 
+// GLib's g_filename_to_uri keeps these and escapes the rest, `;` included, so a thumbnail named by the URI's MD5
+// matches GTK apps' (https://gitlab.gnome.org/GNOME/glib/-/blob/main/glib/gconvert.c, UNSAFE_PATH).
 pub fn file_uri(path: &Path) -> String {
     let mut uri = String::from("file://");
     for &byte in path.as_os_str().as_encoded_bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/".contains(&byte) {
+        if byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,=:@/".contains(&byte) {
             uri.push(byte as char);
         } else {
             uri.push_str(&format!("%{byte:02X}"));
@@ -52,5 +54,11 @@ mod tests {
         assert_eq!(path("file://localhost/tmp/a%20b"), Some("/tmp/a b".into()));
         assert_eq!(path("file:///tmp/%+1"), Some("/tmp/%+1".into()));
         assert_eq!(path("file://example.org/tmp/a"), None);
+    }
+
+    #[test]
+    fn file_uri_escapes_what_glib_escapes() {
+        let uri = file_uri(Path::new("/tmp/a b;c~d+e&f.png"));
+        assert_eq!(uri, "file:///tmp/a%20b%3Bc~d+e&f.png");
     }
 }
