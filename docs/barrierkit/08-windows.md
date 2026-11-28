@@ -321,9 +321,11 @@ and an app gives the same id to the scenes whose windows tab together.
    declared to the compositor. Each tab has an id of its own (a region the
    compositor forgets at once), so it keeps it when it moves. The `Titlebar`
    draws the kit's tab bar under its row while the window has more than one
-   tab or Show Tab Bar: equal tabs, the selected one a darker capsule, a close
-   button on the hovered one, a "+", and Finder's springs as a tab comes and
-   goes (`ctdesign::TAB_BAR`). Previous and Next Tab wrap around; Move Tab to New
+   tab or Show Tab Bar: equal tabs, the selected one a darker capsule, a lighter
+   hovered one with its close button, a "+", and Finder's springs as a tab comes
+   and goes (`ctdesign::TAB_BAR`). The track and the "+" are Liquid Glass: they
+   declare their shapes to the compositor through limitless, as the toolbar's
+   capsules do, and fall back to their tint where it composes no glass. Previous and Next Tab wrap around; Move Tab to New
    Window gives the tab a toplevel of its own; Merge All Windows brings the
    tabs of every window with the same identifier into this one, last. Not built
    there: the tab overview (Show All Tabs stays disabled), dragging tabs, and

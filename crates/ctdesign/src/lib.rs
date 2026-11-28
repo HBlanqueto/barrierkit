@@ -1862,7 +1862,8 @@ pub const GLASS_CONTROL: GlassControl = GlassControl {
 };
 
 /// Finder's window tab bar under the toolbar, measured on macOS 27 (Fushi docs/finder-behavior/micro-animations.md §11):
-/// the kit draws it where the system has none. Dark colors are AppKit's over the toolbar band; light ones are not measured.
+/// the kit draws it where the system has none. The track and "+" are glass where glass is composed; their colors are the
+/// fallback. Dark veils are measured over AppKit's bar (tab 75, selected 62, hovered 85); light ones are not.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TabBarMetrics {
     pub band: f32,
@@ -1880,8 +1881,12 @@ pub struct TabBarMetrics {
     pub label_padding_x: f32,
     pub track_light: Rgba,
     pub track_dark: Rgba,
+    pub glass_tint_light: Rgba,
+    pub glass_tint_dark: Rgba,
     pub selected_light: Rgba,
     pub selected_dark: Rgba,
+    pub hover_light: Rgba,
+    pub hover_dark: Rgba,
     pub plus_light: Rgba,
     pub plus_dark: Rgba,
     pub spring_ms: u64,
@@ -1904,8 +1909,12 @@ pub const TAB_BAR: TabBarMetrics = TabBarMetrics {
     label_padding_x: 26.0,
     track_light: Rgba::rgba8(0, 0, 0, 0.05),
     track_dark: Rgba::rgba8(255, 255, 255, 0.095),
+    glass_tint_light: Rgba::rgba8(255, 255, 255, 0.0),
+    glass_tint_dark: Rgba::rgba8(255, 255, 255, 0.04),
     selected_light: Rgba::rgba8(255, 255, 255, 0.9),
-    selected_dark: Rgba::rgba8(0, 0, 0, 0.15),
+    selected_dark: Rgba::rgba8(0, 0, 0, 0.17),
+    hover_light: Rgba::rgba8(0, 0, 0, 0.04),
+    hover_dark: Rgba::rgba8(255, 255, 255, 0.056),
     plus_light: Rgba::rgba8(0, 0, 0, 0.03),
     plus_dark: Rgba::rgba8(255, 255, 255, 0.055),
     spring_ms: 320,

@@ -1,10 +1,11 @@
-use ctdesign::{SUBHEADLINE, SYMBOL, TAB_BAR};
+use ctdesign::{HAIRLINE, Rgba, SUBHEADLINE, SYMBOL, TAB_BAR};
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
 use crate::animation::use_animated;
 use crate::app::{MenuActions, NEW_TAB};
 use crate::platform::WindowControls;
+use crate::platform::backdrop::{Declared, GlassLook};
 use crate::style::with_font;
 use crate::styles::{Animation, ControlState, Paints, Role, ShapeStyle, per_scheme};
 use crate::symbol::{ImageScale, Symbol, SymbolWeight, SystemLook, control_symbol};
@@ -82,42 +83,72 @@ impl Component for TabBar {
             .content(Content::flex())
             .spacing(TAB_BAR.gap)
             .child(
-                rect()
-                    .width(Size::flex(1.0))
-                    .height(Size::px(TAB_BAR.height))
-                    .corner_radius(TAB_BAR.height / 2.0)
-                    .background(theme::color(per_scheme([
-                        TAB_BAR.track_light,
-                        TAB_BAR.track_dark,
-                        TAB_BAR.track_dark,
-                    ])))
-                    .padding(inset())
-                    .direction(Direction::Horizontal)
-                    .on_sized(move |event: Event<SizedEventData>| {
-                        track.set_if_modified(event.area.width())
-                    })
-                    .children(tabs),
+                glass(
+                    rect()
+                        .width(Size::flex(1.0))
+                        .height(Size::px(TAB_BAR.height))
+                        .corner_radius(TAB_BAR.height / 2.0)
+                        .on_sized(move |event: Event<SizedEventData>| {
+                            track.set_if_modified(event.area.width())
+                        }),
+                    (*track.read(), TAB_BAR.height),
+                    [TAB_BAR.track_light, TAB_BAR.track_dark],
+                    Some([TAB_BAR.glass_tint_light, TAB_BAR.glass_tint_dark]),
+                )
+                .child(
+                    rect()
+                        .width(Size::fill())
+                        .height(Size::fill())
+                        .padding(inset())
+                        .direction(Direction::Horizontal)
+                        .children(tabs),
+                ),
             )
             .child(
-                rect()
-                    .width(Size::px(TAB_BAR.plus))
-                    .height(Size::px(TAB_BAR.plus))
-                    .corner_radius(TAB_BAR.plus / 2.0)
-                    .center()
-                    .background(theme::color(per_scheme([
-                        TAB_BAR.plus_light,
-                        TAB_BAR.plus_dark,
-                        TAB_BAR.plus_dark,
-                    ])))
-                    .a11y_role(AccessibilityRole::Button)
-                    .a11y_alt(crate::i18n::text!("new-tab"))
-                    .on_press(move |_| {
-                        if let Some(actions) = &actions {
-                            actions.dispatch(NEW_TAB.id);
-                        }
-                    })
-                    .child(symbol(Symbol::Plus, PLUS_LOOK, Role::Label)),
+                glass(
+                    rect()
+                        .width(Size::px(TAB_BAR.plus))
+                        .height(Size::px(TAB_BAR.plus))
+                        .corner_radius(TAB_BAR.plus / 2.0),
+                    (TAB_BAR.plus, TAB_BAR.plus),
+                    [TAB_BAR.plus_light, TAB_BAR.plus_dark],
+                    None,
+                )
+                .center()
+                .a11y_role(AccessibilityRole::Button)
+                .a11y_alt(crate::i18n::text!("new-tab"))
+                .on_press(move |_| {
+                    if let Some(actions) = &actions {
+                        actions.dispatch(NEW_TAB.id);
+                    }
+                })
+                .child(symbol(Symbol::Plus, PLUS_LOOK, Role::Label)),
             )
+    }
+}
+
+// Finder's track and "+" are Liquid Glass: AppKit's or the compositor's where it composes glass (limitless on
+// Linux), else their tint alone.
+fn glass(
+    capsule: Rect,
+    (width, height): (f32, f32),
+    [light, dark]: [Rgba; 2],
+    tint: Option<[Rgba; 2]>,
+) -> Rect {
+    if crate::glass::native_glass() && width > 0.0 {
+        // The native glass draws its HAIRLINE rim outside its frame, as `ToolGroup`'s does.
+        let size = (width - 2.0 * HAIRLINE, height - 2.0 * HAIRLINE);
+        capsule.child(Declared::glass(
+            size.1 / 2.0,
+            size,
+            (HAIRLINE, HAIRLINE),
+            GlassLook {
+                tint: tint.map(|[light, dark]| per_scheme([light, dark, dark])),
+                ..GlassLook::default()
+            },
+        ))
+    } else {
+        capsule.background(theme::color(per_scheme([light, dark, dark])))
     }
 }
 
@@ -163,7 +194,8 @@ impl Component for Tab {
             Role::SecondaryLabel
         };
         let font = ctdesign::Font {
-            weight: if selected { 590 } else { SUBHEADLINE.weight },
+            // AppKit's selected tab title is medium, the others regular.
+            weight: if selected { 510 } else { SUBHEADLINE.weight },
             ..SUBHEADLINE
         };
         let (select, close) = (self.window.clone(), self.window.clone());
@@ -177,6 +209,13 @@ impl Component for Tab {
                     TAB_BAR.selected_light,
                     TAB_BAR.selected_dark,
                     TAB_BAR.selected_dark,
+                ])))
+            })
+            .maybe(!selected && *hovered.read(), |tab| {
+                tab.background(theme::color(per_scheme([
+                    TAB_BAR.hover_light,
+                    TAB_BAR.hover_dark,
+                    TAB_BAR.hover_dark,
                 ])))
             })
             .a11y_role(AccessibilityRole::Tab)
