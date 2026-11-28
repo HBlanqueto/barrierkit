@@ -248,6 +248,8 @@ pub struct WindowControls {
     pub(crate) sidebar_span: State<(f32, f32)>,
     // Where the content starts below the window's top while the system shows a tab bar, or 0 without one.
     pub(crate) tab_bar_inset: State<f32>,
+    // The scene's own minimum, under what a split view asks for; on Linux it already holds the title bar.
+    pub(crate) min_size: Option<(u32, u32)>,
     pub hud: bool,
     pub panel: bool,
     pub toolbar_on_hover: bool,
@@ -296,6 +298,7 @@ impl WindowControls {
             shown_title: State::create_global(options.title.clone()),
             sidebar_span: State::create_global((0.0, 0.0)),
             tab_bar_inset: State::create_global(0.0),
+            min_size: options.min_size,
             hud: options.hud,
             panel,
             toolbar_on_hover: options.window_toolbar_full_screen_visibility
@@ -425,6 +428,13 @@ impl WindowControls {
         self.send(WindowCommand::Fit(size));
     }
 
+    // A split view needs `width` for its sidebar, detail and inspector, so the window keeps at least that and its scene's minimum, as Finder's.
+    pub(crate) fn require_min_width(&self, width: u32) {
+        self.send(WindowCommand::MinWidth(
+            width.max(self.min_size.map_or(0, |(min, _)| min)),
+        ));
+    }
+
     pub fn open_window(&self, app: AppComponent, options: WindowOptions) {
         self.send(WindowCommand::Open(Box::new((app, options))));
     }
@@ -470,6 +480,7 @@ pub(crate) enum WindowCommand {
     Open(Box<(AppComponent, WindowOptions)>),
     Sheet(Box<(AppComponent, WindowOptions)>),
     Fit((u32, u32)),
+    MinWidth(u32),
     ImeCursor((i32, i32, i32, i32)),
     FieldCursor((i32, i32, i32, i32)),
 }

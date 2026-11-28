@@ -729,6 +729,7 @@ enum Native {
     Title(String),
     Subtitle(String),
     Size(u32, u32),
+    MinWidth(u32),
     Toolbar(TitlebarBar),
 }
 
@@ -776,6 +777,20 @@ fn native(id: u64, command: Native) {
             }
             if window.toolbar().is_some() {
                 window.setToolbarStyle(style);
+            }
+        }
+        Native::MinWidth(width) => {
+            let mut min = window.contentMinSize();
+            min.width = f64::from(width);
+            window.setContentMinSize(min);
+            // A pane shown in a window too narrow for it widens the window, as Finder's preview does.
+            let content = window.contentRectForFrameRect(window.frame());
+            if content.size.width < min.width
+                && !window.styleMask().contains(NSWindowStyleMask::FullScreen)
+            {
+                let mut frame = window.frame();
+                frame.size.width += min.width - content.size.width;
+                window.setFrame_display(frame, true);
             }
         }
         Native::Size(width, height) => {
@@ -1886,6 +1901,7 @@ impl Runtime {
                         later(id, Native::Subtitle(subtitle.to_string()))
                     }
                     WindowCommand::Fit((width, height)) => later(id, Native::Size(width, height)),
+                    WindowCommand::MinWidth(width) => later(id, Native::MinWidth(width)),
                     WindowCommand::Bar(bar) => later(id, Native::Toolbar(bar)),
                     WindowCommand::ImeCursor(area) | WindowCommand::FieldCursor(area) => {
                         areas.push((id, area))

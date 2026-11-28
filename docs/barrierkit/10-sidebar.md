@@ -317,7 +317,7 @@ than `SPLIT_VIEW.collapse_below` (760 px):
 
 | Variant | The sidebar |
 |---|---|
-| `Push` (default) | Stays docked and narrows the detail, as `NavigationSplitView` does on macOS. The window's `min_size` bounds the detail |
+| `Push` (default) | Stays docked and narrows the detail, as `NavigationSplitView` does on macOS, down to the minimum below |
 | `Overlay` | Follows the steps below. It opens floating over the detail, above the `Palette::scrim` veil, without moving the detail. A click on the veil, Escape or a press on an item closes it |
 
 1. When the window becomes narrow, the sidebar hides by itself.
@@ -326,6 +326,16 @@ than `SPLIT_VIEW.collapse_below` (760 px):
    visible, even if the user had closed it. This is the rule of
    [`AdwOverlaySplitView`](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1.4/class.OverlaySplitView.html)
    without `pin-sidebar`.
+
+The window never gets narrower than the docked sidebar, `SPLIT_VIEW.detail_min`
+(316, Finder's content minimum) and a presented inspector, nor than its scene's
+`min_size`: `SplitView` raises the window's minimum width as panes show and hide,
+and a pane shown in a window too narrow for it widens the window. Finder does the
+same, and resizing it never collapses a pane (measured on macOS 27.2 through
+Accessibility: 538 pt with the 222 pt sidebar, 778 with the 240 pt preview too, 316
+with neither; its minimum height is 280). On macOS the kit's native panes are only
+glass, so the kit sets the window's `contentMinSize`; on Linux it sets the
+toplevel's minimum size and grows a floating window.
 
 ### `SidebarLayout`
 

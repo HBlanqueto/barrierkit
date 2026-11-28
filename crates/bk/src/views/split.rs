@@ -320,6 +320,21 @@ impl Component for SplitView {
         occupied.set_if_modified(lead);
         overlaid.set_if_modified(overlay && *visible.read());
         settled.set_if_modified(*visible.read() && shown >= 1.0);
+        // The window never gets narrower than the docked sidebar, the detail's minimum and a presented inspector, as Finder's (chapter 10).
+        let needed = (if overlay || !*visible.read() {
+            0.0
+        } else {
+            container
+        } + SPLIT_VIEW.detail_min
+            + if wanted { style.inspector_width } else { 0.0 })
+        .ceil() as u32;
+        let mut required = use_state(|| 0u32);
+        if *required.peek() != needed
+            && let Some(controls) = try_consume_root_context::<WindowControls>()
+        {
+            required.set(needed);
+            controls.require_min_width(needed);
+        }
         let sidebar = || {
             rect()
                 .width(Size::px(container))

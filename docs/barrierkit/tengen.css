@@ -1112,6 +1112,7 @@
   --bk-split-view-content-width: 200;
   --bk-split-view-sidebar-min: 140;
   --bk-split-view-collapse-below: 760;
+  --bk-split-view-detail-min: 316;
   --bk-split-view-inspector: 270;
   --bk-split-view-inspector-form-padding: 10;
   --bk-split-view-inspector-header-gap: 6;

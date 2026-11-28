@@ -420,6 +420,7 @@ impl Runtime {
                         self.create_window(app, options, Some(id));
                     }
                     WindowCommand::Fit(size) => self.fit_window(id, size),
+                    WindowCommand::MinWidth(width) => self.require_min_width(id, width),
                     WindowCommand::BackgroundAlpha(alpha) => {
                         if let Some(index) = self.surface_index_by_id(id) {
                             self.surfaces[index].background_alpha = alpha;
@@ -484,6 +485,7 @@ impl Runtime {
                             | WindowCommand::Open(_)
                             | WindowCommand::Sheet(_)
                             | WindowCommand::Fit(_)
+                            | WindowCommand::MinWidth(_)
                             | WindowCommand::ImeCursor(_)
                             | WindowCommand::FieldCursor(_) => {}
                         }
@@ -618,6 +620,34 @@ impl Runtime {
         }
         let scale = self.surfaces[index].scale;
         self.surfaces[index].configure(size, scale);
+        if self.surfaces[index].draw_count > 0 && !self.surfaces[index].frame_pending {
+            let qh = self.qh.clone();
+            self.surfaces[index].draw_after_configure(&self.compositor, &qh);
+        }
+    }
+
+    // A pane shown in a window too narrow for it widens the window, as Finder's preview does.
+    fn require_min_width(&mut self, surface_id: &ObjectId, width: u32) {
+        let Some(index) = self.surface_index_by_id(surface_id) else {
+            return;
+        };
+        let Some(context) = &self.surfaces[index].context else {
+            return;
+        };
+        let status = *context.controls.status.peek();
+        let height = context.controls.min_size.map_or(0, |(_, min)| min);
+        if let SurfaceRole::Window(window) = &self.surfaces[index].role {
+            window.set_min_size(Some((
+                clamp_toplevel_size_dimension(width),
+                clamp_toplevel_size_dimension(height),
+            )));
+        }
+        let (current, current_height) = self.surfaces[index].logical_size;
+        if current >= width || status.maximized || status.fullscreen {
+            return;
+        }
+        let scale = self.surfaces[index].scale;
+        self.surfaces[index].configure((width, current_height), scale);
         if self.surfaces[index].draw_count > 0 && !self.surfaces[index].frame_pending {
             let qh = self.qh.clone();
             self.surfaces[index].draw_after_configure(&self.compositor, &qh);
