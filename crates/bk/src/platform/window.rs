@@ -68,6 +68,15 @@ pub(crate) fn app_name(app_id: &str) -> &str {
 }
 
 // The limits count the content below the bar drawn inside the window, as SwiftUI's `frame(minHeight:)` sits under the toolbar (docs/barrierkit/08-windows.md#window-options).
+// Over the scene's minimum and never past its maximum: a toplevel whose minimum passes its maximum is an xdg-shell protocol error.
+fn min_width_within(needed: u32, min: Option<(u32, u32)>, max: Option<(u32, u32)>) -> u32 {
+    let width = needed.max(min.map_or(0, |(width, _)| width));
+    match max {
+        Some((limit, _)) if limit > 0 => width.min(limit),
+        _ => width,
+    }
+}
+
 pub(crate) fn below_bar(limit: Option<(u32, u32)>, bar: u32) -> Option<(u32, u32)> {
     limit.map(|(width, height)| (width, if height == 0 { 0 } else { height + bar }))
 }
@@ -250,6 +259,7 @@ pub struct WindowControls {
     pub(crate) tab_bar_inset: State<f32>,
     // The scene's own minimum, under what a split view asks for; on Linux it already holds the title bar.
     pub(crate) min_size: Option<(u32, u32)>,
+    pub(crate) max_size: Option<(u32, u32)>,
     pub hud: bool,
     pub panel: bool,
     pub toolbar_on_hover: bool,
@@ -299,6 +309,7 @@ impl WindowControls {
             sidebar_span: State::create_global((0.0, 0.0)),
             tab_bar_inset: State::create_global(0.0),
             min_size: options.min_size,
+            max_size: options.max_size,
             hud: options.hud,
             panel,
             toolbar_on_hover: options.window_toolbar_full_screen_visibility
@@ -430,9 +441,14 @@ impl WindowControls {
 
     // A split view needs `width` for its sidebar, detail and inspector, so the window keeps at least that and its scene's minimum, as Finder's.
     pub(crate) fn require_min_width(&self, width: u32) {
-        self.send(WindowCommand::MinWidth(
-            width.max(self.min_size.map_or(0, |(min, _)| min)),
-        ));
+        if self.fixed || self.status.peek().fixed {
+            return;
+        }
+        self.send(WindowCommand::MinWidth(min_width_within(
+            width,
+            self.min_size,
+            self.max_size,
+        )));
     }
 
     pub fn open_window(&self, app: AppComponent, options: WindowOptions) {
@@ -506,4 +522,17 @@ pub(crate) fn run_service(
 ) -> Result<(), RunError> {
     crate::app::record_app_id(app_id);
     super::sys::run_service(Box::new(window), requests)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_split_minimum_stays_between_the_scenes_limits() {
+        assert_eq!(min_width_within(545, None, None), 545);
+        assert_eq!(min_width_within(300, Some((480, 360)), None), 480);
+        assert_eq!(min_width_within(795, Some((480, 360)), Some((600, 0))), 600);
+        assert_eq!(min_width_within(795, None, Some((0, 900))), 795);
+    }
 }

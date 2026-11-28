@@ -781,7 +781,8 @@ fn native(id: u64, command: Native) {
         }
         Native::MinWidth(width) => {
             let mut min = window.contentMinSize();
-            min.width = f64::from(width);
+            // A fitted window's maximum moves with its content; a minimum past it is invalid.
+            min.width = f64::from(width).min(window.contentMaxSize().width);
             window.setContentMinSize(min);
             // A pane shown in a window too narrow for it widens the window, as Finder's preview does.
             let content = window.contentRectForFrameRect(window.frame());
