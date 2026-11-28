@@ -47,12 +47,12 @@ pub trait ViewModifiers: EventHandlersExt + Sized {
         SplitView::without_sidebar(self).inspector(content, presented)
     }
 
-    /// SwiftUI's `.safeAreaInset(edge:)`: `bar` floats over the view's top or bottom on the system's scroll edge, and every vertical `ScrollView` inside insets its content by the bar's height there, so rows pass behind the bar and the first and last scroll clear of it.
-    fn safe_area_inset(self, edge: VerticalEdge, bar: impl IntoElement) -> SafeAreaInset
+    /// SwiftUI's `.safeAreaBar(edge:)`: `bar` floats over the view's top or bottom on the system's hard scroll edge effect, and every vertical `ScrollView` inside insets its content by the bar's height there, so rows pass blurred behind the bar and the first and last scroll clear of it.
+    fn safe_area_bar(self, edge: VerticalEdge, bar: impl IntoElement) -> SafeAreaBar
     where
         Self: IntoElement,
     {
-        SafeAreaInset {
+        SafeAreaBar {
             content: self.into_element(),
             bar: bar.into_element(),
             edge,
@@ -286,26 +286,26 @@ pub enum VerticalEdge {
     Bottom,
 }
 
-/// The heights of the bars floating over the views around (`safe_area_inset`), which scroll views add above and below their content.
+/// The heights of the bars floating over the views around (`safe_area_bar`), which scroll views add above and below their content.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SafeAreaInsets {
     pub top: f32,
     pub bottom: f32,
 }
 
-/// SwiftUI's `safeAreaInsets` of a `GeometryProxy`: what the bars of the `safe_area_inset`s around cover of a view; a view that scrolls by itself pads its content by them.
+/// SwiftUI's `safeAreaInsets` of a `GeometryProxy`: what the bars of the `safe_area_bar`s around cover of a view; a view that scrolls by itself pads its content by them.
 pub fn use_safe_area_insets() -> SafeAreaInsets {
     crate::environment::use_environment::<SafeAreaInsets>()
 }
 
 #[derive(PartialEq)]
-pub struct SafeAreaInset {
+pub struct SafeAreaBar {
     content: Element,
     bar: Element,
     edge: VerticalEdge,
 }
 
-impl Component for SafeAreaInset {
+impl Component for SafeAreaBar {
     fn render(&self) -> impl IntoElement {
         let mut height = use_state(|| 0.0f32);
         let measured = *height.read();
@@ -321,20 +321,15 @@ impl Component for SafeAreaInset {
                 ..outer
             },
         };
-        let (position, backdrop) = match self.edge {
-            VerticalEdge::Top => (
-                Position::new_absolute().top(0.0).left(0.0),
-                crate::glass::TopGlass::new().into(),
-            ),
-            // The bar sizes itself from its content, so the edge takes the height it measured.
-            VerticalEdge::Bottom if crate::glass::composed_by_compositor() => (
-                Position::new_absolute().bottom(0.0).left(0.0),
-                crate::platform::backdrop::Declared::hard_bottom_edge(measured),
-            ),
-            VerticalEdge::Bottom => (
-                Position::new_absolute().bottom(0.0).left(0.0),
-                bottom_bar_fill(measured),
-            ),
+        let position = match self.edge {
+            VerticalEdge::Top => Position::new_absolute().top(0.0).left(0.0),
+            VerticalEdge::Bottom => Position::new_absolute().bottom(0.0).left(0.0),
+        };
+        // The bar sizes itself from its content, so the edge takes the height it measured.
+        let backdrop = if crate::glass::composed_by_compositor() {
+            crate::platform::backdrop::Declared::hard_edge(self.edge, measured)
+        } else {
+            bar_fill(measured)
         };
         rect()
             .width(Size::fill())
@@ -356,8 +351,8 @@ impl Component for SafeAreaInset {
     }
 }
 
-// Without a compositor's material the bar paints TopGlass's opaque fill, as the top bar does.
-fn bottom_bar_fill(height: f32) -> Element {
+// Without a compositor's material the bar paints TopGlass's opaque fill.
+fn bar_fill(height: f32) -> Element {
     let style: crate::styles::TopGlassStyle = crate::styles::resolve(&Theme::tengen());
     let paints = Paints::current(ControlState::default());
     let tint = paints.color(style.tint.resolve(ControlState::default()));

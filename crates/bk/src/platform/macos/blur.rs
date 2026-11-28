@@ -5,8 +5,8 @@ use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{MainThreadMarker, MainThreadOnly, msg_send, sel};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSColor, NSGlassEffectViewStyle, NSSplitViewController,
-    NSSplitViewItem, NSView, NSViewController, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
-    NSVisualEffectState,
+    NSSplitViewItem, NSSplitViewItemAccessoryViewController, NSView, NSViewController,
+    NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
 };
 use objc2_core_foundation::CFData;
 use objc2_core_graphics::{CGColor, CGDataProvider, CGImage};
@@ -391,6 +391,39 @@ pub(super) fn pane(mtm: MainThreadMarker, inspector: bool) -> Retained<NSSplitVi
         split.addSplitViewItem(&content);
     }
     split
+}
+
+// Behind a split item's accessory AppKit draws its hard pocket over what lies below, Metal included (chapter 15); None before macOS 26.1.
+pub(super) fn hard_edge(
+    mtm: MainThreadMarker,
+    edge: Edge,
+    depth: u32,
+) -> Option<Retained<NSSplitViewController>> {
+    let style_class = AnyClass::get(c"NSScrollEdgeEffectStyle")?;
+    // SAFETY: `hardStyle` is a class property of NSScrollEdgeEffectStyle returning a shared instance.
+    let hard: Retained<AnyObject> = unsafe { msg_send![style_class, hardStyle] };
+    let accessory = NSSplitViewItemAccessoryViewController::new(mtm);
+    let bar = NSView::new(mtm);
+    bar.heightAnchor()
+        .constraintEqualToConstant(f64::from(depth))
+        .setActive(true);
+    accessory.setView(&bar);
+    accessory.setAutomaticallyAppliesContentInsets(false);
+    // SAFETY: public macOS 26.1 API that objc2-app-kit 0.3 does not bind; the class check above ensures it exists.
+    let _: () = unsafe { msg_send![&accessory, setPreferredScrollEdgeEffectStyle: &*hard] };
+    let item = NSSplitViewItem::splitViewItemWithViewController(&empty_controller(mtm));
+    match edge {
+        Edge::Top => item.addTopAlignedAccessoryViewController(&accessory),
+        Edge::Bottom => item.addBottomAlignedAccessoryViewController(&accessory),
+    }
+    let split = NSSplitViewController::new(mtm);
+    split.setSplitView(&PaneSplit::new(mtm));
+    split.addSplitViewItem(&item);
+    // Under Auto Layout the split grows by the title bar's safe area and a top accessory slides below the bar.
+    split
+        .splitView()
+        .setTranslatesAutoresizingMaskIntoConstraints(true);
+    Some(split)
 }
 
 pub(super) fn place_pane(split: &NSSplitViewController, frame: NSRect) {

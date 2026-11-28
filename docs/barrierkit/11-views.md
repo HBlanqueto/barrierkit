@@ -388,7 +388,7 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 4. A secondary click on the header opens a menu with a checkbox per column to
    show or hide it. One column always stays.
 
-Inside a [`safe_area_inset`](15-backdrops-and-media.md) the table keeps its header under the top bar and
+Inside a [`safe_area_bar`](15-backdrops-and-media.md) the table keeps its header under the top bar and
 its last row above the bottom bar (`use_safe_area_insets`), as Finder's list view.
 
 The table keeps column widths and hidden columns itself and does not report
@@ -603,7 +603,7 @@ CollectionView::new("Documents")
    `COLLECTION.label_inset_x` (4) wider than the text. The name's backing is
    the selection color while the view has focus in the active window, and
    gray otherwise, as `NSCollectionView` draws an emphasized selection.
-6. Its `ScrollView` scrolls the grid under the bars of the `safe_area_inset`s
+6. Its `ScrollView` scrolls the grid under the bars of the `safe_area_bar`s
    around it; the grid fills the height they leave, and the arrow keys reveal an
    item clear of them.
 7. The view takes the focus when the window opens with nothing focused, as

@@ -123,7 +123,7 @@ are the `MEDIA` tokens of `ctdesign`, fixed for a dark image behind them.
 | `ground()` | The color under the content: the backdrop's average inside a `Backdrop`, the window background outside |
 | `Material::new(corner_radius)` | A layer that fills its parent with the compositor's blurred material ([below](#who-draws-the-blur)), or else an opaque `MEDIA.material_tint` fill and a hairline rim |
 | `TopGlass::new()` | The progressive glass band along the top edge |
-| `.safe_area_inset(VerticalEdge, bar)` | SwiftUI's `safeAreaInset(edge:)`: `bar` floats over the view's top on `TopGlass`'s soft edge, or over its bottom on a hard scroll edge (the system's material behind the whole bar), and every vertical `ScrollView` inside insets its content by the bar's height there, so rows pass behind it and the last one scrolls clear, as Finder's path and status bars. Without a compositor's material the bar paints `TopGlass`'s opaque fill. On macOS AppKit's within-window material blurs the kit's own rows behind the bar (a white icon under an 80 pt bar reads 72 against 62 beside it, measured 2026-11-27) |
+| `.safe_area_bar(VerticalEdge, bar)` | SwiftUI's `safeAreaBar(edge:)`: `bar` floats over the view's top or bottom on the system's hard scroll edge, an even blur behind the whole bar that stops sharp at its inner side, as Finder's toolbar and path bar (both hard, measured 2026-11-27); every vertical `ScrollView` inside insets its content by the bar's height there, so rows pass behind it and the first and last scroll clear. Without a compositor's material the bar paints `TopGlass`'s opaque fill |
 | `use_artwork(path)` | Reads and decodes an image in the background; returns `State<Option<ImageHandle>>`, `None` until it is ready |
 | `use_artwork_from(load)` | The same with bytes from `load: FnOnce() -> Option<Vec<u8>> + Send` |
 
@@ -176,6 +176,19 @@ they stay sharp over the compositor's blur. Four rules follow:
    own, so a window opens at most 3 chromes, and the material of one chrome does
    not blur another's. Put a second material in another element.
 
+A scroll edge (`limitless_scroll_edge_effect_v1`: `set_edge`, `set_style`,
+`set_depth`) asks Malaysia for the system's pocket over the window's own content,
+`depth` logical pixels in from the edge. Measured on macOS 27.2 in dark, over a
+white field on a 31 gray background:
+
+- **Hard** (`safe_area_bar`, Finder's toolbar and path bar): an even blur over
+  the whole depth, about 10 px wide, toned so white reads 64 under a bottom bar
+  and about 120 under a top bar while the background stays 31 to 40; it ends in a
+  sharp step at the inner side, with a 1 px line of 47 on it.
+- **Soft** (`TopGlass`): the same blur faded out across the depth toward the
+  inner side, with no step and no line, as the kit's own fallback fades by
+  `SCROLL_EDGE.fade_stops`.
+
 The kit draws no tint or rim of its own in that mode, so `tint` and `border` of
 `MaterialStyle` have no effect there. The kit blurs nothing itself: where the
 compositor does not serve a glass, `GlassContainer` draws a flat rounded
@@ -203,6 +216,7 @@ and SwiftUI on the same macOS is the reference for both. Why is
 | The window's background (`ShapeStyle::WindowBackground`) | Nothing: a titled window keeps AppKit's own background material, an `NSVisualEffectView` that takes its tint from the wallpaper, and the kit's layer leaves it uncovered. A theme that tints the window paints its color |
 | `Material` | An `NSVisualEffectView`, `withinWindow`, of `MaterialStyle::material`, with the corner radius, over the content |
 | `TopGlass` | An `NSVisualEffectView` of the `Titlebar` material, `withinWindow`, along the edge, faded by a gradient mask |
+| A hard scroll edge (`safe_area_bar`) | A split view as large as the bar, with one empty `NSSplitViewItem` and a top- or bottom-aligned `NSSplitViewItemAccessoryViewController` as tall as the bar, `preferredScrollEdgeEffectStyle` `.hard` (macOS 26.1): behind the accessory AppKit draws its own hard pocket over what lies below, the kit's Metal content included; its split view lets every event through. A white icon under either bar reads 72 over a background of 38 (31 beside). Finder reads 64 under its path bar and about 120 under its toolbar, because its pocket is its `NSScrollView`'s: a probe with the content as the document of a fixed `NSScrollView` matched the path bar exactly. The soft style, a titlebar accessory's style and a transparent `NSScrollView` over the content give no effect over content that is not the scroll view's (measured 2026-11-27). Before 26.1 the edge is the `TopGlass` view without its mask |
 | The glass of a `ToolGroup` (the toolbar capsules, the sidebar toggle) | An `NSGlassEffectView` of the default style, as AppKit's toolbar uses (setting `regular` gives another glass), one `HAIRLINE` inside the group, because AppKit draws the glass rim outside its frame, with the inner capsule's radius; two or more in one chrome sit in an `NSGlassEffectContainerView` and merge when near. On macOS 27 the glass is interactive (`effectIsInteractive`): it takes the pointer events over it, lights a press where it lands and hands every event on to the kit's view. An `IconButton` on it draws SwiftUI's 32 pt circle over that light, for hover and press (`TOOLBAR_ITEM_HIGHLIGHT`). On macOS before 26 the group paints its own fill |
 | A toolbar `SegmentedControl`, `ToolbarSearch` field or `Button`, and a `Button` of `ButtonStyle::glass` or `glass_prominent` | One `NSGlassEffectView` of the default style at the control's frame, interactive as above: a toolbar item is a capsule `GLASS_CONTROL.height` (36) high, as SwiftUI's, and a prominent one (`bordered_prominent` in the toolbar, `glass_prominent`) has the accent as `tintColor` while its window is active, and none in an inactive window, as SwiftUI's. The kit draws only the ink over it (`GLASS_CONTROL`): full-strength labels, the segment thumbs and SwiftUI's hover veil, and no fill or rim. At rest it matches SwiftUI to the level ([measurements](../research/macos-liquid-glass.md#17-controls-on-their-own-glass-measured-2026-11-23)). On macOS before 26 they paint their own fill |
 | A unified `Titlebar` with no sidebar and no `ScrollView` reaching its bottom (`Effect::Titlebar`) | AppKit's own title bar: the window's title bar stops being transparent, so AppKit draws its material and separator as under SwiftUI's toolbar, and the kit's bar row rides above it in an `NSTitlebarAccessoryViewController`. The row's glass takes its press there, and every other pointer event goes to the kit's view. Over a `ScrollView` and in full screen the title bar stays transparent ([measurements](../research/macos-liquid-glass.md#17-controls-on-their-own-glass-measured-2026-11-23)) |

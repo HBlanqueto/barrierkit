@@ -14,6 +14,8 @@ use freya_core::tree::{DiffModifies, Tree};
 use freya_engine::prelude::{Canvas, FontCollection, FontMgr};
 use torin::prelude::{Area, Point2D, Position, Size, Size2D};
 
+use crate::modifiers::VerticalEdge;
+
 use super::MOST_CHROMES;
 use super::glass::Rects;
 use super::window_style::{Edge, ScrollEdgeEffectStyle, WireMaterial};
@@ -101,10 +103,13 @@ impl Declared {
         })
     }
 
-    // SwiftUI's bar over the bottom of a scroll view: the material behind the whole bar, its top a hairline, as Finder's path bar.
-    pub(crate) fn hard_bottom_edge(depth: f32) -> Element {
+    // SwiftUI's bar over a scroll view's edge: an even blur behind the whole bar that stops sharp at its inner side, as Finder's toolbar and path bar (measured 2026-11-27).
+    pub(crate) fn hard_edge(edge: VerticalEdge, depth: f32) -> Element {
         Self::scroll_edge(
-            Edge::Bottom,
+            match edge {
+                VerticalEdge::Top => Edge::Top,
+                VerticalEdge::Bottom => Edge::Bottom,
+            },
             ScrollEdgeEffectStyle::Hard,
             crate::glass::layout(Size::fill(), Size::px(depth), Position::new_absolute()),
         )

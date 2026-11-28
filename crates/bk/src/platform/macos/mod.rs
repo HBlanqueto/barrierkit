@@ -197,6 +197,8 @@ struct ChromeLayer {
     view: Retained<ChromeView>,
     layer: Retained<CAMetalLayer>,
     effects: Vec<Retained<NSView>>,
+    // Owns the items behind a hard edge's split view, which is one of `effects`.
+    _edge: Option<Retained<NSSplitViewController>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1429,14 +1431,26 @@ impl Runtime {
             let (x, y) = wanted.placement.origin;
             let (width, strip) = wanted.placement.size;
             let mut effects = Vec::new();
+            let mut hard_edge = None;
             if let Some(edge) = wanted.requests.scroll_edge {
-                let rect = blur::edge_rect(edge.edge, (x, y), (width, strip), edge.depth);
-                let effect = blur::effect(mtm, Material::Titlebar, 0.0);
-                effect.setFrame(blur::frame(rect, height));
-                if edge.style == ScrollEdgeEffectStyle::Soft {
-                    blur::fade(&effect, edge.edge);
+                let rect = blur::frame(
+                    blur::edge_rect(edge.edge, (x, y), (width, strip), edge.depth),
+                    height,
+                );
+                hard_edge = (edge.style == ScrollEdgeEffectStyle::Hard)
+                    .then(|| blur::hard_edge(mtm, edge.edge, edge.depth))
+                    .flatten();
+                if let Some(split) = &hard_edge {
+                    split.view().setFrame(rect);
+                    effects.push(split.view());
+                } else {
+                    let effect = blur::effect(mtm, Material::Titlebar, 0.0);
+                    effect.setFrame(rect);
+                    if edge.style == ScrollEdgeEffectStyle::Soft {
+                        blur::fade(&effect, edge.edge);
+                    }
+                    effects.push(Retained::into_super(Retained::into_super(effect)));
                 }
-                effects.push(Retained::into_super(Retained::into_super(effect)));
             }
             let radius = wanted.requests.backdrop.radius as f32;
             match wanted.native {
@@ -1498,6 +1512,7 @@ impl Runtime {
                 view,
                 layer,
                 effects,
+                _edge: hard_edge,
             });
         }
         let system_bar = window.chromes.iter().any(|chrome| chrome.wanted.titlebar);
