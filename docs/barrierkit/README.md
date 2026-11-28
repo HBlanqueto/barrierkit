@@ -43,6 +43,7 @@ answers it.
 | 18 | [Platform](18-platform.md) | macOS and Wayland runners, Wayland protocols, desktop services |
 | 19 | [Profiling](19-profiling.md) | Where does each frame's time go? |
 | 20 | [Glossary](20-glossary.md) | What is the BarrierKit name of a SwiftUI or AppKit concept? |
+| 21 | [Charts](21-charts.md) | How do I draw series, shares, heat maps and 3D charts? |
 
 ## Other questions
 

@@ -106,6 +106,7 @@ ICON_LOGO_TINTED_DARK IconLogoEnds components.icon-logo.tinted-dark
 SLIDER_FAT SliderFatMetrics components.slider.fat
 SLIDER_KEY_STEP f32 components.slider.keyboard-step
 ICON_BUTTON IconButtonMetrics components.icon-button
+CHART ChartMetrics components.chart
 STEPPER StepperMetrics components.stepper
 HELP_LINK HelpLinkMetrics components.help-link
 COMBO_BOX ComboBoxMetrics components.combo-box

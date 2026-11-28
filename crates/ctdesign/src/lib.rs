@@ -806,6 +806,43 @@ pub struct IconButtonMetrics {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChartMetrics {
+    pub height: f32,
+    pub line_width: f32,
+    pub point_size: f32,
+    pub rule_width: f32,
+    pub grid_width: f32,
+    pub area_opacity: f32,
+    pub bar_gap: f32,
+    pub bar_radius: f32,
+    pub ticks: u32,
+    pub y_axis_width: f32,
+    pub axis_gap: f32,
+    pub legend_swatch: f32,
+    pub legend_gap: f32,
+    pub sector_inner: f32,
+    pub sector_inset: f32,
+    pub sector_radius: f32,
+    pub unselected_opacity: f32,
+    pub heat_gap: f32,
+    pub heat_radius: f32,
+    pub azimuth: f32,
+    pub inclination: f32,
+    pub drag_degrees: f32,
+    pub scroll_min_span: f32,
+    pub zoom_min: f32,
+    pub zoom_max: f32,
+    pub wheel_zoom: f32,
+    pub stream_hole: f32,
+    pub hover_opacity: f32,
+    pub box_scale: f32,
+    pub ambient_light: f32,
+    pub depth_scale: f32,
+    pub height_3d: f32,
+    pub guide_rings: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GaugeMetrics {
     pub size: f32,
     pub stroke: f32,

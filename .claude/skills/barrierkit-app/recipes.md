@@ -668,3 +668,11 @@ SwiftUI: `MeshGradient(width: 3, height: 3, points: [..], colors: [..])`
 The program is [`crates/bk/examples/mesh_gradient.rs`](../../../crates/bk/examples/mesh_gradient.rs). `MeshGradient` fills
 its parent; the points are in unit space and run row by row with the colors
 ([15](../../../docs/barrierkit/15-backdrops-and-media.md#mesh-gradient)).
+
+## 53. A 3D chart
+
+SwiftUI: `Chart3D { SurfacePlot(x: "X", y: "Y", z: "Z") { x, z in sin(hypot(x, z)) / hypot(x, z) } }`
+
+The program is [`crates/bk/examples/chart_3d.rs`](../../../crates/bk/examples/chart_3d.rs). It needs the
+`charts` feature: `cargo run -p bk --features charts --example chart_3d`. `Chart3D` draws a mesh,
+a surface or points in an orbit camera ([21](../../../docs/barrierkit/21-charts.md#chart3d)).

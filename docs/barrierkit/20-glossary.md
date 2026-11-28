@@ -279,6 +279,8 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `styles::LinkStyle` | struct | `LinkButtonStyle` | — | — | Every visual property of `Link` | [Styles](../../crates/bk/src/styles/link.rs) |
 | `styles::TextStyle` | struct | ≈ `.font(_:)` and `.foregroundStyle(_:)` in the environment | ≈ `NSTextField.font`, `textColor` | ≈ `UIFont`, ≈ `UIColor` | Default font and paint of every `Text` | [Styles](../../crates/bk/src/styles/text.rs) |
 | `styles::BadgeStyle` | struct | ≈ `.badgeProminence(_:)` | — | — | Every visual property of `Badge` | [Styles](../../crates/bk/src/styles/badge.rs) |
+| `styles::ChartStyle` | struct | ≈ `.chartForegroundStyleScale(_:)`, `.chartPlotStyle(content:)` | — | — | Every visual property of `Chart`, `SectorChart`, `HeatMap`, `StreamChart` and `Chart3D` | [Styles](../../crates/bk/src/styles/chart.rs) |
+| `charts::Chart::style`, `SectorChart::style`, `HeatMap::style`, `StreamChart::style`, `Chart3D::style` | method | ≈ `.chartForegroundStyleScale(_:)` on one chart | — | — | Changes the `ChartStyle` of one chart | [Styles](../../crates/bk/src/styles/chart.rs) |
 | `styles::DividerStyle` | struct | — | ≈ `NSBox` (separator) | — | Thickness and paint of `Divider` | [Styles](../../crates/bk/src/styles/divider.rs) |
 | `styles::AvatarStyle` | struct | — | — | — | Every visual property of `Avatar` | [Styles](../../crates/bk/src/styles/avatar.rs) |
 | `styles::ImageStyle` | struct | ≈ `.imageScale(_:)`, `.foregroundStyle(_:)` | — | ≈ `UIImage.SymbolConfiguration`, ≈ `UIColor` | Default size, symbol stroke and paint of every `Image` | [Styles](../../crates/bk/src/styles/image.rs) |
@@ -886,6 +888,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctdesign::SegmentedSize` | struct | — | — | — | Height, padding, radius, divider and font of a segmented control at one size | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::StepperSize` | struct | — | — | — | Arrows box, radius and chevron of a stepper at one size | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::IconButtonMetrics` | struct | — | — | — | Icon button size, radius and icon size | [4](04-appearance-and-tokens.md#control-metrics) |
+| `ctdesign::ChartMetrics` | struct | — | — | — | Chart strokes, bars, sectors, axes, zoom and 3D view | [4](04-appearance-and-tokens.md#view-metrics) |
 | `ctdesign::SwitchMetrics` | struct | — | — | — | Switch track, knob and transition | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::CheckboxMetrics` | struct | — | — | — | Checkbox size, radius and mark | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::SliderMetrics` | struct | — | — | — | Slider height, track and knob | [4](04-appearance-and-tokens.md#control-metrics) |
@@ -1004,7 +1007,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctdesign::LEVEL_INDICATOR`, `GAUGE`, `PROGRESS`, `BADGE`, `FOCUS_RING`, `SYMBOL`, `SYMBOL_SCALE_SIZE`, `SYMBOL_WEIGHT_STROKE_SMALL`, `SYMBOL_WEIGHT_STROKE_MEDIUM`, `SYMBOL_WEIGHT_STROKE_LARGE`, `SYMBOL_HIERARCHY`, `ICON_STYLE`, `ICON_PLATE`, `ICON_PLATE_LOBE_DARK`, `ICON_PLATE_LOBE_LIGHT`, `ICON_PLATE_GRAPHITE`, `ICON_PLATE_SILVER`, `ICON_PLATE_CLEAR`, `ICON_PLATE_CLEAR_DARK`, `ICON_PLATE_TINTED`, `ICON_PLATE_TINTED_DARK`, `ICON_LOGO_CLEAR`, `ICON_LOGO_CLEAR_DARK`, `ICON_LOGO_TINTED`, `ICON_LOGO_TINTED_DARK`, `TOOLTIP`, `POPOVER`, `DRAG` | constant | — | — | — | Metrics of indicators, focus ring, symbols, icon styles, tooltips, popovers, drag; `SYMBOL` is the grid and the regular stroke (1, 1 for a tile), `SYMBOL_SCALE_SIZE` the box factor of the three scales, `SYMBOL_WEIGHT_STROKE_*` the stroke of the nine weights per scale as a multiple of the regular one, and `SYMBOL_HIERARCHY` the alpha of the primary, secondary and tertiary layers | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::MENU_POPOVER`, `MENU_MARK_TEXT_GAP`, `MENU_ICON_TEXT_GAP`, `MENU_SUBMENU_INTENT_MS`, `MENU_SCROLL_TICK_MS`, `MENU_SEPARATOR_INK_MIX` | constant | — | — | — | Menu and pop-up menu metrics and timing | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::SIDEBAR`, `TOOLGROUP`, `SPLIT_VIEW`, `SPLIT_PANES`, `TABLE`, `COLLECTION`, `LIST_GROUP`, `LIST_SECTION`, `GROUP_BOX`, `DISCLOSURE`, `TOOLBAR_TABS`, `TAB_VIEW`, `SCROLL_BAR` | constant | — | — | — | Metrics of sidebars, split views, lists, tables and groups | [4](04-appearance-and-tokens.md#view-metrics) |
-| `ctdesign::SETTINGS`, `FONT_PANEL`, `MEDIA`, `BACKDROP`, `BACKDROP_SCENES` | constant | — | — | — | Metrics of settings, font panel, media, backdrops | [4](04-appearance-and-tokens.md#view-metrics) |
+| `ctdesign::SETTINGS`, `FONT_PANEL`, `CHART`, `MEDIA`, `BACKDROP`, `BACKDROP_SCENES` | constant | — | — | — | Metrics of settings, font panel, charts, media, backdrops | [4](04-appearance-and-tokens.md#view-metrics) |
 | `ctdesign::LABEL_ICON_WIDTH`, `LABEL_ICON_HEIGHT`, `LABEL_ICON_FRAME`, `LABEL_GAP`, `STACK_COLUMN_GAPS` | constant | ≈ `Label`, `VStack` spacing | — | — | The 16 × 16.5 box of a `Label`'s symbol, its size as a multiple of the font, the 6 gap before the title; the `VStack` gap between each pair of neighbouring kinds of view (text, image, label, checkbox, control) | [4](04-appearance-and-tokens.md#view-metrics) |
 | `ctdesign::CONTENT_UNAVAILABLE_ICON`, `CONTENT_UNAVAILABLE_ICON_LINE`, `CONTENT_UNAVAILABLE_ICON_GAP`, `CONTENT_UNAVAILABLE_TITLE`, `CONTENT_UNAVAILABLE_DESCRIPTION`, `CONTENT_UNAVAILABLE_DESCRIPTION_GAP`, `CONTENT_UNAVAILABLE_ACTIONS_GAP` | constant | ≈ `ContentUnavailableView` | — | ≈ `UIContentUnavailableConfiguration` | The symbol size, its line and gap, the title and description fonts and the gaps of `ContentUnavailableView` | [4](04-appearance-and-tokens.md#view-metrics) |
 | `ctdesign::MATERIAL` | constant | `Material` | `NSVisualEffectView.Material` | `UIBlurEffect.Style` | Opacity and blur of the five material thicknesses | [4](04-appearance-and-tokens.md#materials) |
@@ -1755,6 +1758,21 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `glass_container::Frame` | struct | — | — | — | A glass shape's rectangle and corner radius | [15](15-backdrops-and-media.md#glass-that-merges) |
 | `glass_container::Glass` | struct | `Glass` | `NSGlassEffectView.Style` | ≈ `UIGlassEffect.Style` | The variant of a glass: `REGULAR` or `CLEAR` | [15](15-backdrops-and-media.md#glass-on-any-view) |
 | `modifiers::StyleModifiers::glass_effect` | method | `.glassEffect(_:in:)` | `NSGlassEffectView` | `UIGlassEffect` | Puts glass in a shape behind the view: a `GlassContainer` of one item | [15](15-backdrops-and-media.md#glass-on-any-view) |
+
+## Charts
+
+| BarrierKit | Kind | SwiftUI | AppKit | UIKit | What it is | Chapter |
+|---|---|---|---|---|---|---|
+| `charts::Chart` | struct | `Chart` (Swift Charts) | — | — | Series on an axis with line, area, bar or point marks | [21](21-charts.md#chart) |
+| `charts::Series` | struct | — | — | — | A named list of values | [21](21-charts.md#series) |
+| `charts::MarkKind` | enum | `LineMark`, `AreaMark`, `BarMark`, `PointMark` | — | — | How a `Chart` draws: `Line`, `Area`, `Bar`, `Point` | [21](21-charts.md#chart) |
+| `charts::Interpolation` | enum | `InterpolationMethod` | — | — | How points join: `Linear`, `Monotone`, `Step` | [21](21-charts.md#chart) |
+| `charts::SectorChart` | struct | `SectorMark` | — | — | Pie or donut chart of shares of a total | [21](21-charts.md#sectorchart) |
+| `charts::HeatMap` | struct | ≈ `RectangleMark` | — | — | Grid of cells colored by value | [21](21-charts.md#heatmap) |
+| `charts::StreamChart` | struct | — | — | — | Streamgraph with wiggle baseline, or flow clock when polar | [21](21-charts.md#streamchart) |
+| `charts::Chart3D` | struct | `Chart3D`, `SurfacePlot`, `PointPlot` | — | — | 3D surface, mesh or point cloud with an orbit camera | [21](21-charts.md#chart3d) |
+| `charts::format_value` | fn | — | — | — | Formats a value with 0–2 decimals and a unit, as charts show it | [21](21-charts.md#helpers) |
+| `charts::lerp_series` | fn | — | — | — | Mixes two lists of series; missing values start at 0 | [21](21-charts.md#helpers) |
 
 ## Languages
 

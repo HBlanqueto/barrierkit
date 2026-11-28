@@ -1150,7 +1150,7 @@ are the colors measured with Reduce Transparency. `resolve` picks them for
 | `BADGE` | `BadgeMetrics` | `styles` (`BadgeStyle`) |
 | `FOCUS_RING` | `FocusRingMetrics` | `interaction` |
 | `SYMBOL` | `SymbolMetrics` | `symbol`, `styles` |
-| `TOOLTIP` | `TooltipMetrics` | `tooltip` |
+| `TOOLTIP` | `TooltipMetrics` | `tooltip`, `styles` (`ChartStyle`) |
 | `POPOVER` | `PopoverMetrics` | `popover`, the compositor |
 | `MENU_POPOVER` | `MenuPopoverMetrics` | `theme`, `popup_button`, `styles` |
 | `MENU_MARK_TEXT_GAP`, `MENU_ICON_TEXT_GAP`, `MENU_SUBMENU_INTENT_MS`, `MENU_SCROLL_TICK_MS` | `f32`, `u64` | `menu` ([7](07-menus-and-popovers.md)) |
@@ -1181,6 +1181,7 @@ are the colors measured with Reduce Transparency. `resolve` picks them for
 | `SCROLL_BAR` | `ScrollBarMetrics` | Scroll views, tables and outlines, `styles` (`ScrollViewStyle`); `opacity` and `track_opacity` hold light, dark, then both with Increase Contrast |
 | `SETTINGS` | `SettingsMetrics` | `app`, `patterns::settings`, `platform`, `titlebar`, `styles` |
 | `FONT_PANEL` | `FontPanelMetrics` | `font_panel` |
+| `CHART` | `ChartMetrics` | `charts`, `styles` (`ChartStyle`); `hover_opacity` is the highlight of the hovered row of horizontal bars |
 | `MEDIA` | `MediaMetrics` | `media`, `styles`; `button_font_weight` is the weight of the `MediaButton` label |
 | `BACKDROP` | `BackdropMetrics` | `backdrop`, `ctappearance::backdrop`, `styles` (`BackdropStyle`) |
 | `BACKDROP_SCENES` | `BackdropScenes` | Preset gradient `dusk` (recipe `titlebar_over_gradient`) |

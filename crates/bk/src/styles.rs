@@ -27,6 +27,8 @@ mod backdrop;
 mod badge;
 mod button;
 mod capacity_indicator;
+#[cfg(feature = "charts")]
+mod chart;
 mod checkbox;
 mod choice_cards;
 mod circular_slider;
@@ -103,6 +105,8 @@ pub use backdrop::BackdropStyle;
 pub use badge::BadgeStyle;
 pub use button::ButtonStyle;
 pub use capacity_indicator::CapacityIndicatorStyle;
+#[cfg(feature = "charts")]
+pub use chart::ChartStyle;
 pub use checkbox::CheckboxStyle;
 pub use choice_cards::ChoiceCardsStyle;
 pub use circular_slider::CircularSliderStyle;

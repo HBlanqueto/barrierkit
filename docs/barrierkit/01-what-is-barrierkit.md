@@ -58,13 +58,14 @@ Cargo workspace with four library crates. They need Rust 1.98 (edition 2024).
 | `ctappearance` | **CTAppearance**: reads the user's appearance and the wallpaper color and resolves them into concrete colors ([4](04-appearance-and-tokens.md#user-appearance-ctappearance)). | The kit and the desktop. |
 | `limitless` | Private Wayland protocol between the apps and the Malaysia compositor ([18](18-platform.md)). | The kit and the compositor. |
 
-`bk` has two Cargo features for apps. Only `a11y` is on by default; an app
-lists the other when it needs it: `bk = { …, features = ["tracy"] }`. A third,
+`bk` has three Cargo features for apps. Only `a11y` is on by default; an app
+lists the others it needs: `bk = { …, features = ["charts", "tracy"] }`. A fourth,
 `shell`, hidden from the docs, gives a desktop shell crate the runner's extension points.
 
 | Feature | Default | What it adds |
 |---|---|---|
 | `a11y` | on | Publishes each window's accessibility tree: over AT-SPI with `accesskit_unix` on Linux, to AppKit with `accesskit_macos` on macOS ([18](18-platform.md#accessibility)). |
+| `charts` | off | The `charts` module and `ChartStyle` ([21](21-charts.md)). |
 | `tracy` | off | Sends the traces of `init_tracing` to Tracy ([19](19-profiling.md)). |
 
 ### On top of Freya

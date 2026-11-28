@@ -49,7 +49,7 @@ The kit times every animation with these tokens of `ctdesign` (the springs are i
 | Token | Use |
 |---|---|
 | `DURATION_FAST_MS` | Quick feedback: pressed scales, `Slider` clicks |
-| `DURATION_BASE` | Showing, hiding, collapsing, morphing |
+| `DURATION_BASE` | Showing, hiding, collapsing, morphing, chart data |
 | `DURATION_SLOW_MS` | Fading between backdrops |
 | `DURATION_LIST_ROW_MS` | Rows of a `List` or `Table` inserted, removed or moved inside `with_animation` (SwiftUI on macOS) |
 
@@ -76,6 +76,7 @@ token with its own duration (`SWITCH.transition_ms`,
 | [`NavigationStack`](11-views.md#navigationstack) push and pop | `SPRING_PUSH_MS` | `Spring`, no bounce |
 | Pill of a [`TabView`](11-views.md#tabview) strip | `SPRING_SHEET_MS` | `Spring`, no bounce |
 | Revealing hidden titlebars, the focus bar | `DURATION_BASE` | Ease out, cubic |
+| [`Chart`](21-charts.md#chart) data change | `DURATION_BASE` | Ease out, cubic |
 | Scroll bar fade in, out | `SCROLL_BAR.fade_in_ms`, `SCROLL_BAR.fade_out_ms`; hidden `SCROLL_BAR.hide_delay_ms` after the last scroll | `ease_in_ease_out`, measured on `flashScrollers()`; `ScrollViewStyle.fade_in` and `fade_out` |
 | `scroll_to` and `.scroll_position(..)` set inside `with_animation` | The app's `Animation` | Instant without `with_animation`; SwiftUI's `scrollTo` and `NSClipView.animator()` are too |
 | Determinate `ProgressView` fill, on every value change | `PROGRESS.fill_ms` | Bézier `PROGRESS.fill_curve`; ignores `with_animation` |

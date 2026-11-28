@@ -38,7 +38,7 @@ check() {
     require cargo
     require cargo-fmt
     require cargo-clippy
-    features=bk/shell,bk/tracy
+    features=bk/charts,bk/shell,bk/tracy
     allow=
     if [ "$(uname -s)" = Darwin ]; then
         # Window and popup commands carry fields and the menu handle keeps the path and the

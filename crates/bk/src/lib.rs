@@ -45,6 +45,9 @@ pub mod level;
 
 pub mod compact;
 
+#[cfg(feature = "charts")]
+pub mod charts;
+
 pub mod adornments;
 
 pub mod popup_button;
