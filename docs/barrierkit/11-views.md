@@ -388,6 +388,9 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 4. A secondary click on the header opens a menu with a checkbox per column to
    show or hide it. One column always stays.
 
+Inside a [`safe_area_inset`](15-backdrops-and-media.md) the table keeps its header under the top bar and
+its last row above the bottom bar (`use_safe_area_insets`), as Finder's list view.
+
 The table keeps column widths and hidden columns itself and does not report
 them. Rows are `TABLE.row_height` (24) high, striped, and only the visible
 ones are built. A text cell that does not fit ends in an ellipsis, as
@@ -600,9 +603,12 @@ CollectionView::new("Documents")
    `COLLECTION.label_inset_x` (4) wider than the text. The name's backing is
    the selection color while the view has focus in the active window, and
    gray otherwise, as `NSCollectionView` draws an emphasized selection.
-6. The view takes the focus when the window opens with nothing focused, as
+6. Its `ScrollView` scrolls the grid under the bars of the `safe_area_inset`s
+   around it; the grid fills the height they leave, and the arrow keys reveal an
+   item clear of them.
+7. The view takes the focus when the window opens with nothing focused, as
    AppKit gives the first responder to Finder's view.
-7. A drag held over an item that `drop_destination` accepts draws it selected;
+8. A drag held over an item that `drop_destination` accepts draws it selected;
    after `DRAG.spring_delay_ms` (500, macOS's default
    `com.apple.springing.delay`) it runs `primary_action` on the item, as
    Finder's spring-loaded folders. Each dropped file comes as its own Freya

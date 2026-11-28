@@ -413,6 +413,7 @@ impl Component for Table {
                 interaction.request_focus();
             }
         });
+        let insets = crate::modifiers::use_safe_area_insets();
         let focused = ControlState {
             focused: interaction.focused(),
             ..ControlState::default()
@@ -1083,6 +1084,8 @@ impl Component for Table {
             .a11y_role(AccessibilityRole::Table)
             .a11y_alt(&*self.label)
             .expanded()
+            // Finder's list view keeps its header under the toolbar and its last row above the bottom bar.
+            .padding(Gaps::new(insets.top, 0.0, insets.bottom, 0.0))
             .direction(Direction::Vertical)
             .cursor(drag.read().is_some().then_some(CursorIcon::ColResize))
             .on_global_pointer_move(move |event: Event<PointerEventData>| {

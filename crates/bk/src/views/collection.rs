@@ -504,6 +504,9 @@ impl Component for CollectionView {
         let mut width = use_state(|| 0.0f32);
         let mut viewport = use_state(|| 0.0f32);
         let controller = use_scroll_controller();
+        // The ScrollView pads the grid by the bars over it; what is revealed must clear them too.
+        let insets = crate::modifiers::use_safe_area_insets();
+        let cleared = insets.top + insets.bottom;
         let mut cursor = use_state(|| None::<usize>);
         let mut typed = use_state(|| (String::new(), Instant::now()));
         let mut band = use_state(|| None::<Band>);
@@ -529,7 +532,7 @@ impl Component for CollectionView {
                 let (x, y) = (cursor.x as f32 - left, cursor.y as f32 - top);
                 let inside =
                     (0.0..*width.peek()).contains(&x) && (0.0..*viewport.peek()).contains(&y);
-                let y = y - offset as f32;
+                let y = y - offset as f32 - insets.top;
                 inside
                     .then(|| grid.hits((x, y, x, y), count).next())
                     .flatten()
@@ -544,7 +547,7 @@ impl Component for CollectionView {
         );
         use_side_effect(move || {
             if let Some((top, bottom)) = *edited_span.read() {
-                controller.reveal_y(top, bottom);
+                controller.reveal_y(top, bottom + cleared);
             }
         });
         let selection = self.selection;
@@ -622,7 +625,7 @@ impl Component for CollectionView {
             .a11y_role(AccessibilityRole::Grid)
             .a11y_alt(&*self.label)
             .width(Size::fill())
-            .height(Size::px(grid.height.max(*viewport.read())))
+            .height(Size::px(grid.height.max(*viewport.read() - cleared)))
             .padding(Gaps::new_all(style.padding))
             .on_sized(move |event: Event<SizedEventData>| {
                 width.set_if_modified(event.area.width());
@@ -772,7 +775,7 @@ impl Component for CollectionView {
                     selection.set_if_modified(chosen);
                     cursor.set(Some(at));
                     let (top, bottom) = key_grid.row_span(at);
-                    controller.reveal_y(top, bottom);
+                    controller.reveal_y(top, bottom + cleared);
                 }
             })
             .children(sectioned(tiles.collect(), &self.sections, &style))
