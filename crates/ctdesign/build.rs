@@ -669,6 +669,8 @@ fn emit_specials(out: &mut String, tengen: &Tengen) {
         ("MULTICOLOR", "components.settings.multicolor"),
         ("SYSTEM_COLORS", "components.system-colors.light"),
         ("SYSTEM_COLORS_DARK", "components.system-colors.dark"),
+        ("TAG_COLORS", "components.tag-colors.light"),
+        ("TAG_COLORS_DARK", "components.tag-colors.dark"),
         (
             "LEVEL_INDICATOR_COLORS",
             "components.level-indicator.colors",

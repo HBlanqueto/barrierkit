@@ -5,14 +5,16 @@ pub use alert::AlertStyle;
 pub use collection_view::CollectionViewStyle;
 pub use content_unavailable_view::ContentUnavailableViewStyle;
 use ctappearance::backdrop::Backdrop as Tinted;
-pub use ctdesign::{ACCENT_SWATCHES, Rgba};
+pub use ctdesign::{
+    ACCENT_SWATCHES, Rgba, SYSTEM_COLORS, SYSTEM_COLORS_DARK, TAG_COLORS, TAG_COLORS_DARK,
+};
 use ctdesign::{
     BEZEL_CONTRAST_DARK, BEZEL_CONTRAST_DARK_TINT, BEZEL_CONTRAST_LIGHT, BEZEL_DARK,
     BEZEL_DARK_TINT, BEZEL_LIGHT, BezelPalette, DISABLED_CONTRAST_DARK,
     DISABLED_CONTRAST_DARK_TINT, DISABLED_CONTRAST_LIGHT, DISABLED_DARK, DISABLED_DARK_TINT,
     DISABLED_LIGHT, DisabledPalette, GLASS_CONTROL, LIST_GROUP, MATERIAL, MaterialThickness,
     PRESSED_CONTRAST_DARK, PRESSED_CONTRAST_DARK_TINT, PRESSED_CONTRAST_LIGHT, PRESSED_DARK,
-    PRESSED_DARK_TINT, PRESSED_LIGHT, PressedPalette, SYSTEM_COLORS, SYSTEM_COLORS_DARK,
+    PRESSED_DARK_TINT, PRESSED_LIGHT, PressedPalette,
 };
 use freya_core::prelude::*;
 

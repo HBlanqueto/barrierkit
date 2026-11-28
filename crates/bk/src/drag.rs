@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ctdesign::DRAG;
+pub use ctdesign::DRAG;
 use freya_core::prelude::*;
 use torin::prelude::CursorPoint;
 

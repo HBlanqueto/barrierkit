@@ -1474,6 +1474,10 @@
       "icon-frame": 1.25,
       "gap": 6
     },
+    "tag-colors": {
+      "light": ["#ff6467", "#ffa657", "#ffd738", "#61d37e", "#38a2ff", "#d65ee7", "#a7a7ab"],
+      "dark": ["#ff6f6c", "#ffa860", "#ffde58", "#6cdb7c", "#5aa9ff", "#e665f6", "#abadb0"]
+    },
     "system-colors": {
       "light": ["#ff383c", "#ff8d28", "#ffcc00", "#34c759", "#00c8b3", "#00c3d0", "#00c0e8", "#0088ff", "#6155f5", "#cb30e0", "#ff2d55", "#ac7f5e", "#8e8e93"],
       "dark": ["#ff4245", "#ff9230", "#ffd600", "#30d158", "#00dac3", "#00d2e0", "#3cd3fe", "#0091ff", "#6d7cff", "#db34f2", "#ff375f", "#b78a66", "#98989d"]

@@ -1033,6 +1033,7 @@ the measurements are in
 | `DOMINANT_LIGHTNESS`, `DOMINANT_MIN_CHROMA` | `[f32; 2]`, `f32` | Lightness range and minimum chroma of a wallpaper's dominant color. |
 | `ACCENTS` | `[Accent; 8]` | The named accents with their colors in four looks ([Accents](#accents)); blue, purple, pink, red, orange, yellow, green, graphite. The keyboard focus ring is each one's `focus_ring`. |
 | `ACCENT_SWATCHES` | `[(&str, Rgba); 8]` | The name and light `control` of each accent. |
+| `TAG_COLORS`, `TAG_COLORS_DARK` | `[Rgba; 7]` | Finder's tag dots: red, orange, yellow, green, blue, purple, gray. Dark measured on Finder 27's Settings ▸ Tags; light is each light system color moved 22 % toward white, as the dark dots are (not measured). |
 | `ACCENT_RULE` | `AccentRule` | The fitted rule for an accent without a name ([Accents](#accents)). |
 | `MULTICOLOR` | `[Rgba; 25]` | The stops of the Multicolor swatch, from the top clockwise, measured on System Settings; the last is the first. |
 | `LEVEL_INDICATOR_COLORS`, `LEVEL_INDICATOR_COLORS_DARK`, `LEVEL_INDICATOR_COLORS_CONTRAST`, `LEVEL_INDICATOR_COLORS_CONTRAST_DARK` | `[Rgba; 3]` | Normal, warning and critical colors of a level indicator, in light, dark and Increase Contrast. |
