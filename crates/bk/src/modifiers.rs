@@ -321,9 +321,10 @@ impl Component for SafeAreaBar {
                 ..outer
             },
         };
+        // A bar inside another stands below it, as SwiftUI stacks nested safe area bars.
         let position = match self.edge {
-            VerticalEdge::Top => Position::new_absolute().top(0.0).left(0.0),
-            VerticalEdge::Bottom => Position::new_absolute().bottom(0.0).left(0.0),
+            VerticalEdge::Top => Position::new_absolute().top(outer.top).left(0.0),
+            VerticalEdge::Bottom => Position::new_absolute().bottom(outer.bottom).left(0.0),
         };
         // The bar sizes itself from its content, so the edge takes the height it measured.
         let backdrop = if crate::glass::composed_by_compositor() {
