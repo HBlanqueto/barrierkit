@@ -237,6 +237,20 @@ struct ScrollHost {
     bottom: Option<(Retained<NSSplitViewItemAccessoryViewController>, u32)>,
 }
 
+impl ScrollHost {
+    // AppKit draws the pockets in the item's safe area, so an inspector's glass keeps them to the content column, as Finder's pane does.
+    fn set_trailing_inset(&self, right: f64) {
+        let Some(item) = self.split.splitViewItems().firstObject() else {
+            return;
+        };
+        let view = item.viewController(self.split.mtm()).view();
+        let insets = view.additionalSafeAreaInsets();
+        if insets.right != right {
+            view.setAdditionalSafeAreaInsets(NSEdgeInsets { right, ..insets });
+        }
+    }
+}
+
 // A pane is AppKit's own split item, above the content view when the kit draws its contents in a chrome, removed when the kit stops publishing it.
 fn place_pane(
     mtm: MainThreadMarker,
@@ -1820,6 +1834,14 @@ impl Runtime {
             }
             if let Some(split) = window.sidebar.as_ref().filter(|_| window.host.is_some()) {
                 blur::follow_tab_bar(mtm, split, window.tab_bar_shown());
+            }
+            if let Some(host) = &window.host {
+                let width = container.bounds().size.width;
+                host.set_trailing_inset(
+                    panels
+                        .inspector
+                        .map_or(0.0, |(x, ..)| (width - f64::from(x)).max(0.0)),
+                );
             }
             window.layer.setOpaque(false);
         }
