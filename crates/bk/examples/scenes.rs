@@ -15,7 +15,24 @@ fn main() -> Result<(), RunError> {
         .scene(WindowGroup::for_value("note", "Note", |id: u32| {
             Text::new(format!("Note {id}"))
         }))
-        .scene(Settings::new(|| Text::new("Settings")))
+        .scene(
+            Settings::new(|| {
+                let page = |title: &'static str| {
+                    VStack::new()
+                        .width(Size::px(377.0))
+                        .height(Size::px(160.0))
+                        .child(Text::new(title))
+                };
+                TabView::new("Settings")
+                    .style(|_| TabViewStyle::toolbar())
+                    .tab(Symbol::GearShape, "General", page("General"))
+                    .tab(Symbol::GearShape2, "Advanced", page("Advanced"))
+            })
+            .options(|w| {
+                w.window_style(WindowStyle::HiddenTitleBar)
+                    .window_resizability(WindowResizability::ContentSize)
+            }),
+        )
         .commands(Commands::new())
         .run()
 }

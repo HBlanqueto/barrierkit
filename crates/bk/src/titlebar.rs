@@ -21,8 +21,9 @@ use ctappearance::window::{
 };
 use ctdesign::{
     ButtonKind, TITLEBAR_DOUBLE_CLICK, TITLEBAR_EXPANDED_TITLE_GAP, TITLEBAR_EXPANDED_TITLE_HEIGHT,
-    TITLEBAR_EXPANDED_TOOLBAR_BOTTOM, TITLEBAR_FULLSCREEN_START, TITLEBAR_TITLE_MIN_WIDTH,
-    TITLEBAR_TITLE_RESERVE, TITLEBAR_TOOLBAR_START,
+    TITLEBAR_EXPANDED_TOOLBAR_BOTTOM, TITLEBAR_FULLSCREEN_START,
+    TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT, TITLEBAR_TITLE_MIN_WIDTH, TITLEBAR_TITLE_RESERVE,
+    TITLEBAR_TOOLBAR_START,
 };
 use ctdesign::{
     SIDEBAR, SUBHEADLINE, TOOLBAR_SEARCH_MIN_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
@@ -46,6 +47,8 @@ pub enum WindowToolbarStyle {
     Unified,
     UnifiedCompact,
     Expanded,
+    /// AppKit's `.preference`: the title centered over a row of `Principal` items, as a settings window's.
+    Preference,
 }
 
 #[derive(PartialEq)]
@@ -215,9 +218,10 @@ impl Component for Titlebar {
         );
         let unified = toolbar_style == WindowToolbarStyle::Unified;
         let expanded = toolbar_style == WindowToolbarStyle::Expanded;
+        let preference = toolbar_style == WindowToolbarStyle::Preference;
         let bar = if panel {
             Bar::Utility
-        } else if close_only || expanded {
+        } else if close_only || expanded || preference {
             Bar::Titlebar
         } else if unified {
             Bar::Unified
@@ -230,9 +234,10 @@ impl Component for Titlebar {
             controls.set_title(title.clone());
         }
         let bar_controls = controls.clone();
-        use_side_effect_with_deps(&bar, move |bar| {
+        let named_style = (!panel && !close_only).then_some(toolbar_style);
+        use_side_effect_with_deps(&(bar, named_style), move |(bar, style)| {
             if let Some(controls) = &bar_controls {
-                controls.set_bar(*bar);
+                controls.set_titlebar(*bar, *style);
             }
         });
         let content_widths = use_state(|| (0.0f32, 0.0f32));
@@ -354,9 +359,10 @@ impl Component for Titlebar {
         let traffic = if sidebar || !lights_shown || !draws_lights {
             None
         } else {
+            // A `.preference` bar is a settings window's, where only close works, as in Finder's and SwiftUI's `Settings`.
             Some(
                 TrafficLights::for_window(status.activated, fixed)
-                    .close_only(close_only)
+                    .close_only(close_only || preference)
                     .into_element(),
             )
         };
@@ -454,8 +460,12 @@ impl Component for Titlebar {
                 && crate::glass::native_glass()
                 && !scroll_under(height, 0.0, window_width - trailing)
         };
-        // On AppKit's own bar, AppKit draws the expanded title row, as SwiftUI's.
-        let system_title = system_bar(TITLEBAR_EXPANDED_TITLE_HEIGHT + style.height);
+        // On AppKit's own bar, AppKit draws the expanded or preference title row, as SwiftUI's and Finder's.
+        let system_title = system_bar(if preference {
+            preference_height()
+        } else {
+            TITLEBAR_EXPANDED_TITLE_HEIGHT + style.height
+        });
         if let Some(controls) = &controls {
             controls.set_subtitle(
                 system_shown_subtitle
@@ -464,7 +474,16 @@ impl Component for Titlebar {
                     .unwrap_or(""),
             );
         }
-        let (bar, height) = if expanded && !close_only {
+        let (bar, height) = if preference && !close_only {
+            self.preference_bar(
+                traffic,
+                slots,
+                (!system_title).then_some(title_label),
+                system_title,
+                drag,
+                background,
+            )
+        } else if expanded && !close_only {
             self.expanded_bar(
                 &style,
                 traffic,
@@ -526,7 +545,7 @@ impl Component for Titlebar {
             None => bar,
         };
         // Over content that does not scroll under it, AppKit draws its own title bar beneath the row, as under SwiftUI's toolbar.
-        let bar = if system_bar(height) && !expanded {
+        let bar = if system_bar(height) && !expanded && !preference {
             rect()
                 .width(Size::fill())
                 .child(crate::platform::backdrop::Declared::titlebar(height))
@@ -1145,6 +1164,75 @@ impl Titlebar {
         (bar.into_element(), height)
     }
 
+    // AppKit's `.preference` bar: the title centered on the lights' row, over a row that centers the `Principal` items, as Finder's Settings (measured 2026-11-27).
+    fn preference_bar(
+        &self,
+        traffic: Option<Element>,
+        slots: ToolbarSlots,
+        title_label: Option<Element>,
+        system_bar: bool,
+        drag: impl Fn(Event<MouseEventData>) + Clone + 'static,
+        background: Fill,
+    ) -> (Element, f32) {
+        let (lights_x, lights_y, diameter) = ctappearance::traffic::button_rect(0);
+        let title_height = ctdesign::TITLEBAR.thickness as f32;
+        let lights_center = (lights_y + diameter / 2.0) as f32;
+        let title_row = rect()
+            .width(Size::fill())
+            .height(Size::px(title_height))
+            .direction(Direction::Horizontal)
+            .main_align(Alignment::Center)
+            .cross_align(Alignment::Center)
+            .probe("titlebar-title")
+            .on_mouse_down(drag.clone())
+            .maybe_child(traffic.map(|traffic| {
+                rect()
+                    .position(Position::new_absolute().top(0.0).left(0.0))
+                    .height(Size::px(title_height))
+                    .direction(Direction::Horizontal)
+                    .cross_align(Alignment::Center)
+                    .padding(Gaps::new(
+                        2.0 * lights_center - title_height,
+                        0.0,
+                        0.0,
+                        lights_x as f32,
+                    ))
+                    .child(traffic)
+            }))
+            .maybe_child(title_label);
+        let toolbar_row = rect()
+            .width(Size::fill())
+            .height(Size::px(TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT))
+            .direction(Direction::Horizontal)
+            .main_align(Alignment::Center)
+            .probe("titlebar-left-slot")
+            .on_mouse_down(drag)
+            // Only the toolbar row lies on AppKit's bar, so it rides over it while AppKit draws the title row.
+            .maybe_child(system_bar.then(|| {
+                crate::platform::backdrop::Declared::titlebar(TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT)
+            }))
+            .maybe_child(slots.principal);
+        let height = preference_height();
+        let bar = rect()
+            .width(Size::fill())
+            .height(Size::px(height))
+            .background(background)
+            .child(title_row)
+            .child(toolbar_row)
+            // AppKit draws the `.preference` bar's separator at rest; the kit draws it where AppKit's bar is not under it.
+            .maybe_child((!system_bar).then(|| {
+                let (paint, thickness) = TitlebarStyle::line();
+                rect()
+                    .position(Position::new_absolute().top(height).left(0.0))
+                    .width(Size::percent(100.0))
+                    .height(Size::px(thickness))
+                    .background(
+                        Paints::current(ControlState::default()).fill(&StateValue::new(paint)),
+                    )
+            }));
+        (bar.into_element(), height)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn centered_bar(
         &self,
@@ -1308,6 +1396,10 @@ pub(crate) const TITLEBAR_OVERLAY_LAYER: i16 = i16::MAX / 32;
 pub fn sidebar_bar_height() -> f32 {
     let style: TitlebarStyle = resolve(&Theme::tengen());
     style.sidebar_height
+}
+
+pub(crate) fn preference_height() -> f32 {
+    ctdesign::TITLEBAR.thickness as f32 + TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT
 }
 
 // Pinned in full screen, an expanded bar is as tall as a unified one, as SwiftUI's.

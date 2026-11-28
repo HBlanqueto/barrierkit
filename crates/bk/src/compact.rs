@@ -66,7 +66,7 @@ pub(crate) fn toolbar_glass() -> bool {
 // The compact and expanded toolbars draw their items on a platter narrower than their slots: slot width, height, inset.
 pub(crate) fn slim_toolbar_items() -> Option<(f32, f32, f32)> {
     match toolbar_style()? {
-        WindowToolbarStyle::Unified => None,
+        WindowToolbarStyle::Unified | WindowToolbarStyle::Preference => None,
         WindowToolbarStyle::UnifiedCompact => Some((
             TOOLGROUP.compact_width as f32,
             TOOLGROUP.compact_height as f32,

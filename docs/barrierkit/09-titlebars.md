@@ -64,6 +64,7 @@ in full screen and with the pointer at the top edge, and matches within 1 to
 | `.windowToolbarStyle(.unifiedCompact)` | `.toolbar_style(UnifiedCompact)`, or a `Titlebar` with only a title | 40 px, title at the start |
 | `.unifiedCompact(showsTitle: false)` | `UnifiedCompact` and `.shows_title(false)` | 40 px; the items follow the lights |
 | `.windowToolbarStyle(.expanded)` | `.toolbar_style(Expanded)` | 68 px: a 28 px title row over a 40 px toolbar row |
+| `Settings { TabView { } }` (AppKit's `.preference`, `NSTabViewController` `.toolbar`) | `.toolbar_style(Preference)`, or a `TabView` of `TabViewStyle::toolbar()` ([11](11-views.md#style)) | 88 px: the title centered on a 32 px row over a 56 px row of `Principal` items; only close works |
 | `NavigationSplitView` with a `.toolbar` | `SplitView`, `Sidebar::traffic_lights(true)`, `Titlebar::with_sidebar(true)` | 52 px over the detail; the lights in the sidebar |
 | `.windowToolbarFullScreenVisibility(.onHover)` | `WindowOptions::window_toolbar_full_screen_visibility(WindowToolbarFullScreenVisibility::OnHover)` | As its design windowed; no bar at rest in full screen |
 
@@ -233,7 +234,7 @@ and the title.
 | `.subtitle(text)` | none | SwiftUI's `navigationSubtitle`: in a unified bar the title turns `TOOLBAR_TITLE_SUBTITLED` (13 semibold) over the subtitle in `SUBHEADLINE`; in an expanded bar the title row reads title – subtitle, through `NSWindow.subtitle` where AppKit draws that row |
 | `.shows_title(bool)` | `true` | `false` drops the title and lays the trailing items after the lights, as SwiftUI's `.unified(showsTitle: false)` and `.unifiedCompact(showsTitle: false)` |
 | `.toolbar(content)` | none | Adds a `ToolbarItem` or a `ToolbarSpacer`; call it once per item ([Toolbar items](#toolbar-items)) |
-| `.toolbar_style(WindowToolbarStyle)` | `Unified` with a sidebar, a `.left` view or items, else `UnifiedCompact` | `Unified`, `UnifiedCompact` or `Expanded`, as SwiftUI's `windowToolbarStyle`; in a `HiddenTitleBar` window it also moves the native lights ([8](08-windows.md#window-style)) |
+| `.toolbar_style(WindowToolbarStyle)` | `Unified` with a sidebar, a `.left` view or items, else `UnifiedCompact` | `Unified`, `UnifiedCompact` or `Expanded`, as SwiftUI's `windowToolbarStyle`, or AppKit's `Preference`; in a `HiddenTitleBar` window it also moves the native lights ([8](08-windows.md#window-style)) |
 | `.with_sidebar(bool)` | `false` | Aligns the bar with a sidebar: the title at the start of the detail, the lights in the sidebar |
 | `.left(view)` | empty; with a `SplitView` above, the `SidebarToggle` | Items before the navigation items |
 | `.toolbar_removing(ToolbarDefaultItemKind::SidebarToggle)` | the toggle shows | SwiftUI's `toolbar(removing: .sidebarToggle)`: no `SidebarToggle` in the bar, as Finder's |
@@ -261,6 +262,14 @@ Layout:
   centred in the row less `TITLEBAR_EXPANDED_TOOLBAR_BOTTOM` (8) at its
   bottom, in a group 30 high with 37.5 slots (`TOOLGROUP.expanded_*`) whose
   glass shows 28 high: their top 4 under the title row, as SwiftUI's.
+- **Preference:** a `TITLEBAR.thickness` (32) title row with the title
+  centered on the window in `TITLEBAR.font`, over a
+  `TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT` (56) row that centers the `Principal`
+  items; other placements do not show. The separator lies under it at rest and
+  only close works, as in Finder's Settings and SwiftUI's `Settings` (measured
+  2026-11-27). On macOS AppKit draws the title row: the window's empty
+  `.preference` toolbar hides under a bottom titlebar accessory as high as the
+  row, which holds the kit's row.
 - **No title:** with `.shows_title(false)` the trailing items join the
   navigation items after the lights.
 - **Beside a sidebar:** the title goes at the start of the detail, next to
@@ -552,6 +561,7 @@ The app does nothing:
 | `Unified` (with a sidebar or items) | `Unified` | `SETTINGS.toolbar_height` (52) | `unified` (16) |
 | `UnifiedCompact` | `UnifiedCompact` | `TITLEBAR_CLIENT_HEIGHT` (40) | `unified_compact` (16) |
 | `Expanded` | `Titlebar` | 68 | `titlebar` (16) |
+| `Preference` | `Titlebar` | 88 | `titlebar` (16) |
 
 `Bar` (`bk::platform`) comes from the Limitless protocol and has four
 values, each an AppKit window kind: `Titlebar` (no toolbar), `UnifiedCompact`

@@ -1334,7 +1334,6 @@ pub struct CollectionMetrics {
 pub struct ToolbarTabsMetrics {
     pub padding: f32,
     pub gap: f32,
-    pub radius: f32,
     pub tab_min_width: f32,
     pub tab_padding_x: f32,
     pub tab_padding_top: f32,
@@ -1342,6 +1341,7 @@ pub struct ToolbarTabsMetrics {
     pub tab_radius: f32,
     pub icon: f32,
     pub icon_gap: f32,
+    pub tab_glass_height: f32,
     pub font_size: f32,
     pub font_weight: i32,
 }

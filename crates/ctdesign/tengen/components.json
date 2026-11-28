@@ -615,17 +615,17 @@
     "toolbar-tabs": {
       "container": {
         "padding": 0,
-        "gap": 1,
-        "radius": "radius.md"
+        "gap": 1
       },
       "tab": {
         "min-width": 55,
-        "padding-x": 6.5,
-        "padding-top": 6,
-        "padding-bottom": 5,
+        "padding-x": 5.5,
+        "padding-top": 3,
+        "padding-bottom": 6,
         "radius": "radius.sm",
-        "icon": 20,
-        "gap": 4,
+        "icon": 25,
+        "gap": 1,
+        "glass-height": 48,
         "font": {
           "size": 11,
           "weight": 500
@@ -961,6 +961,7 @@
         "title-min-width": 160,
         "title-reserve": 92,
         "expanded-title": {"height": 28, "gap": 15, "toolbar-bottom": 8},
+        "preference-toolbar-height": 56,
         "toolbar-start": {"unified": 16, "compact": 22, "expanded": 11},
         "fullscreen-start": {"unified": 22, "compact": 14, "expanded": 11},
         "system-veil": "#ffffff09",

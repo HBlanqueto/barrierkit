@@ -55,6 +55,7 @@ use super::window::{
 use super::window_style::{Bar as TitlebarBar, Edge, ScrollEdgeEffectStyle};
 use super::{EditShortcut, RunError, Sent, calloop::ping::Ping};
 use crate::platform::macos::blur::PlacedGlass;
+use crate::titlebar::WindowToolbarStyle;
 
 // The system delivers the momentum of a trackpad fling as scroll events.
 pub(crate) const SYSTEM_MOMENTUM: bool = true;
@@ -495,12 +496,22 @@ impl Window {
         self.window.toolbar()?;
         // Beside the lights an `.expanded` window gives an accessory only 32 high, so its toolbar row rides as a row of its own below AppKit's strip.
         let expanded = self.window.toolbarStyle() == NSWindowToolbarStyle::Expanded;
-        let row = bar_row(expanded, windowed);
+        let preference = self.window.toolbarStyle() == NSWindowToolbarStyle::Preference;
+        let row = if preference {
+            (
+                ctdesign::TITLEBAR.thickness as f32,
+                ctdesign::TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT,
+            )
+        } else {
+            bar_row(expanded, windowed)
+        };
         let width = self.window.screen()?.frame().size.width;
         let view = BarView::new(mtm, self.id, width, row, expanded, windowed);
         let accessory = NSTitlebarAccessoryViewController::new(mtm);
+        // AppKit would size a bottom accessory 36 high; the `.preference` row is Finder's 56 under the title. It holds only if set before the view.
+        accessory.setAutomaticallyAdjustsSize(!preference);
         accessory.setView(&view);
-        accessory.setLayoutAttribute(if expanded {
+        accessory.setLayoutAttribute(if expanded || preference {
             NSLayoutAttribute::Bottom
         } else {
             NSLayoutAttribute::Left
@@ -533,7 +544,7 @@ impl Window {
             self.window
                 .setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::Line);
             self.bar = Some(bar);
-            self.show_expanded_title(true);
+            self.show_system_title(true);
         } else if !shown && windowed == Some(true) {
             self.hide_system_bar();
         }
@@ -545,13 +556,14 @@ impl Window {
             self.window.setTitlebarAppearsTransparent(true);
             self.window
                 .setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
-            self.show_expanded_title(false);
+            self.show_system_title(false);
         }
     }
 
-    // Over AppKit's title bar an expanded bar's title row is AppKit's strip, as SwiftUI's: its title shown, the empty toolbar that would make it 12 taller hidden.
-    fn show_expanded_title(&self, shown: bool) {
-        if self.window.toolbarStyle() != NSWindowToolbarStyle::Expanded {
+    // Over AppKit's title bar an expanded or preference bar's title row is AppKit's strip, as SwiftUI's and Finder's: its title shown, the empty toolbar hidden, as the kit's row rides below it.
+    fn show_system_title(&self, shown: bool) {
+        let style = self.window.toolbarStyle();
+        if style != NSWindowToolbarStyle::Expanded && style != NSWindowToolbarStyle::Preference {
             return;
         }
         if let Some(toolbar) = self.window.toolbar() {
@@ -730,7 +742,7 @@ enum Native {
     Subtitle(String),
     Size(u32, u32),
     MinWidth(u32),
-    Toolbar(TitlebarBar),
+    Toolbar(TitlebarBar, Option<WindowToolbarStyle>),
 }
 
 fn native(id: u64, command: Native) {
@@ -759,11 +771,12 @@ fn native(id: u64, command: Native) {
         }
         Native::Title(title) => window.setTitle(&NSString::from_str(&title)),
         Native::Subtitle(subtitle) => window.setSubtitle(&NSString::from_str(&subtitle)),
-        Native::Toolbar(bar) => {
-            let style = match bar {
-                TitlebarBar::Unified => NSWindowToolbarStyle::Unified,
-                TitlebarBar::UnifiedCompact => NSWindowToolbarStyle::UnifiedCompact,
-                TitlebarBar::Titlebar => NSWindowToolbarStyle::Expanded,
+        Native::Toolbar(bar, toolbar_style) => {
+            let style = match (bar, toolbar_style) {
+                (_, Some(WindowToolbarStyle::Preference)) => NSWindowToolbarStyle::Preference,
+                (TitlebarBar::Unified, _) => NSWindowToolbarStyle::Unified,
+                (TitlebarBar::UnifiedCompact, _) => NSWindowToolbarStyle::UnifiedCompact,
+                (TitlebarBar::Titlebar, _) => NSWindowToolbarStyle::Expanded,
                 _ => return,
             };
             // A HiddenTitleBar window gets its empty toolbar with the kit's bar, so with none its lights sit at (8, 8) as under SwiftUI's `.hiddenTitleBar`.
@@ -777,6 +790,13 @@ fn native(id: u64, command: Native) {
             }
             if window.toolbar().is_some() {
                 window.setToolbarStyle(style);
+            }
+            // A `.preference` bar is a settings window's, where only close works, as in Finder's and SwiftUI's `Settings`.
+            if style == NSWindowToolbarStyle::Preference {
+                window.setStyleMask(
+                    window.styleMask()
+                        & !(NSWindowStyleMask::Miniaturizable | NSWindowStyleMask::Resizable),
+                );
             }
         }
         Native::MinWidth(width) => {
@@ -1766,9 +1786,17 @@ impl Runtime {
             });
         }
         window.set_pockets(mtm, top_pocket, bottom_pocket);
-        let system_bar =
-            top_pocket > 0 || window.chromes.iter().any(|chrome| chrome.wanted.titlebar);
-        window.show_system_bar(mtm, system_bar);
+        let titlebar = window.chromes.iter().any(|chrome| chrome.wanted.titlebar);
+        window.show_system_bar(mtm, top_pocket > 0 || titlebar);
+        // AppKit draws its title bar's band and separator only over content that starts below the bar, so the pinned host scroll view says it does.
+        if top_pocket == 0 && titlebar {
+            let depth = window.container.as_ref().map(|container| {
+                container.bounds().size.height - window.window.contentLayoutRect().size.height
+            });
+            if let Some(depth) = depth {
+                window.set_pockets(mtm, depth as u32, bottom_pocket);
+            }
+        }
         if top_pocket > 0 {
             window
                 .window
@@ -1903,7 +1931,7 @@ impl Runtime {
                     }
                     WindowCommand::Fit((width, height)) => later(id, Native::Size(width, height)),
                     WindowCommand::MinWidth(width) => later(id, Native::MinWidth(width)),
-                    WindowCommand::Bar(bar) => later(id, Native::Toolbar(bar)),
+                    WindowCommand::Bar(bar, style) => later(id, Native::Toolbar(bar, style)),
                     WindowCommand::ImeCursor(area) | WindowCommand::FieldCursor(area) => {
                         areas.push((id, area))
                     }

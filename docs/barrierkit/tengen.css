@@ -967,14 +967,14 @@
   --bk-segmented-xl-font-size: 13;
   --bk-toolbar-tabs-container-padding: 0;
   --bk-toolbar-tabs-container-gap: 1;
-  --bk-toolbar-tabs-container-radius: var(--bk-radius-md);
   --bk-toolbar-tabs-tab-min-width: 55;
-  --bk-toolbar-tabs-tab-padding-x: 6.5;
-  --bk-toolbar-tabs-tab-padding-top: 6;
-  --bk-toolbar-tabs-tab-padding-bottom: 5;
+  --bk-toolbar-tabs-tab-padding-x: 5.5;
+  --bk-toolbar-tabs-tab-padding-top: 3;
+  --bk-toolbar-tabs-tab-padding-bottom: 6;
   --bk-toolbar-tabs-tab-radius: var(--bk-radius-sm);
-  --bk-toolbar-tabs-tab-icon: 20;
-  --bk-toolbar-tabs-tab-gap: 4;
+  --bk-toolbar-tabs-tab-icon: 25;
+  --bk-toolbar-tabs-tab-gap: 1;
+  --bk-toolbar-tabs-tab-glass-height: 48;
   --bk-toolbar-tabs-tab-font-size: 11;
   --bk-toolbar-tabs-tab-font-weight: 500;
   --bk-tab-view-bar-segment-padding-x: 9.5;
@@ -1404,6 +1404,7 @@
   --bk-window-titlebar-expanded-title-height: 28;
   --bk-window-titlebar-expanded-title-gap: 15;
   --bk-window-titlebar-expanded-title-toolbar-bottom: 8;
+  --bk-window-titlebar-preference-toolbar-height: 56;
   --bk-window-titlebar-toolbar-start-unified: 16;
   --bk-window-titlebar-toolbar-start-compact: 22;
   --bk-window-titlebar-toolbar-start-expanded: 11;

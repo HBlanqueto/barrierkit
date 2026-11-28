@@ -771,7 +771,7 @@ It fills the space it is given.
 | `Automatic` | SwiftUI's `TabView` in a window (macOS 26 and later) | The titles as a glass segmented control centered on the window's bar, the title hidden, the page below: `TabViewStyle::automatic()`; the window is `HiddenTitleBar` |
 | `Top` | `.topTabsBezelBorder` | The strip straddles the top edge of the bezel box (default) |
 | `Bottom` | `.bottomTabsBezelBorder` | The strip straddles the bottom edge |
-| `Toolbar` | `NSTabViewController` `.toolbar` | Icon over title, as in a settings window: `TabViewStyle::toolbar()` |
+| `Toolbar` | `NSTabViewController` `.toolbar` | Icon over title in the window's `Preference` bar, as in a settings window: `TabViewStyle::toolbar()`; the window is `HiddenTitleBar` |
 | `NoTabsBezelBorder` | `.noTabsBezelBorder` | The box without a strip |
 | `NoTabsLineBorder` | `.noTabsLineBorder` | A square 1 line, no fill |
 | `NoTabsNoBorder` | `.noTabsNoBorder` | The page alone |
@@ -787,10 +787,17 @@ box and strip. The fields are in
 TabView::new("Settings").style(|_| TabViewStyle::toolbar())
 ```
 
-A `Toolbar` tab view takes its page's size. In a `Settings` scene with
-`.window_resizability(WindowResizability::ContentSize)` the window takes each
-page's width and height, its top edge fixed and the change animated on macOS,
-as a classic preferences window does.
+A `Toolbar` tab view takes its page's size, its bar included. In a `Settings`
+scene with `.window_resizability(WindowResizability::ContentSize)` the window
+takes each page's width and height, its top edge fixed and the change animated
+on macOS, as a classic preferences window does
+([recipe 25](../../.claude/skills/barrierkit-app/recipes.md#25-several-windows)).
+Its tabs are 55 wide at least, their title plus 11 otherwise, 1 apart. The
+chosen tab stands on Liquid Glass 48 high from the row's top with
+`TOOLBAR_TABS.tab_radius` (AppKit's on macOS, the compositor's on Linux,
+[15](15-backdrops-and-media.md#on-macos)), its icon and title in the accent.
+The other tabs show nothing under the pointer or a press, and the glass jumps
+to a new tab with no animation, as Finder's and SwiftUI's.
 
 ## Split panes
 

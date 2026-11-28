@@ -1,9 +1,7 @@
-use ctdesign::{
-    BODY, CAPTION, ControlSize, Font, Rgba, SPACE_2, SPRING_SHEET_MS, TAB_VIEW, TOOLBAR_TABS,
-};
+use ctdesign::{BODY, CAPTION, ControlSize, Font, Rgba, SPRING_SHEET_MS, TAB_VIEW, TOOLBAR_TABS};
 
 use crate::style::Palette;
-use crate::styles::button::{continuous_rounded, rounded};
+use crate::styles::button::continuous_rounded;
 use crate::styles::{
     Animation, ControlStyle, Gradient, GradientColorSpace, Role, ShadowStyle, Shape, ShapeStyle,
     StateValue, appearance_index,
@@ -30,7 +28,6 @@ pub struct TabViewStyle {
     pub tab_type: TabType,
     pub padding: f32,
     pub spacing: f32,
-    pub content_spacing: f32,
     /// Tengen: `0`; `TOOLBAR_TABS.tab_min_width` in `toolbar`.
     pub tab_min_width: f32,
     /// Tengen: `TAB_VIEW.strip_padding_x` on each side of a title along a horizontal strip;
@@ -43,8 +40,7 @@ pub struct TabViewStyle {
     pub icon_size: f32,
     /// Tengen: `TOOLBAR_TABS.icon_gap`.
     pub icon_spacing: f32,
-    /// Tengen: `RoundedRectangle` of `TAB_VIEW.strip_radius`; `TOOLBAR_TABS.radius` in
-    /// `toolbar`. `Circular`.
+    /// Tengen: `RoundedRectangle` of `TAB_VIEW.strip_radius`. `Circular`.
     pub shape: Shape,
     /// Tengen: `RoundedRectangle` of `TAB_VIEW.pill_radius`; `TOOLBAR_TABS.tab_radius` in
     /// `toolbar`. A `Capsule` rounds by half the height of the tab.
@@ -146,18 +142,15 @@ impl TabViewStyle {
             tab_type: TabType::Toolbar,
             padding: TOOLBAR_TABS.padding,
             spacing: TOOLBAR_TABS.gap,
-            content_spacing: SPACE_2,
             tab_min_width: TOOLBAR_TABS.tab_min_width,
             tab_padding_x: TOOLBAR_TABS.tab_padding_x,
             tab_padding: (
                 TOOLBAR_TABS.tab_padding_top,
                 TOOLBAR_TABS.tab_padding_bottom,
             ),
-            shape: rounded(TOOLBAR_TABS.radius),
             tab_shape: continuous_rounded(TOOLBAR_TABS.tab_radius),
             background: StateValue::new(ShapeStyle::Clear),
-            tab_background: StateValue::new(ShapeStyle::Clear)
-                .hovered(ShapeStyle::Role(Role::ControlBackground)),
+            tab_background: StateValue::new(ShapeStyle::Clear),
             selected_tab_background: StateValue::new(ShapeStyle::Role(Role::ControlHover)),
             label: StateValue::new(ShapeStyle::Role(Role::SecondaryLabel)),
             selected_label: StateValue::new(ShapeStyle::Accent),
@@ -197,7 +190,6 @@ impl ControlStyle for TabViewStyle {
             tab_type: TabType::Top,
             padding: 0.0,
             spacing: 0.0,
-            content_spacing: 0.0,
             tab_min_width: 0.0,
             tab_padding_x: TAB_VIEW.strip_padding_x,
             tab_padding: (0.0, 0.0),

@@ -446,7 +446,7 @@ needs 4.5:1 and control parts 3:1 (WCAG 2.2, 1.4.3 and 1.4.11). Roles and
 | `List` | `TableStyle`; `TableStyle::plain_list()` or `bordered_list()` replace the default `inset_list()` | 2026-11-20 |
 | `CollectionView` | `CollectionViewStyle`, for its tiles | 2026-11-07 |
 | `OutlineView`, `Browser` | `OutlineViewStyle`; `classic()` and `full_width()` are `NSOutlineView` | 2026-11-20 |
-| `TabView` | `TabViewStyle`, for its tabs; `tab_type` is `Top` (default), `Bottom`, `NoTabs*` or `Toolbar` (`TabViewStyle::toolbar()`, the settings-window tabs) | 2026-11-20 |
+| `TabView` | `TabViewStyle`, for its tabs; `tab_type` is `Top` (default), `Bottom`, `NoTabs*` or `Toolbar` (`TabViewStyle::toolbar()`, the settings-window tabs in the window's `Preference` bar; the window is `HiddenTitleBar`) | 2026-11-27 |
 | `TextView` | `TextViewStyle` | 2026-11-07 |
 | `Sheet` | `SheetStyle` | 2026-11-07 |
 | `Alert` | `AlertStyle`; its sheet takes `SheetStyle`, its buttons `ButtonStyle` and its checkbox `CheckboxStyle` | 2026-11-07 |

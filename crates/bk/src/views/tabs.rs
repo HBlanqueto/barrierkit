@@ -1,4 +1,4 @@
-use ctdesign::{ControlSize, HAIRLINE, TAB_VIEW};
+use ctdesign::{ControlSize, HAIRLINE, TAB_VIEW, TOOLBAR_TABS};
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use torin::prelude::{Alignment, Direction, Gaps, Position, Size};
@@ -9,7 +9,8 @@ use crate::controls::SegmentedControl;
 use crate::controls::shadowed;
 use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{control_state, use_interaction};
-use crate::menu::measure_text;
+use crate::menu::{measure_face, measure_text};
+use crate::platform::backdrop::{Declared, GlassLook};
 use crate::style::text_style;
 use crate::styles::Painted;
 use crate::styles::{
@@ -18,7 +19,7 @@ use crate::styles::{
 };
 use crate::symbol::{Symbol, symbol};
 use crate::theme::color;
-use crate::titlebar::Titlebar;
+use crate::titlebar::{Titlebar, WindowToolbarStyle};
 use crate::views::toolbar::{ToolbarItem, ToolbarItemPlacement};
 
 #[derive(PartialEq)]
@@ -122,8 +123,6 @@ impl TabView {
         current: usize,
         page: Option<Element>,
     ) -> Rect {
-        let paints = Paints::current(ControlState::default());
-        let bar_height = tab_height(style) + 2.0 * style.padding;
         let tabs = self
             .tabs
             .iter()
@@ -139,25 +138,22 @@ impl TabView {
                 .into_element()
             });
 
+        let strip = rect()
+            .a11y_role(AccessibilityRole::TabList)
+            .a11y_alt(&*self.label)
+            .direction(Direction::Horizontal)
+            .padding(Gaps::new_all(style.padding))
+            .spacing(style.spacing)
+            .children(tabs);
+        // NSTabViewController's `.toolbar` tabs are the window's `.preference` toolbar; the bar takes the page's width.
         rect()
             .direction(Direction::Vertical)
-            .cross_align(Alignment::Center)
-            .spacing(style.content_spacing)
             .child(
-                rect()
-                    .a11y_role(AccessibilityRole::TabList)
-                    .a11y_alt(&*self.label)
-                    .direction(Direction::Horizontal)
-                    .padding(Gaps::new_all(style.padding))
-                    .spacing(style.spacing)
-                    .corner_radius(style.shape.corner_radius(
-                        bar_height,
-                        bar_height,
-                        LayoutDirection::LeftToRight,
-                    ))
-                    .painted(&paints, &style.background)
-                    .bordered(&paints, style.border.as_ref())
-                    .children(tabs),
+                rect().width(Size::fill_minimum()).child(
+                    Titlebar::new()
+                        .toolbar_style(WindowToolbarStyle::Preference)
+                        .toolbar(ToolbarItem::new(ToolbarItemPlacement::Principal, strip)),
+                ),
             )
             .maybe_child(page)
     }
@@ -315,6 +311,8 @@ impl Component for ToolbarTab {
         let paints = Paints::current(state);
         let active = self.active;
         let on_select = self.on_select.clone();
+        // The chosen tab stands on AppKit's toolbar glass, or the compositor's (limitless on Linux), as Finder's.
+        let glass = active && crate::glass::native_glass();
         let (background, ink) = if active {
             (&style.selected_tab_background, &style.selected_label)
         } else {
@@ -322,6 +320,9 @@ impl Component for ToolbarTab {
         };
         let ink = paints.color(ink.resolve(state));
         let height = tab_height(&style);
+        let width = (measure_face(&self.title, style.font) + 2.0 * style.tab_padding_x)
+            .ceil()
+            .max(style.tab_min_width);
         let radius = style
             .tab_shape
             .corner_radius(height, height, LayoutDirection::LeftToRight);
@@ -331,7 +332,7 @@ impl Component for ToolbarTab {
             .a11y_role(AccessibilityRole::Tab)
             .a11y_alt(&*self.title)
             .a11y_builder(move |node| node.set_selected(active))
-            .min_width(Size::px(style.tab_min_width))
+            .width(Size::px(width))
             .padding(Gaps::new(
                 style.tab_padding.0,
                 style.tab_padding_x,
@@ -342,7 +343,9 @@ impl Component for ToolbarTab {
             .cross_align(Alignment::Center)
             .spacing(style.icon_spacing)
             .corner_radius(radius)
-            .painted(&paints, background)
+            .map((!glass).then_some(background), |tab, background| {
+                tab.painted(&paints, background)
+            })
             .on_press(move |_| on_select.call(()))
             .child(symbol(self.icon, style.icon_size, ink))
             .child(
@@ -352,7 +355,16 @@ impl Component for ToolbarTab {
                     .max_lines(1)
                     .color(color(ink)),
             );
-        interaction.focus_ring(tab, radius.top_left())
+        rect()
+            .maybe_child(glass.then(|| {
+                Declared::glass(
+                    TOOLBAR_TABS.tab_radius,
+                    (width, TOOLBAR_TABS.tab_glass_height),
+                    (0.0, 0.0),
+                    GlassLook::default(),
+                )
+            }))
+            .child(interaction.focus_ring(tab, radius.top_left()))
     }
 }
 

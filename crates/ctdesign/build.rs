@@ -159,7 +159,7 @@ TABLE TableMetrics components.table
 COLLECTION CollectionMetrics components.collection
 TAB_VIEW TabViewMetrics components.tab-view
 TOOLBAR_TABS ToolbarTabsMetrics components.toolbar-tabs
-    padding=container.padding gap=container.gap radius=container.radius icon=tab.icon
+    padding=container.padding gap=container.gap icon=tab.icon
     icon_gap=tab.gap font_size=tab.font.size font_weight=tab.font.weight
 ACCENT_MIN_CONTRAST_ON_WINDOW f32 appearance.contrast.accent-on-window
 ON_ACCENT_MIN_CONTRAST f32 appearance.contrast.on-accent
@@ -358,6 +358,7 @@ TITLEBAR_SYSTEM_VEIL Rgba components.window.titlebar.system-veil
 TITLEBAR_EXPANDED_TITLE_HEIGHT f32 components.window.titlebar.expanded-title.height
 TITLEBAR_EXPANDED_TITLE_GAP f32 components.window.titlebar.expanded-title.gap
 TITLEBAR_EXPANDED_TOOLBAR_BOTTOM f32 components.window.titlebar.expanded-title.toolbar-bottom
+TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT f32 components.window.titlebar.preference-toolbar-height
 TITLEBAR_TOOLBAR_START TitlebarToolbarStart components.window.titlebar.toolbar-start
 TITLEBAR_TITLE_MIN_WIDTH f32 components.window.titlebar.title-min-width
 TITLEBAR_TITLE_RESERVE f32 components.window.titlebar.title-reserve

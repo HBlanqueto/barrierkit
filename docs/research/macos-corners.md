@@ -233,7 +233,7 @@ Existing tokens that changed, and why Malaysia's drawing changes with them:
 | `checkbox.*radius` | 5.5, 3.5, 4.5, 6.5, 6.5 | kit | agrees with the layers |
 | `group-box.radius`, `list-group.radius`, `collection.radius`, `image-well.radius` | 12, 12.5, 10, 8 | kit | `NSBox` primary is 12 in the API (agrees); the others are not compared |
 | `table.row-radius`, `disclosure.row-radius` | 7, 7 | kit | measured in the lists session (control metrics); not remeasured |
-| `tab-view.strip-radius`, `small`, `mini`, `pill-radius`, `box-radius`; `toolbar-tabs.container.radius`, `tab.radius` | 6, 5, 4, 5, 5; 12, 8 | kit | measured in the tab session; not remeasured |
+| `tab-view.strip-radius`, `small`, `mini`, `pill-radius`, `box-radius`; `toolbar-tabs.tab.radius` | 6, 5, 4, 5, 5; 8 | kit | measured in the tab session; not remeasured |
 | `date-picker.day-radius`, `segment-radius`, `token-field.token-radius`, `color-picker.expanded-radius`, `wheel-radius`, `media.button-radius` | 4.5, 3, 2, 5, 6, 10 | kit | the color well layers are 6 (expanded) and 8: not compared |
 | `icon-plate.corner` | 0.2245 of the plate | kit, Malaysia (`dock/mod.rs:1124`) | not remeasured (icons session) |
 | `window.corner.titlebar` | 16 (`radius.lg`) | Malaysia `window_style.rs:509`; the kit's `WindowGlass` hole is `CORNER_WINDOW.fitted` | agrees (API); the silhouette is 16.8 |

@@ -291,7 +291,10 @@ The program is [`crates/bk/examples/scenes.rs`](../../../crates/bk/examples/scen
 
 1. `.window(..)` is the window that opens at launch. `.scene(..)` adds a
    `Window`, a `WindowGroup` or `Settings`
-   ([chapter 8](../../../docs/barrierkit/08-windows.md#scenes)).
+   ([chapter 8](../../../docs/barrierkit/08-windows.md#scenes)). A `Settings`
+   of toolbar tabs is `HiddenTitleBar` and `ContentSize`: the tabs are its
+   `Preference` bar and the window fits each page
+   ([chapter 11](../../../docs/barrierkit/11-views.md#style)).
 2. `use_open_window()` goes at the top of a component of a scene window. Its
    `open(id)` opens the scene with that id, or fronts it when it is a `Window`
    that is already open; `open_value(7)` opens the `WindowGroup::for_value`

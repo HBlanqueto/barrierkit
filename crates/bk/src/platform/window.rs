@@ -7,6 +7,7 @@ use crate::app::Requests;
 use crate::platform::{
     ObjectId, RunError, calloop::ping::Ping, clipboard::Clipboard, window_style::Bar,
 };
+use crate::titlebar::WindowToolbarStyle;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowEdge {
@@ -402,7 +403,12 @@ impl WindowControls {
     }
 
     pub fn set_bar(&self, bar: Bar) {
-        self.send(WindowCommand::Bar(bar));
+        self.send(WindowCommand::Bar(bar, None));
+    }
+
+    // `Bar` names no `.preference` toolbar, so a `Titlebar` sends its style beside it for AppKit.
+    pub(crate) fn set_titlebar(&self, bar: Bar, style: Option<WindowToolbarStyle>) {
+        self.send(WindowCommand::Bar(bar, style));
     }
 
     pub fn set_title(&self, title: impl Into<Cow<'static, str>>) {
@@ -514,7 +520,7 @@ pub(crate) enum WindowCommand {
     Resize(u32, WindowEdge),
     Present(Option<String>),
     MakeKey,
-    Bar(Bar),
+    Bar(Bar, Option<WindowToolbarStyle>),
     SetTitle(Cow<'static, str>),
     SetSubtitle(Cow<'static, str>),
     BackgroundAlpha(f32),
