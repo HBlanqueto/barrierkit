@@ -381,6 +381,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `controls::Button::style` | method | `.buttonStyle(_:)` on one view | ≈ `NSButton.bezelStyle` | ≈ `UIButton.Configuration` | Changes the style of one button; takes a preset or a closure | [Styles](../../crates/bk/src/styles/button.rs) |
 | `controls::Switch::style` | method | `.toggleStyle(.switch)` on one view | — | `UISwitch` | Changes the style of one switch | [Styles](../../crates/bk/src/styles/switch.rs) |
 | `controls::Checkbox::mixed` | method | — | ≈ `NSButton.allowsMixedState` | — | Shows a dash instead of the check | [5](05-controls.md#switch-and-checkbox) |
+| `controls::Checkbox::symbol` | method | `Toggle { Label(_, systemImage:) }` | `NSButton.image` | — | A symbol between the box and the label | [5](05-controls.md#switch-and-checkbox) |
 | `controls::Checkbox::style` | method | `.toggleStyle(.checkbox)` on one view | — | — | Changes the style of one checkbox | [Styles](../../crates/bk/src/styles/checkbox.rs) |
 | `controls::SegmentedControl::style` | method | `.pickerStyle(.segmented)` on one view | ≈ `NSSegmentedControl.segmentStyle` | `UISegmentedControl` | Changes the style of one segmented control | [Styles](../../crates/bk/src/styles/segmented_control.rs) |
 | `controls::ToolGroup::style` | method | — | — | — | Changes the style of one tool group | [Styles](../../crates/bk/src/styles/tool_group.rs) |
@@ -597,6 +598,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `EllipsisCircle` | `ellipsis.circle` | before 2026-11-20 |
 | `Square` | `square` | before 2026-11-20; redrawn 2026-11-22 |
 | `Circle` | `circle` | before 2026-11-20; redrawn 2026-11-22 |
+| `CircleFill` | `circle.fill` | 2026-11-27 |
 | `CapsuleOnRectangle` | `capsule.on.rectangle` | before 2026-11-20; redrawn 2026-11-22 |
 | `CapsuleOnRectangleFill` | `capsule.on.rectangle.fill` | before 2026-11-20; redrawn 2026-11-22 |
 | `ICloud` | `icloud` | 2026-11-20 |

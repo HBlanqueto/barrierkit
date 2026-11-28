@@ -412,7 +412,7 @@ ToolGroup::new().child(back).child(forward).style(|s| ToolGroupStyle { axis: Axi
 | Item | Build |
 |---|---|
 | `Switch` | `Switch::new(label, State<bool>)` |
-| `Checkbox` | `Checkbox::new(label, State<bool>)`, `.width(Size)`, `.mixed(bool)` (a dash instead of the check) |
+| `Checkbox` | `Checkbox::new(label, State<bool>)`, `.width(Size)`, `.mixed(bool)` (a dash instead of the check), `.symbol(Symbol)` (a symbol before the label, as Finder's Sidebar settings) |
 
 Both take `.disabled(bool)`, `.tint(Tint)` and `.style(|s| ..)`.
 

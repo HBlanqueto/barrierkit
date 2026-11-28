@@ -765,6 +765,11 @@ box and strip. The fields are in
 TabView::new("Settings").style(|_| TabViewStyle::toolbar())
 ```
 
+A `Toolbar` tab view takes its page's size. In a `Settings` scene with
+`.window_resizability(WindowResizability::ContentSize)` the window takes each
+page's width and height, its top edge fixed and the change animated on macOS,
+as a classic preferences window does.
+
 ## Split panes
 
 ### `SplitPanes`

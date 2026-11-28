@@ -403,6 +403,10 @@ fn scene_root(scenes: &Scenes, index: usize, value: Option<Rc<dyn Any>>) -> Elem
     let scene = &scenes.0.scenes[index];
     let content = (scene.build)(value.as_deref());
     match scene.kind {
+        // SwiftUI sizes a settings window to each tab's page when its resizability is `.contentSize`.
+        Kind::Settings if scene.options.window_resizability == WindowResizability::ContentSize => {
+            fitted(&scene.options, 0.0, content)
+        }
         Kind::Settings => content.into_element(),
         Kind::Group | Kind::Window | Kind::About => window_root(&scene.options, content),
     }

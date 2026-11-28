@@ -255,6 +255,7 @@ impl Component for Switch {
 #[derive(PartialEq)]
 pub struct Checkbox {
     label: Cow<'static, str>,
+    symbol: Option<Symbol>,
     checked: State<bool>,
     mixed: bool,
     disabled: bool,
@@ -269,6 +270,7 @@ impl Checkbox {
     pub fn new(label: impl Into<Cow<'static, str>>, checked: State<bool>) -> Self {
         Self {
             label: label.into(),
+            symbol: None,
             checked,
             mixed: false,
             disabled: false,
@@ -294,6 +296,12 @@ impl Checkbox {
 
     pub fn size(self, size: ControlSize) -> Self {
         self.style(move |style: CheckboxStyle| style.sized(size))
+    }
+
+    /// A symbol before the label, as a `Toggle` whose label is a `Label` with a system image.
+    pub fn symbol(mut self, symbol: Symbol) -> Self {
+        self.symbol = Some(symbol);
+        self
     }
 
     pub fn mixed(mut self, mixed: bool) -> Self {
@@ -405,12 +413,31 @@ impl Component for Checkbox {
             Some(edge) => labeled(
                 row,
                 checkbox,
-                edge_label(
-                    label_text,
-                    style.label_font,
-                    paints.fill(&style.label),
-                    opacity,
-                ),
+                match self.symbol {
+                    Some(glyph) => rect()
+                        .direction(Direction::Horizontal)
+                        .cross_align(Alignment::Center)
+                        .spacing(style.label_gap)
+                        .opacity(opacity)
+                        .child(crate::symbol::symbol(
+                            glyph,
+                            style.label_font.line_height as f32,
+                            paints.color(style.label.resolve(state)),
+                        ))
+                        .child(edge_label(
+                            label_text,
+                            style.label_font,
+                            paints.fill(&style.label),
+                            1.0,
+                        ))
+                        .into_element(),
+                    None => edge_label(
+                        label_text,
+                        style.label_font,
+                        paints.fill(&style.label),
+                        opacity,
+                    ),
+                },
                 edge,
                 style.label_gap,
             ),

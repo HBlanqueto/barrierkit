@@ -135,6 +135,7 @@ pub enum Symbol {
     EllipsisCircle,
     Square,
     Circle,
+    CircleFill,
     CapsuleOnRectangle,
     CapsuleOnRectangleFill,
     ICloud,
@@ -312,6 +313,7 @@ impl Symbol {
                 "M2.78 5.29A2.4 2.4 0 0 1 5.18 2.89L10.59 2.89A2.4 2.4 0 0 1 12.99 5.29L12.99 10.95A2.4 2.4 0 0 1 10.59 13.35L5.18 13.35A2.4 2.4 0 0 1 2.78 10.95Z"
             }
             Self::Circle => "M13.64 8.13A5.77 5.77 0 0 1 2.1 8.13A5.77 5.77 0 0 1 13.64 8.13",
+            Self::CircleFill => "M14.14 8.13A6.27 6.27 0 0 1 1.6 8.13A6.27 6.27 0 0 1 14.14 8.13",
             Self::CapsuleOnRectangle => {
                 "M10.91 7.46L10.91 4.41A2 2 0 0 0 8.91 2.41L2.72 2.41A2 2 0 0 0 0.72 4.41L0.72 7.53A2 2 0 0 0 2.72 9.53L5.09 9.53M5.09 10.68A3.22 3.22 0 0 1 8.31 7.46L12.06 7.46A3.22 3.22 0 0 1 15.28 10.68L15.28 10.68A3.22 3.22 0 0 1 12.06 13.9L8.31 13.9A3.22 3.22 0 0 1 5.09 10.68Z"
             }
@@ -687,6 +689,7 @@ impl Symbol {
         matches!(
             self,
             Self::Bolt
+                | Self::CircleFill
                 | Self::CircleHalf
                 | Self::StarFill
                 | Self::TriangleLeft
@@ -781,6 +784,7 @@ impl Symbol {
             Self::EllipsisCircle => "ellipsis.circle",
             Self::Square => "square",
             Self::Circle => "circle",
+            Self::CircleFill => "circle.fill",
             Self::CapsuleOnRectangle => "capsule.on.rectangle",
             Self::CapsuleOnRectangleFill => "capsule.on.rectangle.fill",
             Self::ICloud => "icloud",
@@ -953,6 +957,7 @@ impl Symbol {
             Self::ChevronUp => (1.1178, 0.6784),
             Self::ChevronUpDown => (0.9083, 1.1385),
             Self::Circle => (1.1707, 1.1707),
+            Self::CircleFill => (1.1707, 1.1707),
             Self::CircleHalf => (1.1707, 1.1707),
             Self::Clock => (1.1707, 1.1707),
             Self::DesktopComputer => (1.4298, 1.1707),

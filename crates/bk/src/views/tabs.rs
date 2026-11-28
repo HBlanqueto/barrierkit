@@ -140,16 +140,14 @@ impl TabView {
             });
 
         rect()
-            .expanded()
             .direction(Direction::Vertical)
+            .cross_align(Alignment::Center)
             .spacing(style.content_spacing)
             .child(
                 rect()
                     .a11y_role(AccessibilityRole::TabList)
                     .a11y_alt(&*self.label)
-                    .width(Size::fill())
                     .direction(Direction::Horizontal)
-                    .main_align(Alignment::Center)
                     .padding(Gaps::new_all(style.padding))
                     .spacing(style.spacing)
                     .corner_radius(style.shape.corner_radius(

@@ -642,9 +642,14 @@ fn native(id: u64, command: Native) {
         }
         Native::Size(width, height) => {
             let size = NSSize::new(f64::from(width), f64::from(height));
+            let refit = window.contentMinSize() == window.contentMaxSize();
             window.setContentMinSize(size);
             window.setContentMaxSize(size);
-            window.setContentSize(size);
+            // `setContentSize:` keeps the bottom edge; a window that fits its content keeps its top and animates a refit, as a preferences window does.
+            let old = window.frame();
+            let mut frame = window.frameRectForContentRect(NSRect::new(old.origin, size));
+            frame.origin.y = old.origin.y + old.size.height - frame.size.height;
+            window.setFrame_display_animate(frame, true, refit && window.isVisible());
         }
     }
 }
