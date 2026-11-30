@@ -311,6 +311,9 @@ On macOS it is a real `NSPopover`, transient as SwiftUI's `.popover`, whose
 content view is the kit's Metal layer drawn clear: AppKit draws the Liquid
 Glass body, the arrow, the shadow and the placement, and follows Reduce
 Transparency. A click in a popup opened from the popover keeps it open.
+AppKit shows no popover from the part of the content view under the titlebar,
+so an anchor there, such as a toolbar button's frame, points from the titlebar's
+own view, as an `NSToolbarItem`'s popover does.
 
 On Linux the app asks Malaysia, with `limitless_window_style_v1.set_popover` (version
 2), for the shape of `NSPopover` on macOS 26: a continuous 20 px corner and a

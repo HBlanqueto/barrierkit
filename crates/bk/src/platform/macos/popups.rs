@@ -10,7 +10,7 @@ use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSColor, NSPopUpMenuWindowLevel, NSPopover,
     NSPopoverBehavior, NSPopoverDelegate, NSScreen, NSView, NSViewController,
     NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView,
-    NSWindow, NSWindowOrderingMode,
+    NSWindow, NSWindowButton, NSWindowOrderingMode,
 };
 use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSRectEdge, NSSize,
@@ -131,14 +131,37 @@ impl Closing {
 fn show_popover(popover: &NSPopover, parent: &NSView, spec: &PopupSpec, drop: f64) {
     let (x, y, width, height) = spec.anchor_rect;
     popover.setContentSize(NSSize::new(f64::from(spec.size.0), f64::from(spec.size.1)));
-    popover.showRelativeToRect_ofView_preferredEdge(
-        NSRect::new(
-            NSPoint::new(f64::from(x), f64::from(y) + drop),
-            NSSize::new(f64::from(width), f64::from(height)),
-        ),
-        parent,
-        NSRectEdge::MaxY,
+    let rect = NSRect::new(
+        NSPoint::new(f64::from(x), f64::from(y) + drop),
+        NSSize::new(f64::from(width), f64::from(height)),
     );
+    // AppKit shows no popover from the part of the content view under the titlebar (a toolbar button's place): it
+    // points from the titlebar's own view there, as an NSToolbarItem's popover does.
+    let titlebar = parent
+        .window()
+        .filter(|window| rect.origin.y + rect.size.height <= titlebar_height(window))
+        .and_then(|window| window.standardWindowButton(NSWindowButton::CloseButton))
+        // SAFETY: the close button lives in the window's titlebar view, which AppKit keeps while the window does.
+        .and_then(|close| unsafe { close.superview() });
+    match titlebar {
+        Some(bar) => {
+            let below = if bar.isFlipped() {
+                NSRectEdge::MaxY
+            } else {
+                NSRectEdge::MinY
+            };
+            popover.showRelativeToRect_ofView_preferredEdge(
+                bar.convertRect_fromView(rect, Some(parent)),
+                &bar,
+                below,
+            );
+        }
+        None => popover.showRelativeToRect_ofView_preferredEdge(rect, parent, NSRectEdge::MaxY),
+    }
+}
+
+fn titlebar_height(window: &NSWindow) -> f64 {
+    window.frame().size.height - window.contentLayoutRect().size.height
 }
 
 // AppKit's origin is the bottom left of the primary screen; the kit's popups are placed from the top left.
