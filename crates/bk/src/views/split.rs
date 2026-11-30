@@ -529,9 +529,11 @@ impl Component for SplitView {
                             )
                             .maybe_child(native_panes.then(|| {
                                 // SwiftUI's divider starts under the bar's veil, as the bar runs over the inspector.
+                                // Freya paints deeper nodes later; the divider runs to the window's bottom over the inspector's bars, as the grip does.
                                 line()
                                     .height(Size::percent(100.0))
                                     .position(Position::new_absolute().left(0.0).top(divider_top))
+                                    .layer(crate::scroll::THUMB_LAYER + 1)
                             }))
                             .maybe_child(
                                 (native_panes && divided)

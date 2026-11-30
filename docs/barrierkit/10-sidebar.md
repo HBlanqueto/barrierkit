@@ -388,7 +388,9 @@ detail, and the divider starts below it. The inspector's own scrolling does not
 count as content under the bar. A top `safe_area_bar` on the detail counts as
 such a band too: its hard edge is Finder's toolbar, where the divider starts at
 the bar's bottom and the bar's line runs over the inspector while content
-scrolls under the bar (measured 2026-11-30).
+scrolls under the bar (measured 2026-11-30). Below, the divider runs unbroken to
+the window's bottom, over any bar the inspector's view stands at its foot, as
+Finder's passes its Quick Actions band.
 
 Where the sidebar is AppKit's glass (macOS 26), the inspector is too: the
 kit publishes the pane's rect, AppKit draws that split item's glass over the
