@@ -2083,6 +2083,7 @@
   --bk-dialog-alert-caution-at-0: 1;
   --bk-dialog-alert-caution-at-1: -1;
   --bk-dialog-alert-width: 260;
+  --bk-dialog-alert-max-width: 304;
   --bk-dialog-alert-padding: 16;
   --bk-dialog-alert-spacing: 10;
   --bk-dialog-alert-line-height: 16;

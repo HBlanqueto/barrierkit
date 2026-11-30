@@ -466,6 +466,18 @@ impl Alert {
     }
 }
 
+/// The alert's width: as `NSAlert`, it grows with its texts from `width`, a short alert's (260), to `max_width`, Finder's
+/// rename alerts' (304), and wraps them beyond.
+fn alert_width(style: &AlertStyle, text_inset: f32, title: &str, message: &str) -> f32 {
+    let widest = |text: &str, font| {
+        text.lines()
+            .map(|line| measure_face(line, font))
+            .fold(0.0, f32::max)
+    };
+    let texts = widest(title, style.title_font).max(widest(message, style.message_font));
+    (texts + 2.0 * text_inset).clamp(style.width, style.max_width)
+}
+
 #[derive(PartialEq)]
 pub struct SheetButtons {
     cancel: Cow<'static, str>,
@@ -588,9 +600,10 @@ impl Component for Alert {
         let inset = sheet_style.padding - style.padding;
         let padding = style.padding;
         let gap = style.buttons_margin_top;
+        let width = alert_width(&style, sheet_style.padding, &self.title, &self.message);
         // NSAlert stacks two buttons too when a title does not fit half the row.
         let large = ButtonStyle::tengen().sized(ControlSize::Large);
-        let half = (style.width - 2.0 * padding - style.buttons_spacing) / 2.0;
+        let half = (width - 2.0 * padding - style.buttons_spacing) / 2.0;
         let fits = |title: &str| measure_face(title, large.font) + 2.0 * large.padding_x <= half;
         let stacked =
             !self.extra_buttons.is_empty() || !(fits(&self.cancel) && fits(&self.confirm));
@@ -699,7 +712,7 @@ impl Component for Alert {
                 .a11y_alt(&*self.title)
                 .a11y_focusable(true)
                 .a11y_auto_focus(true)
-                .width(Size::px(style.width - 2.0 * style.padding))
+                .width(Size::px(width - 2.0 * style.padding))
                 .direction(Direction::Vertical)
                 .on_global_key_down(move |event: Event<KeyboardEventData>| match event.key {
                     Key::Named(NamedKey::Enter) => confirm(),
@@ -767,6 +780,16 @@ mod sheet_tests {
 
     const WINDOW: (f32, f32) = (920.0, 600.0);
     const PADDING: f32 = 20.0;
+
+    #[test]
+    fn an_alert_grows_with_its_texts_between_the_short_and_the_long_widths() {
+        let style = AlertStyle::tengen();
+        assert_eq!(alert_width(&style, PADDING, "Delete?", ""), style.width);
+        let long = "¿Quieres cambiar la extensión “.txt” por “.md”? Si guardas este cambio, el documento se abrirá con otra aplicación.";
+        assert_eq!(alert_width(&style, PADDING, long, ""), style.max_width);
+        let middle = alert_width(&style, PADDING, "Delete the twelve selected items now?", "");
+        assert!(style.width <= middle && middle <= style.max_width);
+    }
 
     #[test]
     fn content_that_follows_its_sheet_stops_at_the_window() {

@@ -1242,6 +1242,7 @@
       "alert-caution-size": 66,
       "alert-caution-at": [1, -1],
       "alert-width": 260,
+      "alert-max-width": 304,
       "alert-padding": 16,
       "alert-spacing": 10,
       "alert-line-height": 16,

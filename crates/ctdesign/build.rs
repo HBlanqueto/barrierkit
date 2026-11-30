@@ -38,6 +38,7 @@ CORNER_CONTROLS CornerControls components.corner.controls
 WINDOW_RESIZE WindowResize components.window edge=resize-edge corner=resize-corner
 DIALOG_PADDING f32 components.dialog.padding
 DIALOG_ALERT_WIDTH f32 components.dialog.alert-width
+DIALOG_ALERT_MAX_WIDTH f32 components.dialog.alert-max-width
 DIALOG_ALERT_PADDING f32 components.dialog.alert-padding
 DIALOG_ALERT_SPACING f32 components.dialog.alert-spacing
 DIALOG_ALERT_LINE_HEIGHT u32 components.dialog.alert-line-height

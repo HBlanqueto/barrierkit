@@ -992,9 +992,11 @@ Alert::new("Forget this network?", "You will have to type the password again.")
 | `.accessory_view(view)` | none | A view under the message, 16 from it and from what follows, like `NSAlert.accessoryView`; it fills the alert's width less 16 on each side |
 | `.add_button(label, callback)` | none | An extra button between the confirm and the cancel buttons; with one the buttons stack, 6 apart, confirm first and cancel last |
 
-The alert is `DIALOG_ALERT_WIDTH` (260) wide and splits its two large buttons
-evenly, 16 from the sides and the bottom (`DIALOG_ALERT_PADDING`) while the
-texts keep the sheet's 20. Title and message are one color and 16 a line, 10
+The alert grows with its texts, as `NSAlert` does: `DIALOG_ALERT_WIDTH` (260)
+with short ones, up to `DIALOG_ALERT_MAX_WIDTH` (304, Finder's rename alerts),
+and they wrap beyond. It splits its two large buttons evenly, 16 from the sides
+and the bottom (`DIALOG_ALERT_PADDING`), while the texts keep the sheet's 20;
+the buttons stack when a title does not fit half the row. Title and message are one color and 16 a line, 10
 apart (`DIALOG_ALERT_SPACING`). Built by hand, it does not close itself: the
 callbacks stop drawing it; `.alert(is_presented, ..)` closes it. Its glass and
 its shadow are the compositor's.
