@@ -1478,7 +1478,8 @@ impl Component for Tile {
         };
         let on_down = self.on_down.clone();
         rect()
-            .a11y_role(AccessibilityRole::GridCell)
+            // An item of a list, as Finder's icons are: AppKit then reads and sets its selection (AXSelected).
+            .a11y_role(AccessibilityRole::ListItem)
             .a11y_alt(self.name.clone())
             .a11y_builder(move |node| {
                 node.set_selected(selected);

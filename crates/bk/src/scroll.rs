@@ -999,3 +999,91 @@ mod tests {
         assert!(SCROLLED.get() >= 70.0, "{}", SCROLLED.get());
     }
 }
+
+#[cfg(test)]
+mod accessibility_actions {
+    use std::cell::Cell;
+
+    use accesskit::{Action, ActionRequest, NodeId, Role, TreeId, TreeUpdate};
+    use freya_testing::{TestingRunner, prelude::*};
+    use torin::prelude::Size2D;
+
+    use crate::prelude::*;
+    use crate::views::collection::CollectionView;
+
+    thread_local! {
+        static PRESSED: Cell<u32> = const { Cell::new(0) };
+        static LABEL: Cell<Option<State<&'static str>>> = const { Cell::new(None) };
+        static SELECTION: Cell<Option<State<Vec<usize>>>> = const { Cell::new(None) };
+    }
+
+    // What a screen reader's press reaches: the bridge hands each request to Freya's accessibility tree.
+    fn click(window: &mut TestingRunner, node: NodeId) {
+        window.send_accessibility_action(ActionRequest {
+            action: Action::Click,
+            target_tree: TreeId::ROOT,
+            target_node: node,
+            data: None,
+        });
+        window.sync_and_update();
+        window.sync_and_update();
+    }
+
+    fn node(update: &TreeUpdate, role: Role, label: &str) -> NodeId {
+        update
+            .nodes
+            .iter()
+            .find(|(_, node)| node.role() == role && node.label() == Some(label))
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("no {role:?} {label}"))
+    }
+
+    fn button_in_scroll_view() -> impl IntoElement {
+        let label = use_state(|| "Go");
+        LABEL.set(Some(label));
+        ScrollView::new()
+            .expanded()
+            .child(Button::new(*label.read()).on_press(|_| PRESSED.set(PRESSED.get() + 1)))
+    }
+
+    #[test]
+    fn a_button_inside_a_scroll_view_takes_an_accessibility_press() {
+        let (mut window, _) = TestingRunner::new(
+            button_in_scroll_view,
+            Size2D::new(300.0, 200.0),
+            |_| {},
+            1.0,
+        );
+        window.sync_and_update();
+        let mut label = LABEL.get().expect("the button's label");
+        // A new label redraws the button, so the update names it.
+        window.run_in(|| label.set("Open"));
+        let update = window.sync_and_update();
+        click(&mut window, node(&update, Role::Button, "Open"));
+        assert_eq!(PRESSED.get(), 1);
+    }
+
+    fn grid() -> impl IntoElement {
+        let selection = use_state(Vec::<usize>::new);
+        SELECTION.set(Some(selection));
+        CollectionView::new("Items")
+            .item(Image::system(Symbol::Folder), "a")
+            .item(Image::system(Symbol::Folder), "b")
+            .selection(selection)
+    }
+
+    #[test]
+    fn a_collection_item_takes_an_accessibility_press_as_a_click() {
+        let (mut window, _) = TestingRunner::new(grid, Size2D::new(600.0, 400.0), |_| {}, 1.0);
+        window.sync_and_update();
+        let mut selection = SELECTION.get().expect("the grid's selection");
+        // A change of selection redraws every item, so the update names them.
+        window.run_in(|| selection.set(vec![0, 1]));
+        let update = window.sync_and_update();
+        let b = node(&update, Role::ListItem, "b");
+        window.run_in(|| selection.set(Vec::new()));
+        window.sync_and_update();
+        click(&mut window, b);
+        assert_eq!(window.run_in(|| selection.peek().clone()), vec![1]);
+    }
+}

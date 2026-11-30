@@ -7,7 +7,7 @@ use crate::styles::Theme;
 use ctappearance::Resolved;
 use freya_components::{cache::AssetCacher, integration::integration};
 use freya_core::events::modifiers::ModifiersExt;
-use freya_core::prelude::{Code, CursorIcon, Key, Modifiers, NamedKey};
+use freya_core::prelude::{Code, CursorIcon, Key, Modifiers};
 use freya_core::{
     accessibility::tree::{ACCESSIBILITY_ROOT_ID, AccessibilityTree},
     element::IntoElement,
@@ -101,7 +101,6 @@ pub struct AppInstance {
     size: Size2D,
     needs_layout: bool,
     pub(crate) waker: Waker,
-    settling: u8,
     pub(crate) menu_actions: crate::app::MenuActions,
     pub(crate) resolved: State<Resolved>,
     #[allow(dead_code, reason = "only the Linux compositor reports it")]
@@ -310,7 +309,6 @@ impl AppInstance {
             size: Size2D::new(size.0 as f32, size.1 as f32),
             needs_layout: true,
             waker,
-            settling: 0,
             menu_actions,
             resolved,
             glass_luma,
@@ -445,9 +443,7 @@ impl AppInstance {
 
     pub(crate) fn update(&mut self) -> bool {
         #[cfg(feature = "a11y")]
-        let pressed = self.take_bridge_actions();
-        #[cfg(not(feature = "a11y"))]
-        let pressed = false;
+        self.take_bridge_actions();
         let requested_focus = self.requested_focus.take();
         let mutations = self.runner.sync_and_update();
         let scale_factor = self.scale_factor as f32;
@@ -504,48 +500,33 @@ impl AppInstance {
             );
             self.place_ime_cursor((area.min_x(), area.min_y(), area.width(), area.height()));
         }
-        if pressed {
-            self.settling = 3;
-            self.press(Key::Named(NamedKey::Enter), Code::Enter, Modifiers::empty());
-        }
-        if self.settling > 0 {
-            self.settling -= 1;
-            self.waker.wake_by_ref();
-        }
         for key in std::mem::take(&mut self.pending_shortcuts) {
             self.press(key, Code::Unidentified, Modifiers::ctrl_or_meta());
         }
         result.needs_render
     }
 
-    // A Click from a screen reader is Freya's press gesture (Enter) on the node it focuses first.
+    // A screen reader's action goes to the node it names, as Freya's runner sends it: `on_press` and items take its Click.
     #[cfg(feature = "a11y")]
-    fn take_bridge_actions(&mut self) -> bool {
+    fn take_bridge_actions(&mut self) {
         let Some(bridge) = &self.bridge else {
-            return false;
+            return;
         };
         let requests = bridge.take_actions();
-        self.apply_assistive_actions(requests)
-    }
-
-    #[cfg(feature = "a11y")]
-    fn apply_assistive_actions(&mut self, requests: Vec<accesskit::ActionRequest>) -> bool {
-        let mut pressed = false;
-        for request in requests {
-            match request.action {
-                accesskit::Action::Focus => {}
-                accesskit::Action::Click => pressed = true,
-                accesskit::Action::SetValue => {
-                    if let Some(accesskit::ActionData::Value(text)) = request.data {
-                        crate::accessibility::set_value(request.target_node, text.into());
-                    }
-                    continue;
-                }
-                _ => continue,
-            }
-            self.requested_focus = Some(AccessibilityFocusStrategy::Node(request.target_node));
+        if requests.is_empty() {
+            return;
         }
-        pressed
+        for request in requests {
+            if request.action == accesskit::Action::SetValue {
+                if let Some(accesskit::ActionData::Value(text)) = request.data {
+                    crate::accessibility::set_value(request.target_node, text.into());
+                }
+                continue;
+            }
+            self.accessibility
+                .handle_action(request, &mut self.tree, &self.events_sender);
+        }
+        self.waker.wake_by_ref();
     }
 
     // shortcut: a tree with marks (child behaviors, text fields) is sent whole on every change; send diffs when a screen reader lags on big trees.

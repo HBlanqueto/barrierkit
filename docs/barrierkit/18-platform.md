@@ -326,14 +326,15 @@ On macOS each window of the runner creates an `accesskit_macos`
 `SubclassingAdapter` on its content view (`platform/macos/accessibility.rs`).
 It is lazy: the runner builds the tree only after VoiceOver or the AX API first
 asks, and answers that first query with the whole tree. A client then reads the
-role, title, value, help, identifier, frame and children of each node, and
-`AXPress` clicks it.
+role, title, value, help, identifier, frame and children of each node,
+`AXPress` clicks it, and setting `AXSelected` on a list item, a tree item or a
+collection's item selects it.
 
 | Screen reader asks | The runner does |
 |---|---|
 | The tree | Builds it and sends it whole |
 | `Focus` on a node | Moves the focus to that node |
-| `Click` (`AXPress`) on a node | Moves the focus to that node and presses `Enter` on it |
+| `Click` (`AXPress`, or `AXSelected` set on an item) on a node | Sends it to that node as Freya's accessibility `Click`, which `on_press`, a table's rows and a collection's items take |
 
 On both systems, a tree whose views use `accessibility_element` or a text field
 is sent whole on every change, because the kit folds subtrees and names the input node
