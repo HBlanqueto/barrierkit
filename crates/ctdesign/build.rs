@@ -401,6 +401,7 @@ TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT f32 components.window.titlebar.preference-too
 TITLEBAR_TOOLBAR_START TitlebarToolbarStart components.window.titlebar.toolbar-start
 TITLEBAR_TITLE_MIN_WIDTH f32 components.window.titlebar.title-min-width
 TITLEBAR_TITLE_RESERVE f32 components.window.titlebar.title-reserve
+TITLEBAR_ITEM_OUTSET f32 components.window.titlebar.item-outset
 TITLEBAR_FULLSCREEN_START TitlebarToolbarStart components.window.titlebar.fullscreen-start
 MENU_MARK_TEXT_GAP f32 components.shell.menu.mark.text-gap
 MENU_ICON_TEXT_GAP f32 components.shell.menu.icon.text-gap

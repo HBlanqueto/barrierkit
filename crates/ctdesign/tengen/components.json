@@ -1008,6 +1008,7 @@
         "padding-x": 10,
         "title-min-width": 160,
         "title-reserve": 92,
+        "item-outset": 3,
         "expanded-title": {"height": 28, "gap": 15, "toolbar-bottom": 8},
         "preference-toolbar-height": 56,
         "toolbar-start": {"unified": 16, "compact": 22, "expanded": 11},

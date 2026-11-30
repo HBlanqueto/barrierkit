@@ -1460,6 +1460,7 @@
   --bk-window-titlebar-padding-x: 10;
   --bk-window-titlebar-title-min-width: 160;
   --bk-window-titlebar-title-reserve: 92;
+  --bk-window-titlebar-item-outset: 3;
   --bk-window-titlebar-expanded-title-height: 28;
   --bk-window-titlebar-expanded-title-gap: 15;
   --bk-window-titlebar-expanded-title-toolbar-bottom: 8;

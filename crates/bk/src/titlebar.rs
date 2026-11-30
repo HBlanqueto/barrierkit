@@ -26,7 +26,7 @@ use ctappearance::window::{
 };
 use ctdesign::{
     ButtonKind, TITLEBAR_DOUBLE_CLICK, TITLEBAR_EXPANDED_TITLE_GAP, TITLEBAR_EXPANDED_TITLE_HEIGHT,
-    TITLEBAR_EXPANDED_TOOLBAR_BOTTOM, TITLEBAR_FULLSCREEN_START,
+    TITLEBAR_EXPANDED_TOOLBAR_BOTTOM, TITLEBAR_FULLSCREEN_START, TITLEBAR_ITEM_OUTSET,
     TITLEBAR_PREFERENCE_TOOLBAR_HEIGHT, TITLEBAR_TITLE_MIN_WIDTH, TITLEBAR_TITLE_RESERVE,
     TITLEBAR_TOOLBAR_START,
 };
@@ -465,6 +465,7 @@ impl Component for Titlebar {
             mode: display_mode,
             count,
             gap: style.item_gap,
+            title_outset: 2.0 * (style.sidebar_spacing - TITLEBAR_ITEM_OUTSET),
             rendered: (*hidden.read()).min(count),
             rendered_collapsed: *collapsed.read(),
         };
@@ -772,6 +773,8 @@ struct Overflow {
     mode: ToolbarDisplayMode,
     count: usize,
     gap: f32,
+    // What Finder's title cell adds to the title's own room: its numbers are the room between the neighbours' item frames.
+    title_outset: f32,
     rendered: usize,
     rendered_collapsed: bool,
 }
@@ -813,7 +816,7 @@ impl Overflow {
         };
         let forms = self.forms.peek().clone();
         let measured = Measured {
-            title,
+            title: title + self.title_outset,
             hidden,
             collapsed,
             spread: forms

@@ -334,6 +334,12 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
   its items lets the trailing ones run past the bar's end, never over the sidebar or
   the lights. Finder never gets there: its window stops at the sidebar plus 316 pt
   (`fushi/docs/finder-behavior/animations.md`, "Minimum window size").
+- Finder measures its title as a cell that fills the room between its neighbours'
+  item frames, and an item frame reaches `TITLEBAR_ITEM_OUTSET` (3) past its capsule.
+  The bar's title sits `sidebar_spacing` from each capsule, so the overflow and the
+  collapsed forms compare the title plus twice `sidebar_spacing − TITLEBAR_ITEM_OUTSET`
+  against Finder's numbers. Fushi's bar then gives up each item within about 10 pt
+  of Finder's widths (`fushi/docs/finder-behavior/animations.md`).
 - Collapsed forms, as Finder's View control: `ToolbarItem::collapsed(view)`
   (`NSToolbarItemGroup`'s collapsed representation) shows `view` instead of the
   item while the title would keep less than `TITLEBAR_TITLE_MIN_WIDTH` plus
