@@ -121,6 +121,12 @@ impl Popups {
         popover: Option<PopoverShape>,
     ) -> PopupId {
         let id = PopupId::next(&self.next_id);
+        let root = self.current.is_none();
+        if let Some(open) = GRABBED.with(|grabbed| superseded(grabbed, id, spec.grab && root)) {
+            self.queue
+                .borrow_mut()
+                .push(PopupCommand::Close { id: open });
+        }
         let content = AppComponent::new(PopupRoot {
             theme: current_theme(),
             content,
@@ -149,6 +155,22 @@ impl Popups {
             .push(PopupCommand::Reposition { id, spec });
         self.ping.ping();
     }
+}
+
+thread_local! {
+    // The app's open top-level grabbing popup (a context or pop-up menu); the kit's windows share one thread.
+    static GRABBED: Cell<Option<PopupId>> = const { Cell::new(None) };
+}
+
+// One grabbing menu at a time, as macOS and xdg-shell keep it: a new top-level one closes the one
+// open, so a right click elsewhere moves the menu instead of stacking another. Child popups (submenus)
+// leave it.
+fn superseded(
+    grabbed: &Cell<Option<PopupId>>,
+    id: PopupId,
+    grabbing_root: bool,
+) -> Option<PopupId> {
+    grabbing_root.then(|| grabbed.replace(Some(id))).flatten()
 }
 
 #[derive(Clone)]
@@ -218,4 +240,20 @@ pub(crate) fn anchor_rect(area: torin::prelude::Area) -> (i32, i32, u32, u32) {
         area.size.width.round() as u32,
         area.size.height.round() as u32,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_menu_closes_the_first_and_a_submenu_closes_none() {
+        let grabbed = Cell::new(None);
+        let (first, second, submenu) = (PopupId(1), PopupId(2), PopupId(3));
+        assert_eq!(superseded(&grabbed, first, true), None);
+        // Two successive opens leave one menu: the second closes the first.
+        assert_eq!(superseded(&grabbed, second, true), Some(first));
+        assert_eq!(superseded(&grabbed, submenu, false), None);
+        assert_eq!(grabbed.get(), Some(second));
+    }
 }

@@ -436,7 +436,10 @@ Rules the runner applies:
 2. A popup can only grab if its parent popup grabbed too (`xdg_popup.grab`).
 3. Closing a popup closes its children first. Closing a window closes its
    popups.
-4. `open` returns a `PopupId` at once; the surface is created on the next
+4. One top-level grabbing popup exists at a time in the app: opening another
+   closes it first, as macOS and xdg-shell do; on macOS a secondary click does
+   not move the key window, so the open menu would otherwise stay.
+5. `open` returns a `PopupId` at once; the surface is created on the next
    turn of the event loop.
 5. `open_popover(spec, content, shape)` opens a popup with a popover's
    corner and arrow ([7. Menus and popovers](07-menus-and-popovers.md#other-popover-shapes)).
