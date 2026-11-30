@@ -722,7 +722,9 @@ edge, like `NSTableView.Style.fullWidth`.
 `Browser::new(label, nodes).selection(path)`: the tree as columns,
 like Finder's column view (`NSBrowser`). Choosing a node with children, or
 one marked `expandable`, opens the next column. Columns are
-`DISCLOSURE.column_width` (200) wide and scroll sideways.
+`DISCLOSURE.column_width` (200) wide and scroll sideways. A new path scrolls the
+last column into view, and each column scrolls its chosen row into view, as
+`NSBrowser` does.
 `.selection(State<Vec<usize>>)` binds the chosen path; without it the view
 keeps its own. `.on_selection_frame(|frame| ..)` gets the frame of the chosen
 node's icon, in the last column with a selection, as in

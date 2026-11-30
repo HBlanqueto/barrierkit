@@ -838,17 +838,18 @@ impl Component for ScrollView {
         let along = move |(width, height): (f32, f32)| if horizontal { width } else { height };
         let size = |area: Area| (area.width(), area.height());
         let insets = crate::modifiers::use_safe_area_insets();
+        let bars_inset = if horizontal {
+            (0.0, 0.0)
+        } else {
+            (insets.top, insets.bottom)
+        };
         let bars = use_scroll_bar(
             controller,
             horizontal,
             self.scroll_bar,
             self.autohides,
             &style,
-            if horizontal {
-                (0.0, 0.0)
-            } else {
-                (insets.top, insets.bottom)
-            },
+            bars_inset,
         );
         let elastic = use_elastic(controller, self.refresh.clone().filter(|_| !horizontal));
         use_scroll_position(controller, self.position);
@@ -897,7 +898,7 @@ impl Component for ScrollView {
                                     .gesture(elastic.pan(controller, horizontal))
                                     .on_sized(move |event: Event<SizedEventData>| {
                                         content.set_if_modified(size(event.area));
-                                        controller.set_origin(event.area);
+                                        controller.set_origin(event.area, bars_inset);
                                     })
                                     .children(self.children.clone()),
                             ),

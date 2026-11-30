@@ -974,7 +974,7 @@ ScrollView::new().height(Size::px(120.0)).child(list)
 `is_positioned_by_user()` read it. `.id("row-3")` (from `IdentityModifiers`, in the prelude) names a
 view inside a `ScrollView`; the id is a `String`. The anchor is an `Alignment`: `Start`, `Center` or
 `End` put that point of the view on the same point of the viewport; `None` scrolls the least that shows
-the view. An id the view does not have does nothing.
+the view between the safe area's bars. An id the view does not have does nothing.
 
 Pass a `State<ScrollPosition>` to `.scroll_position(..)` and the view scrolls when the app sets it. Set
 it inside `with_animation` to animate the scroll. When the user scrolls, the view writes
@@ -987,7 +987,8 @@ finger gives `Interacting` and then `Decelerating`; `scroll_to` with an animatio
 `Interacting`. A mouse wheel gives no phase, and on macOS the system's momentum counts as `Interacting`.
 
 The program is [`recipes/scroll_position.rs`](../../crates/bk/examples/scroll_position.rs).
-Not built: `scrollTargetBehavior`, `defaultScrollAnchor` and a position set before the first layout.
+A position set before the view is laid out, or cut short by the size of the last layout, lands once the
+view knows its new size. Not built: `scrollTargetBehavior` and `defaultScrollAnchor`.
 
 ### Style
 

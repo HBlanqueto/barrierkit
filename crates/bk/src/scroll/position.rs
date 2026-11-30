@@ -88,6 +88,7 @@ impl ScrollPosition {
 #[derive(Clone, Default, PartialEq)]
 pub(crate) struct Targets {
     origin: (f32, f32),
+    insets: (f32, f32),
     areas: HashMap<String, Area>,
 }
 
@@ -141,8 +142,10 @@ impl ScrollController {
         self.phase.set_if_modified(phase);
     }
 
-    pub(crate) fn set_origin(mut self, content: Area) {
-        self.targets.write().origin = (content.min_x(), content.min_y());
+    pub(crate) fn set_origin(mut self, content: Area, insets: (f32, f32)) {
+        let mut targets = self.targets.write();
+        targets.origin = (content.min_x(), content.min_y());
+        targets.insets = insets;
     }
 
     fn set_target(mut self, id: &str, area: Area) {
@@ -176,9 +179,12 @@ impl ScrollController {
                     area.min_y() - targets.origin.1,
                 );
                 let anchor = anchor_fraction(anchor);
+                // A target shows between the safe area's bars, which the content pads itself by.
+                let (top, bottom) = targets.insets;
+                let shown = viewport.1 - top - bottom;
                 Some(clamp((
                     anchored_offset(current.0, x, area.width(), viewport.0, anchor),
-                    anchored_offset(current.1, y, area.height(), viewport.1, anchor),
+                    anchored_offset(current.1, y - top, area.height(), shown, anchor),
                 )))
             }
         }
@@ -301,8 +307,12 @@ pub(crate) fn use_scroll_position(
     let requested = position.map(|position| position.read().clone());
     let (applying, resolved) = (applied.clone(), settled.clone());
     use_side_effect_with_deps(
-        &(requested, *controller.content.read()),
-        move |(requested, _)| {
+        &(
+            requested,
+            *controller.content.read(),
+            *controller.inner.bounds.read(),
+        ),
+        move |(requested, _, _)| {
             let Some(requested) = requested else { return };
             if requested.is_positioned_by_user() {
                 *applying.borrow_mut() = None;
@@ -312,7 +322,9 @@ pub(crate) fn use_scroll_position(
                 return;
             };
             let request = Some((requested.clone(), to));
-            if *applying.borrow() == request {
+            // Freya bounds a move by the last layout: one cut short lands when Freya's bounds catch up.
+            let current: (i32, i32) = controller.into();
+            if *applying.borrow() == request && current == to {
                 return;
             }
             *applying.borrow_mut() = request;

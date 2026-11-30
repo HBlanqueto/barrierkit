@@ -14,11 +14,11 @@ use crate::context_menu::open_context_menu;
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
-use crate::scroll::ScrollView;
+use crate::scroll::{IdentityModifiers, ScrollPosition, ScrollView};
 use crate::style::text;
 use crate::styles::Painted;
 use crate::styles::{
-    ControlState, LayoutDirection, OutlineViewStyle, Paints, StateValue, Theme, resolve,
+    ControlState, Edge, LayoutDirection, OutlineViewStyle, Paints, StateValue, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{FieldEditor, select, type_select, type_select_prefix};
@@ -554,6 +554,11 @@ impl Component for Browser {
         let own = use_state(Vec::<usize>::new);
         let mut path = self.selection.unwrap_or(own);
         let current = path.read().clone();
+        // Each choice shows the last column, as NSBrowser scrolls a new column into view.
+        let mut shown = use_state(|| ScrollPosition::edge(Edge::Trailing));
+        use_side_effect_with_deps(&current, move |_| {
+            shown.set(ScrollPosition::edge(Edge::Trailing))
+        });
         let mut columns: Vec<(Vec<usize>, &[TreeNode])> = vec![(Vec::new(), &self.nodes)];
         for depth in 0..current.len() {
             let prefix = current[..=depth].to_vec();
@@ -653,7 +658,7 @@ impl Component for Browser {
                     )
                     .into_element(),
                 };
-                row(
+                let element = row(
                     &style,
                     &paints,
                     state,
@@ -695,31 +700,33 @@ impl Component for Browser {
                         }
                     }
                 })
-                .into_element()
+                .into_element();
+                match chosen {
+                    true => element.id(index.to_string()).into_element(),
+                    false => element,
+                }
             });
-            let (menu, column) = (menu.clone(), prefix.clone());
+            let column = BrowserColumn {
+                prefix: prefix.clone(),
+                chosen: current
+                    .get(prefix.len())
+                    .copied()
+                    .filter(|_| current.starts_with(&prefix)),
+                rows: rows.collect(),
+            };
+            let (menu, column_path) = (menu.clone(), prefix.clone());
             rect()
                 .width(Size::px(style.column_width))
                 .height(Size::fill())
                 .direction(Direction::Horizontal)
                 .on_secondary_down(move |event: Event<PressEventData>| {
                     event.stop_propagation();
-                    path.set(column.clone());
+                    path.set(column_path.clone());
                     if let PressEventData::Mouse(mouse) = event.data() {
-                        open_menu(&menu, (column.clone(), None), mouse.global_location);
+                        open_menu(&menu, (column_path.clone(), None), mouse.global_location);
                     }
                 })
-                .child(
-                    ScrollView::new()
-                        .width(Size::flex(1.0))
-                        .height(Size::fill())
-                        .child(
-                            rect()
-                                .width(Size::fill())
-                                .padding(Gaps::new(TABLE.body_inset, 0.0, 0.0, 0.0))
-                                .children(rows),
-                        ),
-                )
+                .child(column)
                 .child(
                     rect()
                         .width(Size::px(separator_width))
@@ -781,6 +788,7 @@ impl Component for Browser {
             .child(
                 ScrollView::new()
                     .direction(Direction::Horizontal)
+                    .scroll_position(shown)
                     .expanded()
                     .child(
                         rect()
@@ -791,6 +799,39 @@ impl Component for Browser {
                     ),
             );
         self.overrides.apply(root)
+    }
+}
+
+// A column scrolls its chosen row into view when the choice changes, as NSBrowser's `scrollRowToVisible:`.
+#[derive(PartialEq)]
+struct BrowserColumn {
+    prefix: Vec<usize>,
+    chosen: Option<usize>,
+    rows: Vec<Element>,
+}
+
+impl Component for BrowserColumn {
+    fn render_key(&self) -> DiffKey {
+        DiffKey::from(&self.prefix)
+    }
+
+    fn render(&self) -> impl IntoElement {
+        let mut shown = use_state(ScrollPosition::default);
+        use_side_effect_with_deps(&self.chosen, move |chosen| {
+            if let Some(row) = chosen {
+                shown.set(ScrollPosition::id(row.to_string(), None));
+            }
+        });
+        ScrollView::new()
+            .width(Size::flex(1.0))
+            .height(Size::fill())
+            .scroll_position(shown)
+            .child(
+                rect()
+                    .width(Size::fill())
+                    .padding(Gaps::new(TABLE.body_inset, 0.0, 0.0, 0.0))
+                    .children(self.rows.clone()),
+            )
     }
 }
 
@@ -868,5 +909,80 @@ mod tests {
         let paths = [vec![0], vec![0, 0], vec![1]];
         let selection = [vec![1], vec![0, 0], vec![2, 3]];
         assert_eq!(selection_mask(&paths, &selection), [false, true, true]);
+    }
+
+    thread_local! {
+        static FRAME: std::cell::Cell<Area> = std::cell::Cell::new(Area::default());
+        static PATH: std::cell::Cell<Option<State<Vec<usize>>>> = const { std::cell::Cell::new(None) };
+        static DEPTH: std::cell::Cell<Option<State<usize>>> = const { std::cell::Cell::new(None) };
+    }
+
+    use crate::modifiers::{VerticalEdge, ViewModifiers};
+
+    const BAR: f32 = 50.0;
+
+    // Six columns of sixty folders, the path through the fiftieth of each, over a bar: wider and taller than the window.
+    fn deep_browser() -> impl IntoElement {
+        let level = |below: Option<Vec<TreeNode>>| -> Vec<TreeNode> {
+            (0..60)
+                .map(|index| {
+                    let node =
+                        TreeNode::new(format!("{index}")).icon(Image::system(Symbol::Folder));
+                    match (index, &below) {
+                        (50, Some(below)) => below.iter().cloned().fold(node, TreeNode::child),
+                        _ => node.expandable(true),
+                    }
+                })
+                .collect()
+        };
+        let depth = use_state(|| 6);
+        DEPTH.set(Some(depth));
+        let mut nodes = level(None);
+        for _ in 1..*depth.read() {
+            nodes = level(Some(nodes));
+        }
+        let selection = use_state(Vec::new);
+        PATH.set(Some(selection));
+        rect()
+            .expanded()
+            .child(
+                Browser::new("Columns", nodes)
+                    .selection(selection)
+                    .on_selection_frame(|frame| FRAME.set(frame)),
+            )
+            .safe_area_bar(VerticalEdge::Bottom, rect().height(Size::px(BAR)))
+    }
+
+    #[test]
+    fn a_browser_shows_its_last_column_and_each_columns_chosen_row_above_the_bars() {
+        let size = torin::prelude::Size2D::new(600.0, 300.0);
+        let (mut window, _) = freya_testing::TestingRunner::new(deep_browser, size, |_| {}, 1.0);
+        window.sync_and_update();
+        let mut path = PATH.get().expect("the browser's path");
+        // The path arrives after the browser first lays out, as an app's does once it lists the folders above.
+        window.run_in(|| path.set(vec![50; 6]));
+        for _ in 0..6 {
+            window.sync_and_update();
+        }
+        let shown = || {
+            let frame = FRAME.get();
+            frame.min_x() >= 0.0
+                && frame.max_x() <= size.width
+                && frame.min_y() >= 0.0
+                && frame.max_y() <= size.height - BAR
+        };
+        assert!(shown());
+        // Another folder: fewer columns, and the nodes change with the path, as an app's do when it navigates.
+        let mut depth = DEPTH.get().expect("the tree's depth");
+        for levels in [3, 6] {
+            window.run_in(|| {
+                depth.set(levels);
+                path.set(vec![50; levels]);
+            });
+            for _ in 0..6 {
+                window.sync_and_update();
+            }
+            assert!(shown(), "after {levels} levels");
+        }
     }
 }
