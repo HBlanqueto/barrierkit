@@ -761,9 +761,10 @@ pub(crate) fn use_scroll_bar(
         (style.thumb_width, style.thumb_opacity, 0.0)
     };
     let track_length = along(*viewport.read()) - 2.0 * edge - start - end;
+    // The content pads itself by the bars the track leaves out: content that fits the viewport fits the track.
     let bar = thumb(
         track_length,
-        along(*content.read()) - 2.0 * edge,
+        along(*content.read()) - 2.0 * edge - start - end,
         scrolled as f32,
         style.min_thumb_length,
     )
