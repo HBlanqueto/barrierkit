@@ -92,7 +92,7 @@ method changes one field (the fields are also public).
 | `.window_toolbar_full_screen_visibility(WindowToolbarFullScreenVisibility)` | `Automatic` | `OnHover` keeps a `HiddenTitleBar` window's bar out of full screen until the pointer reaches the top edge, where it comes down with the menu bar, as SwiftUI's `.windowToolbarFullScreenVisibility(.onHover)` (AppKit's `.autoHideToolbar`); Linux ignores it |
 | `.tabbing_identifier(id)` | `None` | Windows with the same id can be tabs of one window ([Tabs](#tabs)); a window without one never becomes a tab |
 | `.hud(bool)` | `false` | The HUD panel look ([Utility windows](#utility-windows)) |
-| `.panel(PanelBehavior)` | `PanelBehavior::UTILITY` | How a utility window behaves on Linux; ignored by main windows and on macOS |
+| `.panel(PanelBehavior)` | `None` (a utility window: `PanelBehavior::UTILITY`) | Makes a scene's window a panel that floats and need not take the keyboard ([Utility windows](#utility-windows)) |
 | `.theme(Theme)` | `Theme::tengen()` | The [`Theme`](../../.claude/skills/barrierkit-app/styles.md#levels) of every control of the window, its title bar and full-screen band included. `Application::theme` sets it |
 | `scene` (field) | `None` | The scene id that names the saved size. `Application` sets it for every scene but `MAIN_WINDOW` |
 
@@ -364,8 +364,15 @@ background: `content` draws its own `Titlebar` if it wants one.
    pressed in it go to its parent's menu, as in an `NSPanel`.
 7. Closing it removes only the panel; the app keeps running.
 
-`PanelBehavior` has three flags, which only Linux applies;
-`PanelBehavior::UTILITY` sets all three, as SwiftUI's `UtilityWindow` does:
+`PanelBehavior` has three flags; `PanelBehavior::UTILITY` sets all three, as
+SwiftUI's `UtilityWindow` does. A utility window applies them on Linux only.
+A scene's window given `.panel(..)` (a `WindowGroup` the app opens by value,
+like Finder's View Options) is a panel with no parent on both systems: on
+Linux the steps above without `set_parent`; on macOS an `NSPanel` with the
+utility title bar and no minimize button, ordered front without the keyboard,
+so the window that opened it keeps the menu bar. It does not keep the app
+running. On macOS a press on a text field in it does not ask for the keyboard
+yet.
 
 | Field | Like | Effect |
 |---|---|---|

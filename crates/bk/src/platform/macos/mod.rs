@@ -25,11 +25,12 @@ use objc2::{MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSApplicationActivationPolicy, NSAutoresizingMaskOptions, NSBackingStoreType,
-    NSColor, NSEvent, NSEventModifierFlags, NSEventType, NSLayoutAttribute, NSSplitViewController,
-    NSSplitViewItemAccessoryViewController, NSTitlebarAccessoryViewController,
-    NSTitlebarSeparatorStyle, NSToolbar, NSToolbarDisplayMode, NSView, NSWindow, NSWindowButton,
-    NSWindowCollectionBehavior, NSWindowDelegate, NSWindowOrderingMode, NSWindowStyleMask,
-    NSWindowTabbingMode, NSWindowTitleVisibility, NSWindowToolbarStyle,
+    NSColor, NSEvent, NSEventModifierFlags, NSEventType, NSLayoutAttribute, NSPanel,
+    NSSplitViewController, NSSplitViewItemAccessoryViewController,
+    NSTitlebarAccessoryViewController, NSTitlebarSeparatorStyle, NSToolbar, NSToolbarDisplayMode,
+    NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate,
+    NSWindowOrderingMode, NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility,
+    NSWindowToolbarStyle,
 };
 use objc2_core_foundation::{
     CFFileDescriptor, CFFileDescriptorContext, CFRunLoop, CGSize, kCFRunLoopCommonModes,
@@ -999,6 +1000,8 @@ impl Runtime {
         let tab_of = tab_of.and_then(|id| self.window_of(id));
         let sheet = parent.is_some() && options.modal;
         let utility = parent.is_some();
+        // A scene's own panel: AppKit's floating utility NSPanel, outside any parent.
+        let panel = options.panel.filter(|_| !utility);
         let id = self.next_window;
         self.next_window += 1;
         let window_style = if utility {
@@ -1009,6 +1012,9 @@ impl Runtime {
         let (mut style, decoration) = frame::frame(window_style, !options.fixed());
         if sheet {
             style = NSWindowStyleMask::Titled;
+        }
+        if panel.is_some() {
+            style = (style | NSWindowStyleMask::UtilityWindow) - NSWindowStyleMask::Miniaturizable;
         }
         let (width, height) = options.size;
         // SwiftUI's `defaultSize` is the window's frame: under AppKit's title bar the content is shorter by the bar.
@@ -1031,6 +1037,27 @@ impl Runtime {
                     false,
                 )
             }
+        } else if let Some(behavior) = panel {
+            let panel = NSPanel::initWithContentRect_styleMask_backing_defer(
+                NSPanel::alloc(self.mtm),
+                frame,
+                style,
+                NSBackingStoreType::Buffered,
+                false,
+            );
+            panel.setFloatingPanel(behavior.floating);
+            panel.setBecomesKeyOnlyIfNeeded(behavior.key_only_if_needed);
+            panel.setHidesOnDeactivate(behavior.hides_on_deactivate);
+            // A panel shows only its close button, as Finder's View Options.
+            for button in [
+                NSWindowButton::MiniaturizeButton,
+                NSWindowButton::ZoomButton,
+            ] {
+                if let Some(button) = panel.standardWindowButton(button) {
+                    button.setHidden(true);
+                }
+            }
+            Retained::into_super(panel)
         } else {
             Retained::into_super(Toplevel::new(self.mtm, frame, style))
         };
@@ -1117,7 +1144,7 @@ impl Runtime {
         let controls = WindowControls::new(
             &options,
             decoration,
-            utility,
+            utility || panel.is_some(),
             ObjectId::from_raw(id),
             self.ping.clone(),
             self.primary.clone(),
@@ -1174,7 +1201,7 @@ impl Runtime {
             controls: Some(controls),
             popup: None,
             ime_area: None,
-            main: !utility,
+            main: !utility && panel.is_none(),
             needs_redraw: true,
         });
         if let Some(item) = &options.status_item {
@@ -1182,7 +1209,11 @@ impl Runtime {
                 .push((id, status::StatusBar::new(self.mtm, id, item)));
         }
         if let Some(menu) = menu {
-            menu::register(id, menu);
+            menu::register(
+                id,
+                menu,
+                !panel.is_some_and(|behavior| behavior.key_only_if_needed),
+            );
         }
         match &parent {
             Some(parent) if sheet => {
@@ -1198,7 +1229,11 @@ impl Runtime {
                 if let Some(group) = tab_of.and_then(|host| host.tabGroup()) {
                     group.addWindow(&window);
                 }
-                window.makeKeyAndOrderFront(None);
+                if panel.is_some_and(|behavior| behavior.key_only_if_needed) {
+                    window.orderFront(None);
+                } else {
+                    window.makeKeyAndOrderFront(None);
+                }
             }
         }
         self.resized(id);

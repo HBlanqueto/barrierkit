@@ -585,11 +585,14 @@ pub(super) fn status_menu(
     main
 }
 
-pub(super) fn register(window: u64, handle: MenuHandle) {
+/// Keeps `window`'s menu; it takes the menu bar now if `shown`, or once the window becomes key.
+pub(super) fn register(window: u64, handle: MenuHandle, shown: bool) {
     MENU.with(|slot| {
         if let Some(installed) = slot.borrow_mut().as_mut() {
             installed.handles.insert(window, handle);
-            show_in(installed, window);
+            if shown {
+                show_in(installed, window);
+            }
         }
     });
 }

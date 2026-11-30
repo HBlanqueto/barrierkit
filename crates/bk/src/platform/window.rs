@@ -93,7 +93,7 @@ pub struct WindowOptions {
     pub menu: Option<crate::main_menu::MainMenu>,
     pub hud: bool,
     pub status_item: Option<crate::status_item::StatusItem>,
-    pub panel: PanelBehavior,
+    pub panel: Option<PanelBehavior>,
     pub(crate) modal: bool,
     pub(crate) tabbed: bool,
     pub theme: crate::styles::Theme,
@@ -137,7 +137,7 @@ impl WindowOptions {
             menu: None,
             hud: false,
             status_item: None,
-            panel: PanelBehavior::UTILITY,
+            panel: None,
             modal: false,
             tabbed: false,
             theme: crate::styles::Theme::tengen(),
@@ -203,8 +203,9 @@ impl WindowOptions {
         self
     }
 
+    /// Makes the window a panel that behaves as `panel`; a utility window is a `PanelBehavior::UTILITY` panel unless set.
     pub fn panel(mut self, panel: PanelBehavior) -> Self {
-        self.panel = panel;
+        self.panel = Some(panel);
         self
     }
 

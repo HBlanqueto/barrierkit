@@ -21,7 +21,7 @@ use sctk::{
 
 use crate::app::Requests;
 use crate::platform::{
-    ObjectId, RunError,
+    ObjectId, PanelBehavior, RunError,
     app::{AppInstance, InstanceRole},
     linux::{dbusmenu::server::AddressCallback, window_style::wire},
     runtime::{Connected, Runtime, WindowContext},
@@ -251,7 +251,8 @@ impl Runtime {
         };
         let utility = parent.is_some();
         // A sheet is not a panel: it takes the keyboard and deactivates its parent, like AppKit.
-        let panel = utility && !options.modal;
+        let panel = utility && !options.modal || options.panel.is_some();
+        let behavior = options.panel.unwrap_or(PanelBehavior::UTILITY);
         if let Some((parent, _)) = &parent {
             window.set_parent(Some(parent));
         }
@@ -271,7 +272,7 @@ impl Runtime {
             .filter(|style| style.version() >= 3)
             && panel
         {
-            style.set_panel(window.wl_surface(), options.panel.flags());
+            style.set_panel(window.wl_surface(), behavior.flags());
         }
         let bar = options.window_style.inner_bar_height(false);
         options.min_size = below_bar(options.min_size, bar);
@@ -342,7 +343,7 @@ impl Runtime {
             wallpaper: None,
             wallpaper_fade: None,
             parent: parent_id.filter(|_| utility),
-            key_only_if_needed: panel && options.panel.key_only_if_needed,
+            key_only_if_needed: panel && behavior.key_only_if_needed,
             modal: utility && options.modal,
             menu_address: None,
         });
@@ -393,7 +394,7 @@ impl Runtime {
             ..WindowControls::new(
                 options,
                 DecorationResponse::Client,
-                utility,
+                utility || options.panel.is_some(),
                 id.clone(),
                 self.ping.clone(),
                 self.primary.clone(),
