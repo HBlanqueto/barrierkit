@@ -41,6 +41,9 @@ rust-embed.workspace = true
 futures-util.workspace = true
 futures-channel.workspace = true
 
+[dev-dependencies]
+freya-testing.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 async-io.workspace = true
 zbus.workspace = true

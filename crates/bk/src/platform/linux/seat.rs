@@ -383,9 +383,10 @@ impl PointerHandler for Runtime {
                     ..
                 } => {
                     let (source, phase) = self.wheel_gesture(source, &horizontal, &vertical);
+                    // Freya takes winit's sign, the opposite of Wayland's: a positive delta moves the content down, towards the start.
                     PlatformEvent::Wheel {
                         name: WheelEventName::Wheel,
-                        scroll: CursorPoint::from((horizontal.absolute, vertical.absolute)),
+                        scroll: CursorPoint::from((-horizontal.absolute, -vertical.absolute)),
                         cursor: position,
                         source,
                         phase,

@@ -944,3 +944,57 @@ impl Component for ScrollView {
         self.overrides.apply(root)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use freya_testing::{TestingRunner, prelude::*};
+    use torin::prelude::{CursorPoint, Size2D};
+
+    use crate::prelude::*;
+
+    thread_local! {
+        static SCROLLED: Cell<f32> = const { Cell::new(0.0) };
+    }
+
+    fn window() -> impl IntoElement {
+        let detail = rect()
+            .width(Size::fill())
+            .height(Size::fill())
+            .child(
+                ScrollView::new()
+                    .expanded()
+                    .on_scroll_geometry_change(|geometry: ScrollGeometry| {
+                        SCROLLED.set(geometry.content_offset.1)
+                    })
+                    .child(rect().width(Size::fill()).height(Size::px(2000.0))),
+            )
+            .safe_area_bar(VerticalEdge::Top, Titlebar::new().title("Window"));
+        SplitView::new(Sidebar::new(), detail).inspector(rect().expanded(), true)
+    }
+
+    fn scroll(window: &mut TestingRunner, source: WheelSource, phase: TouchPhase, delta_y: f64) {
+        window.send_event(PlatformEvent::Wheel {
+            name: WheelEventName::Wheel,
+            scroll: CursorPoint::from((0.0, delta_y)),
+            cursor: CursorPoint::from((480.0, 300.0)),
+            source,
+            phase,
+        });
+        window.sync_and_update();
+        window.sync_and_update();
+    }
+
+    #[test]
+    fn a_negative_delta_scrolls_content_under_a_toolbar_beside_an_inspector_towards_the_end() {
+        let (mut window, _) = TestingRunner::new(window, Size2D::new(1000.0, 600.0), |_| {}, 1.0);
+        window.sync_and_update();
+        scroll(&mut window, WheelSource::Line, TouchPhase::Moved, -30.0);
+        assert_eq!(SCROLLED.get(), 30.0);
+        scroll(&mut window, WheelSource::Pixel, TouchPhase::Started, -20.0);
+        scroll(&mut window, WheelSource::Pixel, TouchPhase::Moved, -20.0);
+        scroll(&mut window, WheelSource::Pixel, TouchPhase::Ended, 0.0);
+        assert!(SCROLLED.get() >= 70.0, "{}", SCROLLED.get());
+    }
+}

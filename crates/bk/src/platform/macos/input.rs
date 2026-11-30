@@ -55,7 +55,6 @@ pub(super) fn moved(position: CursorPoint) -> PlatformEvent {
     }
 }
 
-// A macOS delta is positive when the content moves down; Freya takes the Wayland sign, positive towards the end.
 pub(super) fn wheel(event: &NSEvent, position: CursorPoint, started: &mut bool) -> PlatformEvent {
     let precise = event.hasPreciseScrollingDeltas();
     let (dx, dy) = (event.scrollingDeltaX(), event.scrollingDeltaY());
@@ -75,18 +74,23 @@ pub(super) fn wheel(event: &NSEvent, position: CursorPoint, started: &mut bool) 
     } else {
         (WheelSource::Line, TouchPhase::Moved)
     };
+    PlatformEvent::Wheel {
+        name: WheelEventName::Wheel,
+        scroll: scrolled(dx, dy, precise),
+        cursor: position,
+        source,
+        phase,
+    }
+}
+
+// Freya takes AppKit's sign, as winit's: a positive delta moves the content down, towards the start.
+fn scrolled(dx: f64, dy: f64, precise: bool) -> CursorPoint {
     let step = if precise {
         1.0
     } else {
         f64::from(SCROLL_PHYSICS.line_step)
     };
-    PlatformEvent::Wheel {
-        name: WheelEventName::Wheel,
-        scroll: CursorPoint::from((-dx * step, -dy * step)),
-        cursor: position,
-        source,
-        phase,
-    }
+    CursorPoint::from((dx * step, dy * step))
 }
 
 pub(super) fn is_named(code: u16) -> bool {
@@ -307,6 +311,13 @@ mod tests {
     use objc2_foundation::{NSPoint, NSString};
 
     use super::*;
+
+    #[test]
+    fn a_wheel_towards_the_end_keeps_appkits_negative_delta_in_lines_of_the_kits_step() {
+        let lines = scrolled(0.0, -3.0, false);
+        assert_eq!(lines.y, -3.0 * f64::from(SCROLL_PHYSICS.line_step));
+        assert_eq!(scrolled(2.0, -20.0, true), CursorPoint::from((2.0, -20.0)));
+    }
 
     #[test]
     fn command_key_goes_down_as_control_and_up_when_released() {
