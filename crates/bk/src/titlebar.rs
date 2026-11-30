@@ -42,7 +42,7 @@ use ctdesign::{
 };
 use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
-use torin::prelude::{Alignment, Content, CursorPoint, Direction, Gaps, Position, Size};
+use torin::prelude::{Alignment, Area, Content, CursorPoint, Direction, Gaps, Position, Size};
 
 use crate::ProbeExt;
 use crate::app::DefaultsRevision;
@@ -238,6 +238,7 @@ impl ProbeExt for Titlebar {
 
 impl Component for Titlebar {
     fn render(&self) -> impl IntoElement {
+        let title_area = use_state(Area::default);
         let controls =
             try_consume_root_context::<WindowControls>().filter(|_| self.preview.is_none());
         let close_only = self.close_only
@@ -522,10 +523,25 @@ impl Component for Titlebar {
             title_label.into_element()
         };
         let title_label = match &self.title_menu {
-            Some((items, on_activate)) => rect()
-                .child(title_label)
-                .context_menu(items.clone(), on_activate.clone())
-                .into_element(),
+            Some((items, on_activate)) => {
+                let (shown, chosen) = (items.clone(), on_activate.clone());
+                let mut area = title_area;
+                rect()
+                    .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+                    // Finder's title also opens the path on a Command click, below the title.
+                    .on_press(move |_| {
+                        if crate::platform::modifier_flags().contains(Modifiers::CONTROL) {
+                            crate::buttons::open_menu_below(
+                                shown.clone(),
+                                *area.peek(),
+                                Some(chosen.clone()),
+                            );
+                        }
+                    })
+                    .child(title_label)
+                    .context_menu(items.clone(), on_activate.clone())
+                    .into_element()
+            }
             None => title_label,
         };
 
@@ -1769,21 +1785,46 @@ impl ToolbarHost {
     }
 
     pub(crate) fn attach(self, element: Rect) -> Rect {
-        let mut customizing = self.customizing;
         element.context_menu(display_menu(self.mode()), move |chosen: String| {
-            if chosen == "toolbar-customize" {
-                customizing.set(true);
-            } else if let Some(&(_, mode)) = DISPLAY_MODES.iter().find(|(item, _)| *item == chosen)
-            {
-                self.set_mode(mode);
-            }
+            self.choose(&chosen)
         })
+    }
+
+    // AppKit's menu on a customizable item: Remove Item, then the bar's own menu.
+    fn attach_item(self, element: Rect, id: &'static str) -> Rect {
+        let items = [
+            MenuItem::action(REMOVE_ITEM, text!("toolbar-remove-item")),
+            MenuItem::Separator,
+        ]
+        .into_iter()
+        .chain(display_menu(self.mode()))
+        .collect();
+        element.context_menu(items, move |chosen: String| match chosen == REMOVE_ITEM {
+            true => self.set_items(
+                self.arranged()
+                    .into_iter()
+                    .filter(|kept| kept != id)
+                    .collect(),
+            ),
+            false => self.choose(&chosen),
+        })
+    }
+
+    fn choose(self, chosen: &str) {
+        let mut customizing = self.customizing;
+        if chosen == "toolbar-customize" {
+            customizing.set(true);
+        } else if let Some(&(_, mode)) = DISPLAY_MODES.iter().find(|(item, _)| *item == chosen) {
+            self.set_mode(mode);
+        }
     }
 }
 
 pub(crate) fn toolbar_host() -> Option<ToolbarHost> {
     try_consume_root_context::<State<Option<ToolbarHost>>>().and_then(|host| *host.read())
 }
+
+const REMOVE_ITEM: &str = "toolbar-remove-item";
 
 const DISPLAY_MODES: [(&str, ToolbarDisplayMode); 3] = [
     ("toolbar-icon-and-text", ToolbarDisplayMode::IconAndLabel),
@@ -1960,17 +2001,15 @@ impl Titlebar {
                 if at == opens {
                     return Some(overflow_item(hidden_rows.clone(), overflow));
                 }
+                let host = toolbar_host().zip(item.id);
                 (at < shown).then(|| {
-                    ToolbarContent::Item(
-                        item.clone().with_view(
-                            rect()
-                                .on_sized(move |event: Event<SizedEventData>| {
-                                    overflow.measure_item(at, event.area.width())
-                                })
-                                .child(item.view.clone())
-                                .into_element(),
-                        ),
-                    )
+                    let view = rect()
+                        .on_sized(move |event: Event<SizedEventData>| {
+                            overflow.measure_item(at, event.area.width())
+                        })
+                        .child(item.view.clone())
+                        .map(host, |view, (host, id)| host.attach_item(view, id));
+                    ToolbarContent::Item(item.clone().with_view(view.into_element()))
                 })
             })
             .collect()

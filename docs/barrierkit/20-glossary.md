@@ -1066,6 +1066,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `buttons::MenuButton::system_image` | function | `Menu(_:systemImage:)` | — | `UIMenu` | A menu button that shows only a symbol | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::label_style` | method | `.labelStyle(_:)` | — | — | Shows the symbol alone or before the label | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::menu_indicator` | method | `.menuIndicator(_:)` | — | — | `Visible` draws the down chevron after an icon-only label, as a toolbar `Menu` | [5](05-controls.md#menu-buttons) |
+| `buttons::MenuButton::alternate_items` | method | — | — | — | The menu a press opens while Option is held, as Finder's Group button opens Sort By | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::disabled` | method | `.disabled(_:)` | `NSButton.isEnabled` | `UIButton.isEnabled` | Draws the button off and opens no menu; it keeps its place in a toolbar's shared glass | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::pulls_down` | method | — | `NSPopUpButton.pullsDown` | — | `false` turns the indicator into the up-and-down chevron of a pop-up | [5](05-controls.md#menu-buttons) |
 | `buttons::LabelStyle` | enum | `LabelStyle` (`.iconOnly`, `.titleAndIcon`) | — | — | How a menu button with a symbol shows it | [5](05-controls.md#menu-buttons) |
@@ -1416,7 +1417,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::toolbar::ToolbarItem` | struct | `ToolbarItem` | `≈ NSToolbarItem` | `≈ UIBarButtonItem` | A view with a `ToolbarItemPlacement` | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarDisplayMode` | enum | — | `NSToolbar.DisplayMode` | — | `IconAndLabel`, `IconOnly` or `LabelOnly`: what each toolbar item shows | [9](09-titlebars.md#display-modes-and-the-context-menu) |
 | `views::toolbar::ToolbarItem::label` | method | the `Label` title of a toolbar button | `NSToolbarItem.label` | — | The text under the item in `IconAndLabel` mode | [9](09-titlebars.md#display-modes-and-the-context-menu) |
-| `titlebar::Titlebar::title_menu` | method | — | `NSWindow.representedURL`'s document path pop-up | — | The menu a secondary click on the title opens, as Finder's folder path menu | [9](09-titlebars.md#titlebar) |
+| `titlebar::Titlebar::title_menu` | method | — | `NSWindow.representedURL`'s document path pop-up | — | The menu a secondary click or a Command click on the title opens, as Finder's folder path menu | [9](09-titlebars.md#titlebar) |
 | `titlebar::Titlebar::toolbar_id` | method | `.toolbar(id:)` | `NSToolbar(identifier:)`, `autosavesConfiguration` | — | The user changes the bar from its context menu; the choice is kept under the id | [9](09-titlebars.md#display-modes-and-the-context-menu) |
 | `titlebar::run_customization_palette` | fn | — | `NSToolbar.runCustomizationPalette(_:)` | — | Opens the active window's Customize Toolbar sheet, for View ▸ Customize Toolbar… | [9](09-titlebars.md#customize-toolbar) |
 | `views::toolbar::ToolbarItem::id` | method | the `id` of `ToolbarItem(id:placement:showsByDefault:content:)` | `NSToolbarItem.itemIdentifier` | — | Names the item so the user can add, move and remove it with Customize Toolbar | [9](09-titlebars.md#customize-toolbar) |

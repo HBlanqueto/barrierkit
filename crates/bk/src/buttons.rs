@@ -70,6 +70,7 @@ pub struct MenuButton {
     pulls_down: bool,
     disabled: bool,
     items: Vec<MenuItem>,
+    alternate: Option<Vec<MenuItem>>,
     on_activate: Option<Callback<String, ()>>,
     style: Theme,
     overrides: Overrides,
@@ -85,6 +86,7 @@ impl MenuButton {
             pulls_down: true,
             disabled: false,
             items,
+            alternate: None,
             on_activate: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
@@ -129,6 +131,12 @@ impl MenuButton {
         self
     }
 
+    /// The menu a press opens while Option is held, as Finder's Group button opens Sort By.
+    pub fn alternate_items(mut self, items: Vec<MenuItem>) -> Self {
+        self.alternate = Some(items);
+        self
+    }
+
     pub fn on_activate(mut self, callback: impl Into<Callback<String, ()>>) -> Self {
         self.on_activate = Some(callback.into());
         self
@@ -146,6 +154,7 @@ impl Component for MenuButton {
         let paints = Paints::current(state);
         let mut area = use_state(Area::default);
         let items = self.items.clone();
+        let alternate = self.alternate.clone();
         let on_activate = self.on_activate.clone();
         let icon_only = self.image.is_some() && self.label_style == LabelStyle::IconOnly;
         let indicator = icon_only && self.menu_indicator == Visibility::Visible;
@@ -188,7 +197,12 @@ impl Component for MenuButton {
                 if disabled {
                     return;
                 }
-                open_menu_below(items.clone(), *area.peek(), on_activate.clone());
+                let option = crate::platform::modifier_flags().contains(Modifiers::ALT);
+                let shown = alternate
+                    .clone()
+                    .filter(|_| option)
+                    .unwrap_or_else(|| items.clone());
+                open_menu_below(shown, *area.peek(), on_activate.clone());
             })
             .map(self.image.filter(|_| icon_only), |button, image| {
                 button.child(item_symbol(

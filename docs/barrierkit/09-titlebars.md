@@ -340,6 +340,8 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
   collapsed forms compare the title plus twice `sidebar_spacing − TITLEBAR_ITEM_OUTSET`
   against Finder's numbers. Fushi's bar then gives up each item within about 10 pt
   of Finder's widths (`fushi/docs/finder-behavior/animations.md`).
+- A secondary click on an item with an id adds AppKit's «Eliminar elemento» (Remove Item) above the bar's menu; it takes the item out of the user's arrangement, as the Customize sheet's drag off does.
+- `Titlebar::title_menu` also opens below the title on a Command click (Control on Linux, as BK maps Command), as Finder's path menu.
 - Collapsed forms, as Finder's View control: `ToolbarItem::collapsed(view)`
   (`NSToolbarItemGroup`'s collapsed representation) shows `view` instead of the
   item while the title would keep less than `TITLEBAR_TITLE_MIN_WIDTH` plus

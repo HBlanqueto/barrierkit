@@ -85,6 +85,7 @@ toolbar-icon-and-text = Ícono y texto
 toolbar-icon-only = Sólo íconos
 toolbar-text-only = Sólo texto
 toolbar-customize = Personalizar barra de herramientas…
+toolbar-remove-item = Eliminar elemento
 toolbar-palette-drag = Arrastra tus elementos favoritos hasta la barra de herramientas…
 toolbar-palette-default = …o arrastra el conjunto predeterminado hasta la barra de herramientas.
 toolbar-palette-show = Mostrar

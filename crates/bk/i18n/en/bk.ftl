@@ -85,6 +85,7 @@ toolbar-icon-and-text = Icon and Text
 toolbar-icon-only = Icon Only
 toolbar-text-only = Text Only
 toolbar-customize = Customize Toolbar…
+toolbar-remove-item = Remove Item
 toolbar-palette-drag = Drag your favorite items into the toolbar…
 toolbar-palette-default = … or drag the default set into the toolbar.
 toolbar-palette-show = Show
