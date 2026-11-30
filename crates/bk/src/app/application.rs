@@ -20,14 +20,14 @@ pub(crate) struct Requests {
     pub(crate) tokens: Vec<Option<String>>,
     pub(crate) actions: Vec<String>,
     pub(crate) uris: Vec<String>,
-    pub(crate) wake: Option<WakeHandle>,
+    pub(crate) listeners: Vec<WakeHandle>,
     pub(crate) service: Option<Ping>,
     pub(crate) quit: bool,
 }
 
 impl Requests {
     pub(crate) fn notify(&self) {
-        if let Some(wake) = &self.wake {
+        for wake in &self.listeners {
             wake.wake();
         }
         if let Some(service) = &self.service {
@@ -107,7 +107,8 @@ impl Instance {
         provide_context(registration);
         wake.wake();
         if let Ok(mut pending) = self.requests.lock() {
-            pending.wake = Some(wake);
+            pending.listeners.retain(WakeHandle::is_live);
+            pending.listeners.push(wake);
         }
     }
 }

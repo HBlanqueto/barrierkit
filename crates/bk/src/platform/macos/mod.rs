@@ -2029,7 +2029,7 @@ fn fire(id: u64) {
 }
 
 fn woken() {
-    let Some(callbacks) = with_runtime(|runtime| runtime.wake.live_callbacks()) else {
+    let Some(callbacks) = with_runtime(|runtime| runtime.wake.woken_callbacks()) else {
         return;
     };
     for callback in callbacks {

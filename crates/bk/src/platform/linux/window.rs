@@ -198,7 +198,7 @@ impl Runtime {
         };
         let unheard = service.requests.lock().is_ok_and(|pending| {
             !(pending.tokens.is_empty() && pending.uris.is_empty() && pending.actions.is_empty())
-                && !pending.wake.as_ref().is_some_and(WakeHandle::is_live)
+                && !pending.listeners.iter().any(WakeHandle::is_live)
         });
         let opening = service
             .opened

@@ -11,16 +11,19 @@ use std::{
 };
 
 pub(crate) type TimerQueue = Rc<RefCell<Vec<(Duration, Rc<dyn Fn()>)>>>;
-pub(crate) type WakeQueue = Rc<RefCell<Vec<(Arc<AtomicBool>, Rc<dyn Fn()>)>>>;
+pub(crate) type WakeQueue = Rc<RefCell<Vec<(WakeHandle, Rc<dyn Fn()>)>>>;
 
 #[derive(Clone, Debug)]
 pub struct WakeHandle {
     ping: Ping,
-    pub(super) invalidated: Arc<AtomicBool>,
+    invalidated: Arc<AtomicBool>,
+    woken: Arc<AtomicBool>,
 }
 
 impl WakeHandle {
+    /// Runs the `wakeup` callback this handle came from on the UI thread, once for the wakes that arrive before it runs.
     pub fn wake(&self) {
+        self.woken.store(true, Ordering::Release);
         self.ping.ping();
     }
 
@@ -30,10 +33,16 @@ impl WakeHandle {
         self.ping.ping();
     }
 
+    pub(crate) fn is_live(&self) -> bool {
+        !self.invalidated.load(Ordering::Relaxed)
+    }
+
+    // A handle with no `wakeup` callback, as the menus', only wakes the loop to poll and redraw.
     pub(crate) fn from_ping(ping: Ping) -> Self {
         Self {
             ping,
             invalidated: Arc::default(),
+            woken: Arc::default(),
         }
     }
 }
@@ -62,11 +71,13 @@ pub(crate) struct Wake {
 }
 
 impl Wake {
-    pub(crate) fn live_callbacks(&self) -> Vec<Rc<dyn Fn()>> {
+    // The flag clears before its callback runs, so a wake during the callback runs it again.
+    pub(crate) fn woken_callbacks(&self) -> Vec<Rc<dyn Fn()>> {
         let mut callbacks = self.callbacks.borrow_mut();
-        callbacks.retain(|(invalidated, _)| !invalidated.load(Ordering::Relaxed));
+        callbacks.retain(|(handle, _)| handle.is_live());
         callbacks
             .iter()
+            .filter(|(handle, _)| handle.woken.swap(false, Ordering::AcqRel))
             .map(|(_, callback)| callback.clone())
             .collect()
     }
@@ -112,7 +123,7 @@ impl Timers {
         self.wake
             .callbacks
             .borrow_mut()
-            .push((handle.invalidated.clone(), Rc::new(callback)));
+            .push((handle.clone(), Rc::new(callback)));
         handle
     }
 
@@ -130,5 +141,43 @@ pub(crate) struct PingWake(pub(crate) Ping);
 impl ArcWake for PingWake {
     fn wake_by_ref(arc_self: &Arc<Self>) {
         arc_self.0.ping();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::platform::calloop::ping::make_ping;
+
+    #[test]
+    fn a_wake_runs_only_the_callback_of_its_handle_once() {
+        let (ping, _source) = make_ping().unwrap();
+        let wake = Wake {
+            ping: ping.clone(),
+            callbacks: WakeQueue::default(),
+        };
+        let timers = Timers {
+            queue: TimerQueue::default(),
+            ping: ping.clone(),
+            wake: wake.clone(),
+        };
+        let runs = Rc::new(RefCell::new(Vec::new()));
+        let register = |name: &'static str| {
+            let runs = runs.clone();
+            timers.wakeup(move || runs.borrow_mut().push(name))
+        };
+        let first = register("first");
+        let _second = register("second");
+
+        WakeHandle::from_ping(ping).wake();
+        first.wake();
+        first.wake();
+        for _ in 0..2 {
+            for callback in wake.woken_callbacks() {
+                callback();
+            }
+        }
+
+        assert_eq!(*runs.borrow(), ["first"]);
     }
 }

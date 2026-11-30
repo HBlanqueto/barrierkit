@@ -470,7 +470,7 @@ component tree, where `Timers::get()` panics.
 | `wakeup(f) -> WakeHandle` | Registers `f` until `invalidate()` on the handle it returns |
 
 `WakeHandle` is `Send`: another thread calls `wake()` to make the UI thread
-run every registered `wakeup` callback. Use it to show the result of
+run the `wakeup` callback of that handle. Use it to show the result of
 background work:
 
 ```rust

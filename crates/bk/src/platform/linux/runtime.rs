@@ -373,7 +373,7 @@ fn insert_ping(event_loop: &mut EventLoop<Runtime>, shell: &mut Runtime) -> Resu
     event_loop
         .handle()
         .insert_source(wake_source, move |_, _, shell: &mut Runtime| {
-            for callback in wake.live_callbacks() {
+            for callback in wake.woken_callbacks() {
                 callback();
             }
             shell.open_requested_window();

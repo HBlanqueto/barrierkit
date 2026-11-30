@@ -40,7 +40,7 @@ other than Malaysia.
 |---|---|---|
 | Wayland | The compositor sends events | Input, configure, frame callbacks |
 | Freya ping | A component changes state or asks for a redraw | Polls every surface, opens pending popups and windows, installs timers, requests frame callbacks |
-| Wake ping | A `WakeHandle`, a D-Bus menu or another thread wakes the app | Runs the wake callbacks and menu actions, then polls |
+| Wake ping | A `WakeHandle`, a D-Bus menu or another thread wakes the app | Runs the callbacks of the woken handles and the menu actions, then polls |
 | Appearance watch (inotify) | `appearance.domain` or `wallpaper.state` changes | Resolves the appearance again and redraws every surface; `load_appearance` and `load_dominant` parse a file once until its inode, modification time or length changes, and always parse one changed in the last second |
 | The same watch | Another `.domain` file changes in the config dir or in an app folder that `use_defaults` reads | Bumps the defaults revision when the app reads that file with `use_defaults`, or calls `use_watched`; the title bar reads `window.domain` |
 | Settings portal ping | `org.freedesktop.appearance` changes `color-scheme`, `contrast` or `reduced-motion`; not with the `shell` feature | Resolves the appearance again and redraws every surface |
