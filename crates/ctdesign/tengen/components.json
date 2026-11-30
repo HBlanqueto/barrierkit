@@ -218,6 +218,15 @@
       "fade": 10,
       "hover-ms": 200
     },
+    "tag-dots": {
+      "diameter": 10,
+      "step": 5,
+      "gap": 1,
+      "rim": 1,
+      "label-gap": 6,
+      "trailing-inset": 8,
+      "chevron-gap": 0
+    },
     "icon-picker": {
       "columns": 6,
       "cell": 44,

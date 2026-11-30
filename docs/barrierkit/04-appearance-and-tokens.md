@@ -1170,6 +1170,7 @@ are the colors measured with Reduce Transparency. `resolve` picks them for
 | `COMBO_BOX` | `ComboBoxMetrics` | `styles` |
 | `PATH_CONTROL` | `PathControlMetrics` | `styles` |
 | `ICON_PICKER` | `IconPickerMetrics` | `styles` |
+| `TAG_DOTS` | `TagDotsMetrics` | `adornments` |
 | `DATE_PICKER` | `DatePickerMetrics` | `styles` |
 | `IMAGE_WELL` | `ImageWellMetrics` | `styles` |
 | `LEVEL_INDICATOR`, `GAUGE` | `LevelIndicatorMetrics`, `GaugeMetrics` | `styles`; `indicator` reads the number of stars |

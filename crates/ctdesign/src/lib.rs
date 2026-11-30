@@ -968,6 +968,17 @@ pub struct PathControlMetrics {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TagDotsMetrics {
+    pub diameter: f32,
+    pub step: f32,
+    pub gap: f32,
+    pub rim: f32,
+    pub label_gap: f32,
+    pub trailing_inset: f32,
+    pub chevron_gap: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct IconPickerMetrics {
     pub columns: u32,
     pub cell: f32,

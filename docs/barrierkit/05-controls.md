@@ -885,6 +885,7 @@ style methods.
 |---|---|
 | `Badge::new(content)` | A 20 tall capsule, destructive red, with `content` in `CAPTION` |
 | `Divider::new()` | A hairline that fills the width; also in the prelude |
+| `TagDots::new(dots)` | Finder's tag dots: a `TAG_DOTS.diameter` (10) dot per `(fill, rim)` with a `TAG_DOTS.rim` (1) rim, each `TAG_DOTS.step` (5) right of the one before; the first is on top and cut out of the dots behind by `TAG_DOTS.gap` (1), measured on Finder 2026-11-30 |
 | `Avatar::new(initials)` | A 38 circle with the initials in `HEADLINE` |
 | `Avatar::named(name)` | The same, with the first letter of each of the first two words of `name`: `initials(name)` |
 | `Avatar::picture(path)` | Shows the image at `path` filling the circle, cropped in the center, instead of the initials |

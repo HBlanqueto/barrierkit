@@ -3,11 +3,12 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ctdesign::TABLE;
+use ctdesign::{Rgba, TABLE, TAG_DOTS};
 use freya_core::prelude::*;
 use ragnarok::CursorPoint;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 
+use crate::adornments::TagDots;
 use crate::animation::use_animated;
 use crate::context_menu::open_context_menu;
 use crate::elements::{Overrides, forward_key, forward_overrides};
@@ -31,6 +32,7 @@ pub struct TreeNode {
     pub expanded: bool,
     pub expandable: bool,
     pub children: Vec<TreeNode>,
+    pub tag_dots: Vec<(Rgba, Rgba)>,
 }
 
 impl TreeNode {
@@ -41,6 +43,7 @@ impl TreeNode {
             expanded: false,
             expandable: false,
             children: Vec::new(),
+            tag_dots: Vec::new(),
         }
     }
 
@@ -66,6 +69,12 @@ impl TreeNode {
 
     pub fn child(mut self, child: TreeNode) -> Self {
         self.children.push(child);
+        self
+    }
+
+    /// Finder's tag dots at the end of a `Browser` row, before its chevron (`TagDots`).
+    pub fn tag_dots(mut self, dots: Vec<(Rgba, Rgba)>) -> Self {
+        self.tag_dots = dots;
         self
     }
 }
@@ -597,6 +606,22 @@ impl Component for Browser {
                     )
                     .into_element()
                 });
+                // Finder's tag dots end the row a chevron's width in on a file too, so they line up with a folder's.
+                let dotted = !node.tag_dots.is_empty();
+                let trail = match dotted {
+                    true => Some(
+                        rect()
+                            .direction(Direction::Horizontal)
+                            .cross_align(Alignment::Center)
+                            .spacing(TAG_DOTS.chevron_gap)
+                            .child(TagDots::new(node.tag_dots.clone()))
+                            .child(trail.unwrap_or_else(|| {
+                                rect().width(Size::px(style.chevron_size)).into_element()
+                            }))
+                            .into_element(),
+                    ),
+                    false => trail,
+                };
                 let label = if chosen {
                     &style.selected_label
                 } else {
@@ -609,8 +634,13 @@ impl Component for Browser {
                         .icon
                         .as_ref()
                         .map_or(0.0, |_| style.icon_size + style.spacing)
-                    - if node.has_children() {
+                    - if node.has_children() || dotted {
                         style.chevron_size
+                    } else {
+                        0.0
+                    }
+                    - if dotted {
+                        TagDots::width(node.tag_dots.len()) + TAG_DOTS.chevron_gap
                     } else {
                         0.0
                     };

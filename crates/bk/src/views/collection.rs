@@ -11,8 +11,9 @@ use torin::prelude::{Alignment, Area as Frame, Content, Direction, Gaps, Positio
 
 /// The grid's tokens, for an app that lays items out on it (a free arrangement's Clean Up By).
 pub use ctdesign::COLLECTION;
-use ctdesign::{DRAG, FOCUS_RING, Font, HAIRLINE, SUBHEADLINE};
+use ctdesign::{DRAG, FOCUS_RING, Font, HAIRLINE, Rgba, SUBHEADLINE, TAG_DOTS};
 
+use crate::adornments::TagDots;
 use crate::context_menu::open_context_menu;
 use crate::drag::{DragPayload, DragPicture, DragTile, StartDrag};
 use crate::elements::{Overrides, forward_overrides};
@@ -43,6 +44,7 @@ pub(crate) type DropDestination = (
 pub struct CollectionView {
     label: Cow<'static, str>,
     items: Vec<(Element, Cow<'static, str>)>,
+    tag_dots: Vec<Vec<(Rgba, Rgba)>>,
     selection: Option<State<Vec<usize>>>,
     selection_frame: Option<Callback<Frame, ()>>,
     primary_action: Option<Callback<Vec<usize>, ()>>,
@@ -64,6 +66,7 @@ impl CollectionView {
         Self {
             label: label.into(),
             items: Vec::new(),
+            tag_dots: Vec::new(),
             selection: None,
             selection_frame: None,
             primary_action: None,
@@ -91,6 +94,12 @@ impl CollectionView {
 
     pub fn item(mut self, icon: impl IntoElement, name: impl Into<Cow<'static, str>>) -> Self {
         self.items.push((icon.into_element(), name.into()));
+        self
+    }
+
+    /// Each item's tag dots before its name, by index, as Finder's icon view draws them (`TagDots`).
+    pub fn tag_dots(mut self, dots: Vec<Vec<(Rgba, Rgba)>>) -> Self {
+        self.tag_dots = dots;
         self
     }
 
@@ -1004,6 +1013,7 @@ impl Component for CollectionView {
                 icon: icon.clone(),
                 frame: self.selection_frame.clone().filter(|_| lead == Some(index)),
                 name: name.clone(),
+                dots: self.tag_dots.get(index).cloned().unwrap_or_default(),
                 selected: is_selected || target == Some(index),
                 emphasized,
                 editor,
@@ -1417,6 +1427,7 @@ struct Tile {
     icon: Element,
     frame: Option<Callback<Frame, ()>>,
     name: Cow<'static, str>,
+    dots: Vec<(Rgba, Rgba)>,
     selected: bool,
     emphasized: bool,
     editor: Option<FieldEditor>,
@@ -1432,6 +1443,7 @@ impl PartialEq for Tile {
             &self.icon,
             self.frame.is_some(),
             &self.name,
+            &self.dots,
             self.selected,
             self.emphasized,
             &self.editor,
@@ -1440,6 +1452,7 @@ impl PartialEq for Tile {
             &other.icon,
             other.frame.is_some(),
             &other.name,
+            &other.dots,
             other.selected,
             other.emphasized,
             &other.editor,
@@ -1479,7 +1492,13 @@ impl Component for Tile {
         let font = style.font;
         let lines = name_lines(
             &self.name,
-            style.tile_width - 2.0 * style.label_padding_x,
+            style.tile_width
+                - 2.0 * style.label_padding_x
+                - if self.dots.is_empty() {
+                    0.0
+                } else {
+                    TagDots::width(self.dots.len()) + TAG_DOTS.label_gap
+                },
             COLLECTION.label_lines as usize,
             |text| measure_face(text, font),
         );
@@ -1534,26 +1553,46 @@ impl Component for Tile {
                         self.owner,
                     )
                     .into_element(),
-                None => rect()
-                    .direction(Direction::Vertical)
-                    .cross_align(Alignment::Center)
-                    .padding(Gaps::new(
-                        style.label_padding_y,
-                        style.label_padding_x,
-                        style.label_padding_y,
-                        style.label_padding_x,
-                    ))
-                    .corner_radius(label_radius)
-                    .painted(&paints, label_background)
-                    .on_mouse_down(pressed(self.on_down.clone()))
-                    .children(
-                        lines
-                            .into_iter()
-                            .map(|line| text(line, font, ink).into_element()),
-                    )
-                    .into_element(),
+                None => with_dots(
+                    &self.dots,
+                    rect()
+                        .direction(Direction::Vertical)
+                        .cross_align(Alignment::Center)
+                        .padding(Gaps::new(
+                            style.label_padding_y,
+                            style.label_padding_x,
+                            style.label_padding_y,
+                            style.label_padding_x,
+                        ))
+                        .corner_radius(label_radius)
+                        .painted(&paints, label_background)
+                        .on_mouse_down(pressed(self.on_down.clone()))
+                        .children(
+                            lines
+                                .into_iter()
+                                .map(|line| text(line, font, ink).into_element()),
+                        ),
+                    style.label_padding_y + (line - TAG_DOTS.diameter) / 2.0,
+                ),
             })
     }
+}
+
+// The label after Finder's tag dots, which sit `top` down, beside its first line.
+fn with_dots(dots: &[(Rgba, Rgba)], label: Rect, top: f32) -> Element {
+    if dots.is_empty() {
+        return label.into_element();
+    }
+    rect()
+        .direction(Direction::Horizontal)
+        .spacing(TAG_DOTS.label_gap)
+        .child(
+            rect()
+                .margin(Gaps::new(top, 0.0, 0.0, 0.0))
+                .child(TagDots::new(dots.to_vec())),
+        )
+        .child(label)
+        .into_element()
 }
 
 #[cfg(test)]

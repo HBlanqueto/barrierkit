@@ -1,4 +1,4 @@
-use ctdesign::{DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE};
+use ctdesign::{DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE, TAG_DOTS};
 use freya_animation::prelude::use_animation_transition;
 use freya_components::scrollviews::{
     ItemSize, ScrollController as Inner, VirtualItem, VirtualScrollView,
@@ -12,6 +12,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 
+use crate::adornments::TagDots;
 use crate::animation::{Clock, effective, transaction_at, with_animation};
 use crate::context_menu::{context_menu, open_context_menu};
 use crate::drag::{DragPayload, DragPicture, DragTile, StartDrag};
@@ -122,6 +123,7 @@ pub struct Table {
     pub(crate) offset: usize,
     pub(crate) scrolled_outside: bool,
     icons: Vec<Image>,
+    tag_dots: Vec<Vec<(Rgba, Rgba)>>,
     widths: Vec<Option<f32>>,
     min_widths: Vec<Option<f32>>,
     editing: Option<(usize, FieldEditor)>,
@@ -157,6 +159,7 @@ impl Table {
             offset: 0,
             scrolled_outside: false,
             icons: Vec::new(),
+            tag_dots: Vec::new(),
             widths: Vec::new(),
             min_widths: Vec::new(),
             editing: None,
@@ -224,6 +227,12 @@ impl Table {
 
     pub fn icons(mut self, icons: Vec<Image>) -> Self {
         self.icons = icons;
+        self
+    }
+
+    /// Each row's tag dots at the end of its first column, by row, as Finder's list view draws them (`TagDots`).
+    pub fn tag_dots(mut self, dots: Vec<Vec<(Rgba, Rgba)>>) -> Self {
+        self.tag_dots = dots;
         self
     }
 
@@ -753,6 +762,7 @@ impl Component for Table {
                 open_menu.clone(),
                 self.selection_frame.clone(),
             ),
+            self.tag_dots.clone(),
         );
         let motion = use_hook(|| {
             Rc::new(RefCell::new(RowMotion {
@@ -930,12 +940,20 @@ impl Component for Table {
                                 )
                             }
                             None => {
-                                let (symbols, _, _, gap, _, (middle, measured, disclosure, _, _)) =
-                                    icons;
+                                let (
+                                    symbols,
+                                    _,
+                                    _,
+                                    gap,
+                                    _,
+                                    (middle, measured, disclosure, _, _),
+                                    ..,
+                                ) = icons;
                                 let iconed = column == 0 && symbols.get(index).is_some();
                                 let fixed = 2.0 * padding_x
                                     + if position > 0 { *column_shift } else { 0.0 }
                                     + if iconed { TABLE.icon_box + gap } else { 0.0 }
+                                    + dots_room(&icons.6, index, column, padding_x)
                                     + (disclosure_lead(disclosure, index, column) - padding_x)
                                         .max(0.0);
                                 let room =
@@ -954,7 +972,7 @@ impl Component for Table {
                                 )
                             }
                         };
-                        let (symbols, inks, size, gap, editing, (_, _, disclosure, _, frame)) =
+                        let (symbols, inks, size, gap, editing, (_, _, disclosure, _, frame), ..) =
                             icons;
                         let title = match editing
                             .as_ref()
@@ -995,6 +1013,7 @@ impl Component for Table {
                                 .into_element(),
                             None => title,
                         };
+                        let content = dotted(content, &icons.6, index, column, padding_x);
                         let content = match disclosure.as_ref().filter(|_| column == 0) {
                             Some((rows, on_toggle)) => {
                                 let row = rows.get(index).copied().unwrap_or(DisclosureTableRow {
@@ -1754,6 +1773,50 @@ impl RowLayout {
             ),
         }
     }
+}
+
+// The first column's width its tag dots take: the dots, the gap before them and Finder's inset after them.
+fn dots_room(dots: &[Vec<(Rgba, Rgba)>], index: usize, column: usize, padding_x: f32) -> f32 {
+    match dots
+        .get(index)
+        .filter(|dots| column == 0 && !dots.is_empty())
+    {
+        Some(dots) => {
+            TagDots::width(dots.len())
+                + TAG_DOTS.label_gap
+                + (TAG_DOTS.trailing_inset - padding_x).max(0.0)
+        }
+        None => 0.0,
+    }
+}
+
+// The first column's content with its tag dots at the end, Finder's trailing inset from the column's edge.
+fn dotted(
+    content: Element,
+    dots: &[Vec<(Rgba, Rgba)>],
+    index: usize,
+    column: usize,
+    padding_x: f32,
+) -> Element {
+    let Some(dots) = dots
+        .get(index)
+        .filter(|dots| column == 0 && !dots.is_empty())
+    else {
+        return content;
+    };
+    let after = (TAG_DOTS.trailing_inset - padding_x).max(0.0);
+    rect()
+        .width(Size::fill())
+        .direction(Direction::Horizontal)
+        .cross_align(Alignment::Center)
+        .content(Content::flex())
+        .child(rect().width(Size::flex(1.0)).child(content))
+        .child(
+            rect()
+                .margin(Gaps::new(0.0, after, 0.0, TAG_DOTS.label_gap))
+                .child(TagDots::new(dots.clone())),
+        )
+        .into_element()
 }
 
 fn disclosure_lead(disclosure: &Option<Disclosure>, index: usize, column: usize) -> f32 {

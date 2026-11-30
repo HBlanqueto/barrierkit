@@ -913,6 +913,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctdesign::SpellingMetrics` | struct | — | — | — | Size of the misspelling dot | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::ComboBoxMetrics` | struct | — | — | — | Combo box button and chevron sizes | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::PathControlMetrics` | struct | — | — | — | Path control height, chevrons and icons | [4](04-appearance-and-tokens.md#control-metrics) |
+| `ctdesign::TagDotsMetrics`, `ctdesign::TAG_DOTS` | struct, constant | — | — | — | Finder's tag dots: diameter, step, cut-out gap and rim, and where views place them | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::IconPickerMetrics` | struct | — | — | — | Icon picker columns, cells, headings and the chosen circle | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::DatePickerSize` | struct | — | — | — | Field height and stepper of a date picker at one size | [4](04-appearance-and-tokens.md#control-metrics) |
 | `ctdesign::DatePickerMetrics` | struct | — | — | — | Calendar size, header, weekday row and radii | [4](04-appearance-and-tokens.md#control-metrics) |
@@ -1153,6 +1154,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 
 | BarrierKit | Kind | SwiftUI | AppKit | UIKit | What it is | Chapter |
 |---|---|---|---|---|---|---|
+| `adornments::TagDots` | struct | — | — | — | Finder's tag dots: overlapped dots, the first on top, each cut out of the ones behind | [5](05-controls.md#adornments) |
 | `adornments::Badge` | struct | `≈ .badge(_:)` | — | `UITabBarItem.badgeValue` | Red capsule counter | [5](05-controls.md#adornments) |
 | `adornments::Divider` | struct | `Divider` | `≈ NSBox` | — | Hairline separator filling the width | [5](05-controls.md#adornments) |
 | `adornments::Avatar` | struct | — | — | — | Circle with initials | [5](05-controls.md#adornments) |
@@ -1520,6 +1522,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::table::Table` | struct | `Table` | `NSTableView` | ≈ `UITableView` | Rows of text or views in sortable, resizable, hideable columns with multiple selection | [11](11-views.md#table) |
 | `views::table::Table::rows`, `selection`, `sort_order` | method | `Table(_:selection:sortOrder:)` | `NSTableView.selectedRowIndexes`, `sortDescriptors` | `UITableView.indexPathsForSelectedRows` | The text of the rows, the `State` of the selected rows, and the `State` of the sorted column, which a header click changes | [11](11-views.md#table) |
 | `views::table::Table::cell` | method | `TableColumn(_:content:)` | `NSTableView.viewFor(tableColumn:row:)` | ≈ `UITableView.cellForRow(at:)` | Draws the cell of a column as a view built from the row index | [11](11-views.md#views-in-rows-and-cells) |
+| `views::collection::CollectionView::tag_dots`, `views::table::Table::tag_dots`, `views::tree::TreeNode::tag_dots` | method | — | — | — | Finder's tag dots of each item: before an icon's name, at the end of a list row's first column, before a column row's chevron | [11](11-views.md#collectionview) |
 | `views::table::Table::icons` | method | `Label` in a `TableColumn` | `NSTableCellView.imageView` | `UITableViewCell.imageView` | One `Image` per row before the title of the first column: a symbol or a file's icon | [11](11-views.md#table) |
 | `views::table::Table::column_width` | method | `TableColumn.width(ideal:)` | `NSTableColumn.width` | — | The width a column starts with; the user may drag it | [11](11-views.md#table) |
 | `views::table::Table::column_min_width` | method | `TableColumn.width(min:)` | `NSTableColumn.minWidth` | — | The narrowest a shared column gets; below it the table scrolls sideways | [11](11-views.md#table) |

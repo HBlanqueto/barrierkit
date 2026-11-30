@@ -1,10 +1,14 @@
 use std::borrow::Cow;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 
+use ctdesign::{Rgba, TAG_DOTS};
 use freya_components::image_viewer::ImageViewer;
 use freya_core::prelude::*;
+use freya_engine::prelude::{BlendMode, Color4f, Paint, Point as SkPoint, SaveLayerRec};
 use torin::prelude::{Gaps, Size};
 
+use crate::canvas::{Canvas, CanvasContext};
 use crate::controls::{dimmed, shadowed};
 use crate::elements::{Overrides, forward_container, forward_overrides};
 use crate::environment::use_is_enabled;
@@ -197,5 +201,59 @@ impl Component for Link {
             );
         self.overrides
             .apply(interaction.focus_ring(dimmed(link, style.opacity), 0.0))
+    }
+}
+
+/// Finder's tag dots: one dot per `(fill, rim)`, the first leftmost and on top, each cut out of the dots behind it.
+#[derive(Clone, PartialEq)]
+pub struct TagDots(Vec<(Rgba, Rgba)>);
+
+impl TagDots {
+    pub fn new(dots: Vec<(Rgba, Rgba)>) -> Self {
+        Self(dots)
+    }
+
+    pub(crate) fn width(count: usize) -> f32 {
+        TAG_DOTS.diameter + TAG_DOTS.step * count.saturating_sub(1) as f32
+    }
+}
+
+impl Component for TagDots {
+    fn render(&self) -> impl IntoElement {
+        let dots = self.0.clone();
+        let mut hasher = DefaultHasher::new();
+        dots.iter()
+            .flat_map(|(fill, rim)| [fill.r, fill.g, fill.b, fill.a, rim.r, rim.g, rim.b, rim.a])
+            .for_each(|channel| channel.to_bits().hash(&mut hasher));
+        let width = Self::width(dots.len());
+        rect()
+            .width(Size::px(width))
+            .height(Size::px(TAG_DOTS.diameter))
+            .child(Canvas::new(
+                hasher.finish(),
+                move |context: &mut CanvasContext| {
+                    // The canvas is the dots' own box: every length follows its height, the diameter.
+                    let unit = context.height / TAG_DOTS.diameter;
+                    let radius = context.height / 2.0;
+                    context.canvas.save_layer(&SaveLayerRec::default());
+                    for (index, (fill, rim)) in dots.iter().enumerate().rev() {
+                        let center =
+                            SkPoint::new(radius + index as f32 * TAG_DOTS.step * unit, radius);
+                        let mut paint = Paint::default();
+                        paint.set_anti_alias(true);
+                        paint.set_blend_mode(BlendMode::Clear);
+                        context
+                            .canvas
+                            .draw_circle(center, radius + TAG_DOTS.gap * unit, &paint);
+                        paint.set_blend_mode(BlendMode::SrcOver);
+                        for (tone, inset) in [(rim, 0.0), (fill, TAG_DOTS.rim * unit)] {
+                            paint
+                                .set_color(Color4f::new(tone.r, tone.g, tone.b, tone.a).to_color());
+                            context.canvas.draw_circle(center, radius - inset, &paint);
+                        }
+                    }
+                    context.canvas.restore();
+                },
+            ))
     }
 }
