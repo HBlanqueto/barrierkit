@@ -327,6 +327,7 @@ struct with `Serialize`, `Deserialize` and `Default`, stored as TOML.
 | `load_defaults::<T>(app_id)`, `save_defaults(app_id, &value)` | `<app_id>.domain` in the app's settings folder |
 | `use_defaults::<T>(app_id)` | The same; returns a `Memo<T>` that reloads when the file changes |
 | `update_defaults::<T>(app_id, \|value\| ..)` | The same; loads the file, runs the closure on the value and saves it |
+| `set_default(app_id, key, &value)` | The same; saves one key and keeps the others, as a view that changes a setting it does not hold in `use_app_storage` |
 | `load_restoration::<T>(app_id)`, `save_restoration(app_id, &value)` | `<app_id>.state` in the app's state folder; `SettingsWindow` keeps its own state in `<app_id>.settings.state` beside it |
 | `read_toml::<T>(path)`, `write_toml(path, &value)` | Any path; the base of the others |
 | `use_watched(load)` | Runs `load` again when a settings file changes; returns a `Memo` |
@@ -341,7 +342,7 @@ struct with `Serialize`, `Deserialize` and `Default`, stored as TOML.
 - Reading a file that does not parse logs a warning, copies it to `<file>.bak`
   and gives `T::default()`.
 - Writing creates the folder (mode 0700), writes a temporary file beside the
-  file and renames it over the file. `update_defaults` and `use_app_storage`
+  file and renames it over the file. `update_defaults`, `set_default` and `use_app_storage`
   hold `<file>.lock` while they read and save, so two processes keep each
   other's keys.
 - Each app has its own folders, named by its `app_id`, like macOS's

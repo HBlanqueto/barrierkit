@@ -180,6 +180,11 @@ pub fn save_defaults<T: Serialize>(app_id: &str, value: &T) -> io::Result<()> {
     write_toml(&domain(app_id), value)
 }
 
+/// `UserDefaults.set(_:forKey:)`: saves `key` of the app's `<app_id>.domain`, keeping its other keys.
+pub fn set_default<T: Serialize>(app_id: &str, key: &str, value: &T) -> io::Result<()> {
+    store(&domain(app_id), key, value)
+}
+
 pub fn update_defaults<T: DeserializeOwned + Default + Serialize>(
     app_id: &str,
     change: impl FnOnce(&mut T),
