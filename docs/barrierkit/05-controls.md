@@ -498,7 +498,7 @@ Each takes in `new` the `State` of the chosen index and writes it when the user 
 - `IconPicker` is Finder's symbol grid in Customize Folder: each group is a 16 tall heading
   over rows of six 44 × 44 cells, 20 in from each side, with 10 before the next heading. The
   chosen image sits on a 38 accent circle with a ring 2 away. Indices run on from one group to
-  the next. The images are the app's, drawn as they are: a template image stays a template.
+  the next. The images are the app's: a template image takes the style's ink, other images keep their colors.
 
 ```rust
 let (tint, period, lights) = (use_state(|| 0), use_state(|| 1), use_state(|| 1));
@@ -527,7 +527,7 @@ are in [Styles and themes](../../crates/bk/src/styles/segmented_control.rs).
 options and the `label_position` of each label; `.tint(Tint)` sets its `fill`.
 `ColorWell` draws from a `ColorWellStyle` and `ChoiceCards` from a
 `ChoiceCardsStyle`, each with an `axis` and `wraps` for its swatches or cards.
-`IconPicker` draws from an [`IconPickerStyle`](../../crates/bk/src/styles/icon_picker.rs): columns, cells, headings and the chosen circle.
+`IconPicker` draws from an [`IconPickerStyle`](../../crates/bk/src/styles/icon_picker.rs): columns, cells, headings, the chosen circle and the ink of template images, the secondary label color and the on-accent color on the chosen circle, as Finder's symbols.
 The fields are in [Styles and themes](../../crates/bk/src/styles/radio_group.rs).
 `PopUpButton` draws from a [`PopUpButtonStyle`](../../crates/bk/src/styles/popup_button.rs):
 background, label, round indicator and chevron.

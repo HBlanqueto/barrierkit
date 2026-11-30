@@ -2,7 +2,7 @@ use ctdesign::{Font, HEADLINE, ICON_PICKER, SWITCH};
 
 use crate::styles::{ControlStyle, Role, ShapeStyle, StateValue};
 
-/// The images are content: no paint changes them.
+/// A template image takes `image`, or `selected_image` on the chosen circle; other images are content, unpainted.
 ///
 /// States: each cell is hovered, pressed, focused and disabled on its own.
 #[derive(Clone, Debug)]
@@ -25,6 +25,10 @@ pub struct IconPickerStyle {
     pub group_gap: f32,
     /// Tengen: `Accent`, the circle and ring of the chosen image, as Finder's Customize Folder.
     pub selection: StateValue<ShapeStyle>,
+    /// Tengen: `Role(SecondaryLabel)`, the ink of a template image, as Finder's symbols.
+    pub image: StateValue<ShapeStyle>,
+    /// Tengen: `Role(OnAccent)`, the ink of a template image on the chosen circle.
+    pub selected_image: StateValue<ShapeStyle>,
     /// Tengen: `Role(Label)`.
     pub heading: StateValue<ShapeStyle>,
     /// Tengen: `HEADLINE`.
@@ -45,6 +49,8 @@ impl ControlStyle for IconPickerStyle {
             heading_height: ICON_PICKER.heading,
             group_gap: ICON_PICKER.group_gap,
             selection: StateValue::new(ShapeStyle::Accent),
+            image: StateValue::new(ShapeStyle::Role(Role::SecondaryLabel)),
+            selected_image: StateValue::new(ShapeStyle::Role(Role::OnAccent)),
             heading: StateValue::new(ShapeStyle::Role(Role::Label)),
             heading_font: HEADLINE,
             disabled_opacity: SWITCH.disabled_opacity,

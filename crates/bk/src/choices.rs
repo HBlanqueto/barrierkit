@@ -771,7 +771,8 @@ impl Component for IconCell {
         let interaction = use_interaction();
         let disabled = use_disabled(self.disabled);
         let state = control_state(interaction, disabled);
-        let accent = Paints::current(state).color(style.selection.resolve(state));
+        let paints = Paints::current(state);
+        let accent = paints.color(style.selection.resolve(state));
         let size = style.selection_size;
         let gap = style.ring_gap;
         let selected = self.selected;
@@ -792,7 +793,17 @@ impl Component for IconCell {
                     accent,
                 ))
             })
-            .child(self.image.clone().size(style.image_size));
+            .child(
+                self.image.clone().size(style.image_size).color(
+                    paints.color(
+                        match selected {
+                            true => &style.selected_image,
+                            false => &style.image,
+                        }
+                        .resolve(state),
+                    ),
+                ),
+            );
         let cell = interaction
             .attach(rect(), enabled)
             .a11y_role(AccessibilityRole::RadioButton)
