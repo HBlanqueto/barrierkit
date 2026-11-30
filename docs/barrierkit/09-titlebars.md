@@ -404,9 +404,9 @@ Customize Toolbar… in that menu, or `titlebar::run_customization_palette()`
 Toolbar…), opens Finder's palette under the bar: each item with a
 `ToolbarItem::id(_)` (AppKit's `itemIdentifier`) is a cell with its label,
 dimmed while it is in the bar, then Space and Flexible Space; below them the
-default set drawn as a bar; then Show with the display mode, and OK. It is at
-most Finder's size, `TOOLBAR_PALETTE_SHEET_WIDTH` × `TOOLBAR_PALETTE_SHEET_HEIGHT`
-(1069 × 500), and its items scroll when the window is smaller.
+default set drawn as a bar; then Show with the display mode, and OK. It keeps
+Finder's size, `TOOLBAR_PALETTE_SHEET_WIDTH` × `TOOLBAR_PALETTE_SHEET_HEIGHT`
+(1069 × 500), centred under the bar and past a narrower window's edges.
 
 | Drag | Effect |
 |---|---|
@@ -423,11 +423,10 @@ item out of the default set, so it waits in the palette. The arrangement is
 kept with the display mode under the toolbar id.
 
 Finder's bar stays live under its palette, which a sheet would block, so the
-kit draws the palette inside the window: the window takes no other input, and
-on macOS it does not move from its bar while the palette is open. The palette
-lies beside the sidebar, because AppKit's sidebar keeps a drag that starts over
-it once the pointer leaves it. Its controls paint their own glass, since a
-chrome's glass lies under the chrome's ink.
+palette is a popup without a grab (`Popups`; an `xdg_popup` on Linux) placed
+under the bar: a drag that starts in it carries on over the bar in the window's
+points. The window takes no other input meanwhile, closes the palette on Return
+or Escape, and on macOS does not move from its bar.
 
 ## On macOS: window, full screen and top edge
 

@@ -33,18 +33,22 @@ use ctdesign::{
 use ctdesign::{
     DRAG, HAIRLINE, HEADLINE, SIDEBAR, SUBHEADLINE, TOOLBAR_ICON_AND_LABEL_HEIGHT,
     TOOLBAR_LABEL_GAP, TOOLBAR_PALETTE_CELL_HEIGHT, TOOLBAR_PALETTE_CELL_WIDTH,
-    TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH, TOOLBAR_PALETTE_IN_BAR_OPACITY, TOOLBAR_PALETTE_INSET,
+    TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH, TOOLBAR_PALETTE_IN_BAR_OPACITY,
     TOOLBAR_PALETTE_PADDING_TOP, TOOLBAR_PALETTE_PADDING_X, TOOLBAR_PALETTE_ROW_GAP,
     TOOLBAR_PALETTE_SHEET_HEIGHT, TOOLBAR_PALETTE_SHEET_WIDTH, TOOLBAR_PALETTE_SPACE,
     TOOLBAR_SEARCH_MIN_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH, TOOLBAR_SEARCH_SHARE,
     TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP,
 };
+use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Content, CursorPoint, Direction, Gaps, Position, Size};
 
 use crate::ProbeExt;
 use crate::app::DefaultsRevision;
-use crate::platform::{Bar, DecorationResponse, WindowControls, WindowStatus};
+use crate::platform::{
+    Bar, DecorationResponse, PopupAnchor, PopupGravity, PopupSpec, Popups, WindowControls,
+    WindowStatus,
+};
 use crate::style::{text_style, with_font};
 use crate::styles::{
     ControlState, Paints, Role, ShapeStyle, SidebarStyle, StateValue, Theme, TitlebarStyle,
@@ -995,11 +999,13 @@ struct CustomizationPalette {
     host: ToolbarHost,
     width: f32,
     height: f32,
+    // Its surface's top left in the bar's window.
+    origin: (f32, f32),
 }
 
 impl Component for CustomizationPalette {
     fn render(&self) -> impl IntoElement {
-        let host = self.host;
+        let (host, origin) = (self.host, self.origin);
         let index = |mode: ToolbarDisplayMode| {
             DISPLAY_MODES
                 .iter()
@@ -1038,7 +1044,7 @@ impl Component for CustomizationPalette {
                 })
                 .maybe(!in_bar, |el| {
                     el.on_pointer_down(move |event: Event<PointerEventData>| {
-                        host.press(Dragged::Palette(id), ghost.clone(), &event)
+                        host.press(Dragged::Palette(id), ghost.clone(), &event, origin)
                     })
                 })
                 .into_element()
@@ -1132,7 +1138,7 @@ impl Component for CustomizationPalette {
                     .cross_align(Alignment::Center)
                     .spacing(TOOLBAR_PALETTE_ROW_GAP)
                     .on_pointer_down(move |event: Event<PointerEventData>| {
-                        host.press(Dragged::DefaultSet, default_ghost.clone(), &event)
+                        host.press(Dragged::DefaultSet, default_ghost.clone(), &event, origin)
                     })
                     .child(with_font(label(), HEADLINE).text(self.title.clone()))
                     .child(
@@ -1209,8 +1215,9 @@ fn space_box(flexible: bool, ink: Color) -> Element {
         .into_element()
 }
 
-// The palette under the bar, inside the window: Finder's bar stays live under its palette, which a sheet would block.
-// It takes the window's pointer while a drag runs and draws the dragged item under it.
+// The palette is its own surface under the bar at Finder's size, past a narrower window's edges, as Finder's sheet; a
+// popup without a grab, since a sheet would block the bar, which stays live under Finder's palette. The window keeps
+// a veil over its content and draws the dragged item where the palette does not lie.
 #[derive(PartialEq)]
 struct CustomizationOverlay {
     toolbar: Vec<ToolbarContent>,
@@ -1222,9 +1229,6 @@ struct CustomizationOverlay {
 impl Component for CustomizationOverlay {
     fn render(&self) -> impl IntoElement {
         let (host, bar_height) = (self.host, self.bar_height);
-        // The palette lies in the bar's tree but draws as a sheet: Show and OK are no toolbar items.
-        crate::compact::use_toolbar_items(None);
-        crate::environment::use_provide_environment(ToolbarDisplayMode::IconOnly);
         // A drag on the bar moves an entry while the palette is open, not the window.
         let controls = use_hook(|| {
             let controls = WindowControls::get();
@@ -1233,36 +1237,31 @@ impl Component for CustomizationOverlay {
         });
         use_drop(move || controls.set_movable(true));
         let window = *Platform::get().current_window().root_size.read();
-        let sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
-        // AppKit's sidebar keeps a drag that starts over it once the pointer leaves it, so the palette lies beside it.
-        let sidebar = crate::sidebar::sidebar_control().map_or(0.0, |control| control.occupied());
-        let width =
-            TOOLBAR_PALETTE_SHEET_WIDTH.min(window.width - sidebar - 2.0 * TOOLBAR_PALETTE_INSET);
-        let ghost = host
-            .drag
-            .read()
-            .clone()
-            .filter(|drag| drag.started)
-            .map(|drag| {
-                rect()
-                    .position(
-                        Position::new_absolute()
-                            .left((drag.at.x - drag.grab.x) as f32)
-                            .top((drag.at.y - drag.grab.y) as f32 - bar_height),
-                    )
-                    .interactive(false)
-                    .child(drag.ghost)
-            });
-        let palette = CustomizationPalette {
-            toolbar: self.toolbar.clone(),
-            title: self.title.clone(),
-            host,
-            width: width - 2.0 * sheet.padding,
-            height: TOOLBAR_PALETTE_SHEET_HEIGHT
-                .min(window.height - bar_height - TOOLBAR_PALETTE_INSET)
-                .max(0.0)
-                - 2.0 * sheet.padding,
-        };
+        let content = (self.toolbar.clone(), self.title.clone());
+        let mut shared = use_hook(|| State::create_global(content.clone()));
+        shared.set_if_modified(content);
+        let origin = palette_origin(window.width, bar_height);
+        let mut placed = use_hook(|| State::create_global(origin));
+        let popups = use_hook(Popups::get);
+        let popup = use_hook({
+            let popups = popups.clone();
+            move || {
+                popups.open(
+                    palette_spec(window.width, bar_height),
+                    AppComponent::from(move || PalettePopup {
+                        shared,
+                        host,
+                        origin: placed,
+                    }),
+                )
+            }
+        });
+        if *placed.peek() != origin {
+            placed.set(origin);
+            popups.reposition(popup, palette_spec(window.width, bar_height));
+        }
+        use_drop(move || popups.close(popup));
+        let mut customizing = host.customizing;
         rect()
             .position(Position::new_global().top(bar_height).left(0.0))
             .width(Size::px(window.width))
@@ -1275,20 +1274,98 @@ impl Component for CustomizationOverlay {
                 host.drag_to(event.global_location(), bar_height)
             })
             .on_global_pointer_up(move |_| host.drop())
+            // The palette takes no keys without a grab: its window answers its OK.
+            .on_global_key_down(move |event: Event<KeyboardEventData>| {
+                if matches!(event.key, Key::Named(NamedKey::Enter | NamedKey::Escape)) {
+                    customizing.set(false);
+                }
+            })
             .child(crate::platform::backdrop::Declared::filled_layer())
+            .maybe_child(drag_ghost(host, (0.0, bar_height)))
+    }
+}
+
+#[derive(PartialEq)]
+struct PalettePopup {
+    shared: State<(Vec<ToolbarContent>, Cow<'static, str>)>,
+    host: ToolbarHost,
+    // The popup's top left in the bar's window, where a drag over the bar is measured.
+    origin: State<(f32, f32)>,
+}
+
+impl Component for PalettePopup {
+    fn render(&self) -> impl IntoElement {
+        let host = self.host;
+        let (toolbar, title) = self.shared.read().clone();
+        let origin = *self.origin.read();
+        let sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
+        let palette = CustomizationPalette {
+            toolbar,
+            title,
+            host,
+            width: TOOLBAR_PALETTE_SHEET_WIDTH - 2.0 * sheet.padding,
+            height: TOOLBAR_PALETTE_SHEET_HEIGHT - 2.0 * sheet.padding,
+            origin,
+        };
+        rect()
+            .expanded()
+            .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                let at = event.global_location();
+                let in_window =
+                    CursorPoint::new(at.x + f64::from(origin.0), at.y + f64::from(origin.1));
+                host.drag_to(in_window, origin.1)
+            })
+            .on_global_pointer_up(move |_| host.drop())
             .child(crate::environment::EnvironmentScope::new(
                 crate::glass::DrawnGlass(true),
-                rect()
-                    .width(Size::fill())
-                    .child(
-                        rect()
-                            .width(Size::fill())
-                            .padding(Gaps::new(0.0, 0.0, 0.0, sidebar))
-                            .cross_align(Alignment::Center)
-                            .child(crate::views::feedback::sheet_panel(palette, &sheet)),
-                    )
-                    .maybe_child(ghost),
+                crate::views::feedback::sheet_panel(palette, &sheet),
             ))
+            .maybe_child(drag_ghost(host, origin))
+    }
+}
+
+// The dragged item under the pointer, in a surface whose top left lies at `origin` in the bar's window.
+fn drag_ghost(host: ToolbarHost, origin: (f32, f32)) -> Option<Element> {
+    let drag = host.drag.read().clone().filter(|drag| drag.started)?;
+    let ghost = rect()
+        .position(
+            Position::new_absolute()
+                .left((drag.at.x - drag.grab.x) as f32 - origin.0)
+                .top((drag.at.y - drag.grab.y) as f32 - origin.1),
+        )
+        .interactive(false)
+        .child(drag.ghost);
+    Some(
+        crate::environment::EnvironmentScope::new(crate::glass::DrawnGlass(true), ghost)
+            .into_element(),
+    )
+}
+
+// The palette's top left in the bar's window: centred under the bar at Finder's size, past the window's edges when
+// the window is narrower, as Finder's sheet.
+fn palette_origin(window_width: f32, bar_height: f32) -> (f32, f32) {
+    (
+        (window_width - TOOLBAR_PALETTE_SHEET_WIDTH) / 2.0,
+        bar_height,
+    )
+}
+
+// xdg_positioner's terms for `palette_origin`: the top middle of the bar's bottom edge, the palette hanging below it.
+fn palette_spec(window_width: f32, bar_height: f32) -> PopupSpec {
+    PopupSpec {
+        anchor_rect: (
+            0,
+            bar_height.round() as i32,
+            window_width.round().max(1.0) as u32,
+            1,
+        ),
+        anchor: PopupAnchor::Top,
+        gravity: PopupGravity::Bottom,
+        size: (
+            TOOLBAR_PALETTE_SHEET_WIDTH as u32,
+            TOOLBAR_PALETTE_SHEET_HEIGHT as u32,
+        ),
+        ..PopupSpec::default()
     }
 }
 
@@ -1315,29 +1392,36 @@ fn editable(
                 _ => None,
             })?,
         };
-        let mut slots = host.slots;
         let ghost = ToolbarLook(capsule(&item)).into_element();
         let held = placeholder == Some(at);
-        let view = rect()
-            .on_sized(move |event: Event<SizedEventData>| {
-                let mut slots = slots.write();
-                if slots.len() <= at {
-                    slots.resize(at + 1, None);
-                }
-                slots[at] = Some((event.area.min_x(), event.area.max_x()));
-            })
-            .on_pointer_down(move |event: Event<PointerEventData>| {
-                event.stop_propagation();
-                host.press(Dragged::Bar(at), ghost.clone(), &event);
-            })
-            // The bar moves its window from a press on it; a press on an entry drags the entry.
-            .on_mouse_down(|event: Event<MouseEventData>| event.stop_propagation())
-            .maybe(held, |el| el.opacity(0.0))
-            .child(rect().interactive(false).child(item.view.clone()))
-            .into_element();
+        // The item's view or, where the bar lacks room, its collapsed form.
+        let entry = |view: &Element| {
+            let mut slots = host.slots;
+            let ghost = ghost.clone();
+            rect()
+                // A new index remounts the entry, so it reports where it sits for that index.
+                .key((at, id.clone()))
+                .on_sized(move |event: Event<SizedEventData>| {
+                    let mut slots = slots.write();
+                    if slots.len() <= at {
+                        slots.resize(at + 1, None);
+                    }
+                    slots[at] = Some((event.area.min_x(), event.area.max_x()));
+                })
+                .on_pointer_down(move |event: Event<PointerEventData>| {
+                    event.stop_propagation();
+                    host.press(Dragged::Bar(at), ghost.clone(), &event, (0.0, 0.0));
+                })
+                // The bar moves its window from a press on it; a press on an entry drags the entry.
+                .on_mouse_down(|event: Event<MouseEventData>| event.stop_propagation())
+                .maybe(held, |el| el.opacity(0.0))
+                .child(rect().interactive(false).child(view.clone()))
+                .into_element()
+        };
         Some(ToolbarContent::Item(ToolbarItem {
             bare_button: item.bare_button && !held,
-            ..item.with_view(view)
+            collapsed: item.collapsed.as_ref().map(entry),
+            ..item.clone().with_view(entry(&item.view))
         }))
     });
     fixed.chain(entries).collect()
@@ -1382,6 +1466,8 @@ struct ToolbarDrag {
     started: bool,
     // The drop index while the pointer is over the bar.
     over: Option<usize>,
+    // The other bar entries' edges as the press found them: the bar parting under the drag does not move a drop.
+    slots: Vec<(f32, f32)>,
 }
 
 impl ToolbarDrag {
@@ -1433,17 +1519,38 @@ impl ToolbarHost {
         }
     }
 
-    fn press(self, dragged: Dragged, ghost: Element, event: &Event<PointerEventData>) {
+    // `origin` is the pressed surface's top left in the bar's window.
+    fn press(
+        self,
+        dragged: Dragged,
+        ghost: Element,
+        event: &Event<PointerEventData>,
+        origin: (f32, f32),
+    ) {
         if event.is_primary() {
+            let at = event.global_location();
+            let at = CursorPoint::new(at.x + f64::from(origin.0), at.y + f64::from(origin.1));
+            let shown = self.arranged().len();
+            let slots = self
+                .slots
+                .peek()
+                .iter()
+                .take(shown)
+                .enumerate()
+                .filter(|(index, _)| dragged != Dragged::Bar(*index))
+                // An entry the bar does not show, in its overflow menu, lies past any pointer.
+                .map(|(_, slot)| slot.unwrap_or((f32::INFINITY, f32::INFINITY)))
+                .collect();
             let mut drag = self.drag;
             drag.set(Some(ToolbarDrag {
                 dragged,
                 ghost,
-                from: event.global_location(),
-                at: event.global_location(),
+                from: at,
+                at,
                 grab: event.element_location(),
                 started: false,
                 over: None,
+                slots,
             }));
         }
     }
@@ -1456,17 +1563,10 @@ impl ToolbarHost {
         if !current.started && (at - current.from).length() as f32 <= DRAG.threshold {
             return;
         }
-        let (shown, placeholder) = self.shown_for(&current);
-        let others: Vec<_> = self.slots.peek()[..shown.len().min(self.slots.peek().len())]
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| Some(*index) != placeholder)
-            .filter_map(|(_, slot)| *slot)
-            .collect();
         current.started = true;
         current.at = at;
-        current.over =
-            (at.y >= 0.0 && (at.y as f32) < bar_height).then(|| drop_index(&others, at.x as f32));
+        current.over = (at.y >= 0.0 && (at.y as f32) < bar_height)
+            .then(|| drop_index(&current.slots, at.x as f32));
         drag.set(Some(current));
     }
 
@@ -2405,6 +2505,22 @@ mod tests {
     }
 
     #[test]
+    fn the_palette_keeps_finders_size_under_the_bar_past_a_narrow_window() {
+        for (width, left) in [(1100.0, 15.5), (700.0, -184.5), (1400.0, 165.5)] {
+            assert_eq!(palette_origin(width, 52.0), (left, 52.0));
+            let spec = palette_spec(width, 52.0);
+            assert_eq!(spec.size, (1069, 500));
+            assert!(!spec.grab);
+            // xdg_positioner: the anchor's top middle, the palette centred below it.
+            let (x, y, w, _) = spec.anchor_rect;
+            assert_eq!(
+                (x as f32 + w as f32 / 2.0 - 1069.0 / 2.0, y as f32),
+                (left, 52.0)
+            );
+        }
+    }
+
+    #[test]
     fn a_drop_lands_after_each_entry_whose_middle_is_left_of_the_pointer() {
         let slots = [(0.0, 40.0), (50.0, 90.0), (100.0, 140.0)];
         assert_eq!(drop_index(&slots, -5.0), 0);
@@ -2413,6 +2529,8 @@ mod tests {
         assert_eq!(drop_index(&slots, 71.0), 2);
         assert_eq!(drop_index(&slots, 500.0), 3);
         assert_eq!(drop_index(&[], 10.0), 0);
+        let overflowed = (f32::INFINITY, f32::INFINITY);
+        assert_eq!(drop_index(&[(0.0, 40.0), overflowed], 500.0), 1);
     }
 
     #[test]
