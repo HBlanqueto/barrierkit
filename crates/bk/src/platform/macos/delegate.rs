@@ -5,7 +5,7 @@ use objc2_app_kit::{NSApplication, NSApplicationDelegate, NSApplicationTerminate
 use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
 
 use crate::document::{OpenedUrl, deliver_open, first_edited};
-use crate::platform::macos::{drop_runtime, with_runtime};
+use crate::platform::macos::{drop_runtime, reopen, with_runtime};
 
 define_class!(
     // The app answers Finder, `open` and Cmd-Q here.
@@ -28,6 +28,12 @@ define_class!(
                 runtime.poll_all();
                 runtime.redraw_all();
             });
+        }
+
+        // With no window left, the Dock icon opens one, as Finder's; a minimized window is AppKit's to bring back.
+        #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+        fn should_handle_reopen(&self, _: &NSApplication, visible: bool) -> bool {
+            visible || !reopen()
         }
 
         #[unsafe(method(applicationWillTerminate:))]

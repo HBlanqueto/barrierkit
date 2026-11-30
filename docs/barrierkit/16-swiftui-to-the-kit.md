@@ -200,7 +200,7 @@ The hooks are in `freya-core` 0.5.3, `src/lifecycle/` and `src/hooks/`.
 | a `Binding` type, `$model.field` | none; pass the `State` ([State and bindings](#state-and-bindings)) |
 | a command sent to the focused view (the responder chain) | none; every handler of the window gets the id |
 | `windowShouldClose` | `use_document` vetoes the close of an edited window and asks "Save changes?" ([8](08-windows.md#documents-and-file-dialogs)); any other close request closes the window at once, except a sheet's |
-| `applicationShouldTerminate`, `NSApp.terminate` | none to call; the last window closing ends the process. The Quit command (`QUIT`) closes every window ([13](13-app.md#quit)); Cmd-Q on macOS asks for the first edited document first |
+| `applicationShouldTerminate`, `NSApp.terminate` | none to call; the last window closing ends the process on Linux, and on macOS the app keeps running as SwiftUI's ([13](13-app.md#quit)). The Quit command (`QUIT`) closes every window ([13](13-app.md#quit)); Cmd-Q on macOS asks for the first edited document first |
 | `.onOpenURL`, `application(_:open:)` | `.on_open_url(\|OpenedUrl\| ..)` on macOS; none on Linux |
 
 The full audit of Swift syntax against the kit, with probes, is in

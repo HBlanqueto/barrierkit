@@ -563,6 +563,14 @@ pub fn run_window(app: impl Into<AppComponent>, options: WindowOptions) -> Resul
     super::sys::run_window(app.into(), options)
 }
 
+pub(crate) fn run_application(
+    app_id: &str,
+    window: impl Fn() -> (WindowOptions, AppComponent) + 'static,
+) -> Result<(), RunError> {
+    crate::app::record_app_id(app_id);
+    super::sys::run_application(Box::new(window))
+}
+
 pub(crate) fn run_service(
     app_id: &str,
     window: impl Fn() -> (WindowOptions, AppComponent) + 'static,

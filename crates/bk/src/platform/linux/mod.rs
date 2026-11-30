@@ -83,4 +83,4 @@ pub(crate) fn system_symbol(
 #[cfg(feature = "a11y")]
 pub(super) use atspi::Bridge;
 pub(crate) use system::appearance;
-pub(super) use window::{run_service, run_window};
+pub(super) use window::{run_application, run_service, run_window};

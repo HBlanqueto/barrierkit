@@ -15,8 +15,9 @@ use objc2_foundation::{NSBundle, NSData, NSObject, NSObjectProtocol, NSSize, NSS
 use super::symbol::symbol_image;
 use super::with_runtime;
 use crate::app::{
-    ABOUT, BRING_ALL_TO_FRONT, HELP, MERGE_ALL_WINDOWS, MINIMIZE, MOVE_TAB_TO_NEW_WINDOW, QUIT,
-    SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR, ZOOM,
+    ABOUT, BRING_ALL_TO_FRONT, HELP, MERGE_ALL_WINDOWS, MINIMIZE, MOVE_TAB_TO_NEW_WINDOW,
+    NEW_WINDOW, QUIT, SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN,
+    TOGGLE_TAB_BAR, ZOOM,
 };
 use crate::main_menu::{Menu, MenuHandle, field_edit_key};
 use crate::menu::{CheckState, MenuIcon, MenuItem, normalize_separators, shortcut_keys};
@@ -611,6 +612,10 @@ pub(super) fn forget(window: u64) {
         if installed.shown.as_ref().map(|shown| shown.owner) == Some(window) {
             match installed.handles.keys().min().copied() {
                 Some(next) => show_in(installed, next),
+                None if crate::platform::macos::stays_open() => {
+                    keep_only(&installed.main, NEW_WINDOW.id);
+                    installed.shown = None;
+                }
                 None => {
                     apply(installed, &installed.main, 1, &[]);
                     installed.shown = None;
@@ -618,6 +623,24 @@ pub(super) fn forget(window: u64) {
             }
         }
     });
+}
+
+// With no window, the kit's items have no one to act for but New Window, which opens one; AppKit's keep working.
+fn keep_only(menu: &NSMenu, id: &str) {
+    for item in (0..menu.numberOfItems()).filter_map(|index| menu.itemAtIndex(index)) {
+        if let Some(submenu) = item.submenu() {
+            keep_only(&submenu, id);
+        } else if item.target().is_some() && represented(&item).as_deref() != Some(id) {
+            item.setTag(0);
+            item.setEnabled(false);
+        }
+    }
+}
+
+fn represented(item: &NSMenuItem) -> Option<String> {
+    item.representedObject()
+        .and_then(|object| object.downcast::<NSString>().ok())
+        .map(|id| id.to_string())
 }
 
 impl MenuHandle {
@@ -680,6 +703,9 @@ fn field_serves(id: &str, owner: Option<u64>) -> bool {
 
 pub(super) fn fire(id: &str, owner: Option<u64>) {
     let Some(owner) = shown_owner(owner) else {
+        if id == NEW_WINDOW.id {
+            crate::platform::macos::reopen();
+        }
         return;
     };
     let actions = with_runtime(|runtime| {

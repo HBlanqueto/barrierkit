@@ -109,7 +109,7 @@ in.
 
 | Command | Effect |
 |---|---|
-| `close()` | Closes the window. The process ends when the last main window closes |
+| `close()` | Closes the window. The last main window ends the process on Linux; on macOS the app keeps running ([13](13-app.md#quit)) |
 | `minimize()` | Minimizes it |
 | `toggle_maximize()` | Maximizes or restores it |
 | `toggle_fullscreen()` | Enters or leaves full screen |

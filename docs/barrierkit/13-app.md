@@ -245,6 +245,13 @@ has unsaved changes, `QUIT` closes only that window, which asks first; the user
 quits again after answering ([8](08-windows.md#documents-and-file-dialogs)).
 The kit has no function that quits.
 
+When the last main window closes, an `Application` on Linux ends: without a
+menu bar there is nothing left to reach it. On macOS it keeps running, as a
+SwiftUI `WindowGroup` app and the Finder do. Its menu bar then serves only New
+Window, which opens the first window again, as the Dock icon does; AppKit's own
+items (About, Hide, Quit) keep working. An app started with `run_window`, without
+scenes, ends with its window on both systems.
+
 ## Menu bar menu
 
 `MainMenu` is the window's menu bar menu: a list of `Menu`, each with a title

@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use crate::app::commands::Commands;
 use crate::app::windows::{MAIN_WINDOW, Scene, Scenes, WindowGroup};
 use crate::platform::{
-    RunError, WindowOptions, app_name, open_utility_window, run_service, run_window,
+    RunError, WindowOptions, app_name, open_utility_window, run_application, run_service,
 };
 use crate::styles::Theme;
 
@@ -70,10 +70,7 @@ impl Application {
         let (scenes, launch) = self.launch()?;
         match crate::app::service_requests() {
             Some(requests) => run_service(&id, move || scenes.window(launch, None), requests),
-            None => {
-                let (options, root) = scenes.window(launch, None);
-                run_window(root, options)
-            }
+            None => run_application(&id, move || scenes.window(launch, None)),
         }
     }
 

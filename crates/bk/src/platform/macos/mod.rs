@@ -166,9 +166,12 @@ use blur::Pocket;
 use popups::PopupState;
 use view::{BarView, ChromeView, ContentView, Glass, HostScroll, Toplevel, WindowDelegate};
 
+type WindowFactory = Box<dyn Fn() -> (WindowOptions, AppComponent)>;
+
 thread_local! {
     static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
     static LOOP: RefCell<Option<EventLoop<'static, ()>>> = const { RefCell::new(None) };
+    static REOPEN: RefCell<Option<WindowFactory>> = const { RefCell::new(None) };
 }
 
 // Callbacks of AppKit reach the runner through this cell. A call made while it is borrowed (a window the runner is
@@ -1525,7 +1528,7 @@ impl Runtime {
         self.windows.retain(|window| window.id != id);
         menu::forget(id);
         self.statuses.retain(|(owner, _)| *owner != id);
-        if !self.windows.iter().any(|window| window.main) {
+        if !self.windows.iter().any(|window| window.main) && !stays_open() {
             stop(self.mtm);
         }
     }
@@ -2107,11 +2110,39 @@ fn serve_loop(event_loop: EventLoop<'static, ()>) -> Result<(), RunError> {
 
 // macOS has no D-Bus activation: Launch Services starts an app with its window.
 pub(super) fn run_service(
-    window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
+    window: WindowFactory,
     _requests: std::sync::Arc<std::sync::Mutex<crate::app::Requests>>,
 ) -> Result<(), RunError> {
+    run_application(window)
+}
+
+// An app of scenes stays open without windows, as a SwiftUI WindowGroup app on macOS; the Dock icon and New Window
+// open its first window again (13-app.md#quit).
+pub(super) fn run_application(window: WindowFactory) -> Result<(), RunError> {
     let (options, app) = window();
+    REOPEN.with(|slot| *slot.borrow_mut() = Some(window));
     run_window(app, options)
+}
+
+pub(super) fn stays_open() -> bool {
+    REOPEN.with(|slot| slot.borrow().is_some())
+}
+
+/// Opens the app's first window again when no main window is left; false when one is or the app cannot.
+pub(super) fn reopen() -> bool {
+    let windowless = with_runtime(|runtime| !runtime.windows.iter().any(|window| window.main));
+    let Some((options, app)) = REOPEN
+        .with(|slot| slot.borrow().as_ref().map(|window| window()))
+        .filter(|_| windowless == Some(true))
+    else {
+        return false;
+    };
+    with_runtime(|runtime| {
+        runtime.create_window(app, options, None, None);
+        runtime.poll_all();
+        runtime.redraw_all();
+    })
+    .is_some()
 }
 
 pub(super) fn run_window(app: AppComponent, options: WindowOptions) -> Result<(), RunError> {

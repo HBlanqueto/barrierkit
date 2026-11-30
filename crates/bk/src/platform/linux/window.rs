@@ -137,6 +137,14 @@ pub(crate) struct Service {
     opened: Option<ObjectId>,
 }
 
+// Without a menu bar to reach it, a Linux app ends with its last window (13-app.md#quit).
+pub(crate) fn run_application(
+    window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
+) -> Result<(), RunError> {
+    let (options, app) = window();
+    run_window(app, options)
+}
+
 pub(crate) fn run_service(
     window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
     requests: Arc<Mutex<Requests>>,
