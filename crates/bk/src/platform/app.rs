@@ -535,6 +535,12 @@ impl AppInstance {
             match request.action {
                 accesskit::Action::Focus => {}
                 accesskit::Action::Click => pressed = true,
+                accesskit::Action::SetValue => {
+                    if let Some(accesskit::ActionData::Value(text)) = request.data {
+                        crate::accessibility::set_value(request.target_node, text.into());
+                    }
+                    continue;
+                }
                 _ => continue,
             }
             self.requested_focus = Some(AccessibilityFocusStrategy::Node(request.target_node));

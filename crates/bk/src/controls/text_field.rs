@@ -254,6 +254,7 @@ impl Component for TextField {
     fn render(&self) -> impl IntoElement {
         let style: TextFieldStyle = resolve(&self.style);
         let field = use_hook(AccessibilityId::new_unique);
+        crate::accessibility::use_settable_value(field, self.value);
         let (state, _, mut hovered) = use_field_state(field, self.disabled);
         let disabled = state.disabled;
         let paints = Paints::current(state);
@@ -455,6 +456,7 @@ impl Component for SearchField {
         let gap = style.icon_gap;
         let height = style.height;
         let a11y_id = use_hook(|| self.a11y_id.unwrap_or_else(AccessibilityId::new_unique));
+        crate::accessibility::use_settable_value(a11y_id, self.value);
         let (state, focus, mut hovered) = use_field_state(a11y_id, self.disabled);
         let disabled = state.disabled;
         let paints = Paints::current(state);

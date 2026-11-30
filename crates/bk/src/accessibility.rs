@@ -1,11 +1,11 @@
-#[cfg(feature = "a11y")]
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::BitOr;
 
-use accesskit::{Node, Role};
 #[cfg(feature = "a11y")]
-use accesskit::{NodeId, TreeUpdate};
-use freya_core::prelude::AccessibilityExt;
+use accesskit::{Action, TreeUpdate};
+use accesskit::{Node, NodeId, Role};
+use freya_core::prelude::{AccessibilityExt, State, use_drop, use_hook};
 
 // Freya rewrites a node's label from its text when the tree is built, so what a view asked for travels in the
 // node's class name until `resolve_marks` applies it to the finished tree.
@@ -208,6 +208,27 @@ pub(crate) fn merge(control: &mut Node, modifiers: &Node) {
     }
 }
 
+thread_local! {
+    // The value of each text field, by its input node, so an assistive app can set what it holds.
+    static FIELD_VALUES: RefCell<HashMap<NodeId, State<String>>> = RefCell::new(HashMap::new());
+}
+
+/// Lets assistive apps set the text of the field whose input node is `input`, as AppKit's `setAccessibilityValue:`.
+pub(crate) fn use_settable_value(input: NodeId, value: State<String>) {
+    use_hook(move || FIELD_VALUES.with(|fields| fields.borrow_mut().insert(input, value)));
+    use_drop(move || {
+        FIELD_VALUES.with(|fields| fields.borrow_mut().remove(&input));
+    });
+}
+
+/// Sets the text of the field whose input node is `input`; false when no field has that node.
+#[cfg(feature = "a11y")]
+pub(crate) fn set_value(input: NodeId, text: String) -> bool {
+    use freya_core::prelude::WritableUtils;
+    let value = FIELD_VALUES.with(|fields| fields.borrow().get(&input).copied());
+    value.map(|mut value| value.set(text)).is_some()
+}
+
 pub(crate) fn mark_field(node: &mut Node, placeholder: &str, filled: bool) {
     mark(node, |marks| {
         marks.field = Some((filled, placeholder.to_owned()))
@@ -260,6 +281,7 @@ fn name_the_input(node: &mut Node, name: String, (filled, placeholder): (bool, S
     if !placeholder.is_empty() {
         node.set_placeholder(placeholder);
     }
+    node.add_action(Action::SetValue);
     node.set_children(Vec::new());
 }
 
@@ -375,5 +397,37 @@ fn collect_descendants(
             texts.push(text.to_owned());
         }
         collect_descendants(update, positions, *child, descendants, texts);
+    }
+}
+
+#[cfg(all(test, feature = "a11y"))]
+mod tests {
+    use std::cell::RefCell;
+
+    use freya_testing::{TestingRunner, prelude::*};
+    use torin::prelude::Size2D;
+
+    use crate::prelude::*;
+
+    const INPUT: AccessibilityId = AccessibilityId(4242);
+
+    thread_local! {
+        static SHOWN: RefCell<String> = const { RefCell::new(String::new()) };
+    }
+
+    fn field() -> impl IntoElement {
+        let value = use_state(|| "draft".to_owned());
+        SHOWN.with(|shown| shown.replace(value.read().clone()));
+        SearchField::new(value, "Name").a11y_id(INPUT)
+    }
+
+    #[test]
+    fn an_assistive_app_sets_the_text_of_a_field_by_its_input_node() {
+        let (mut window, _) = TestingRunner::new(field, Size2D::new(300.0, 100.0), |_| {}, 1.0);
+        window.sync_and_update();
+        assert!(super::set_value(INPUT, "renamed".to_owned()));
+        assert!(!super::set_value(AccessibilityId(4243), "lost".to_owned()));
+        window.sync_and_update();
+        assert_eq!(SHOWN.with(|shown| shown.borrow().clone()), "renamed");
     }
 }
