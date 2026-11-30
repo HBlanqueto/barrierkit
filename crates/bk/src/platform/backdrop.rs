@@ -12,7 +12,7 @@ use freya_core::node_id::NodeId;
 use freya_core::prelude::Color;
 use freya_core::tree::{DiffModifies, Tree};
 use freya_engine::prelude::{Canvas, FontCollection, FontMgr};
-use torin::prelude::{Area, Point2D, Position, Size, Size2D};
+use torin::prelude::{Area, Gaps, Point2D, Position, Size, Size2D};
 
 use crate::modifiers::VerticalEdge;
 
@@ -104,14 +104,22 @@ impl Declared {
     }
 
     // SwiftUI's bar over a scroll view's edge: an even blur behind the whole bar that stops sharp at its inner side, as Finder's toolbar and path bar (measured 2026-11-27).
-    pub(crate) fn hard_edge(edge: VerticalEdge, depth: f32) -> Element {
+    // The leaf runs `trailing` past its holder by its own margin: the holder must stay the bar, whose subtree is the chrome drawn above the edge.
+    pub(crate) fn hard_edge(edge: VerticalEdge, depth: f32, trailing: f32) -> Element {
         Self::scroll_edge(
             match edge {
                 VerticalEdge::Top => Edge::Top,
                 VerticalEdge::Bottom => Edge::Bottom,
             },
             ScrollEdgeEffectStyle::Hard,
-            crate::glass::layout(Size::fill(), Size::px(depth), Position::new_absolute()),
+            torin::node::Node {
+                width: Size::fill(),
+                height: Size::px(depth),
+                position: Position::new_absolute(),
+                margin: Gaps::new(0.0, -trailing, 0.0, 0.0),
+                ..Default::default()
+            }
+            .into(),
         )
     }
 

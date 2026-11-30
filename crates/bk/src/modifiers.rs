@@ -340,20 +340,20 @@ impl Component for SafeAreaBar {
             VerticalEdge::Top => Position::new_absolute().top(outer.top).left(0.0),
             VerticalEdge::Bottom => Position::new_absolute().bottom(outer.bottom).left(0.0),
         };
-        // The bar sizes itself from its content, so the edge takes the height it measured.
-        let backdrop = if crate::glass::composed_by_compositor() {
-            crate::platform::backdrop::Declared::hard_edge(self.edge, measured)
-        } else {
-            bar_fill(measured)
-        };
         // The outermost top bar's band runs over the inspector to the window's edge, one color, as Finder's toolbar over its preview pane.
         let trailing = overhang
             .filter(|_| outer.top == 0.0)
             .map_or(0.0, |overhang| *overhang.trailing.read());
-        let backdrop = rect()
-            .width(Size::fill())
-            .margin(Gaps::new(0.0, -trailing, 0.0, 0.0))
-            .child(backdrop);
+        // The bar sizes itself from its content, so the edge takes the height it measured.
+        let backdrop = if crate::glass::composed_by_compositor() {
+            crate::platform::backdrop::Declared::hard_edge(self.edge, measured, trailing)
+        } else {
+            rect()
+                .width(Size::fill())
+                .margin(Gaps::new(0.0, -trailing, 0.0, 0.0))
+                .child(bar_fill(measured))
+                .into_element()
+        };
         rect()
             .width(Size::fill())
             .height(Size::fill())
@@ -382,4 +382,48 @@ fn bar_fill(height: f32) -> Element {
     let paints = Paints::current(ControlState::default());
     let tint = paints.color(style.tint.resolve(ControlState::default()));
     crate::glass::solid(height, Rgba { a: 1.0, ..tint })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::any::Any;
+
+    use freya_testing::{TestingRunner, prelude::*};
+    use torin::prelude::Size2D;
+
+    use crate::platform::backdrop::{BackdropSupport, Declared};
+    use crate::prelude::*;
+
+    fn window() -> impl IntoElement {
+        use_hook(|| provide_root_context(BackdropSupport(true)));
+        let scrolled = rect()
+            .expanded()
+            .child(
+                ScrollView::new()
+                    .expanded()
+                    .child(rect().width(Size::fill()).height(Size::px(2000.0))),
+            )
+            .safe_area_bar(VerticalEdge::Top, Text::new("Title"));
+        rect()
+            .expanded()
+            .child(scrolled)
+            .safe_area_bar(VerticalEdge::Bottom, Text::new("Path"))
+    }
+
+    // The platform draws above an edge only the subtree of the edge's parent: a bar outside it blurs under the edge.
+    #[test]
+    fn each_bar_shares_the_parent_of_its_scroll_edge_so_it_draws_above_the_edge() {
+        let (mut window, _) = TestingRunner::new(window, Size2D::new(600.0, 400.0), |_| {}, 1.0);
+        window.sync_and_update();
+        let holders = window.find_many(|node, _| {
+            let edge = node.children().iter().any(|child| {
+                (child.element().as_ref() as &dyn Any)
+                    .downcast_ref::<Declared>()
+                    .is_some()
+            });
+            edge.then(|| node.children().len())
+        });
+        assert_eq!(holders.len(), 2, "one edge per bar: {holders:?}");
+        assert!(holders.iter().all(|&children| children > 1), "{holders:?}");
+    }
 }
