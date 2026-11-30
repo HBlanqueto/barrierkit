@@ -28,7 +28,7 @@ use freya_engine::prelude::{
     FontMgr, FontStyle, Paragraph, ParagraphBuilder, ParagraphStyle, Slant, TextStyle, Width, svg,
 };
 use ragnarok::CursorPoint;
-use torin::prelude::{Alignment, Direction, Gaps, Size};
+use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 
 const SUBMENU_INTENT_DELAY: Duration = Duration::from_millis(ctdesign::MENU_SUBMENU_INTENT_MS);
 const SCROLL_TICK: Duration = Duration::from_millis(ctdesign::MENU_SCROLL_TICK_MS);
@@ -631,4 +631,9 @@ fn scroll_tick(
             max_scroll,
         );
     });
+}
+
+/// `NSMenu.popUp(positioning:at:in:)`: opens `items` below `control`, a frame in the window, and sends the chosen id.
+pub fn pop_up(items: Vec<MenuItem>, control: Area, on_activate: impl Into<Callback<String, ()>>) {
+    crate::buttons::open_menu_below(items, control, Some(on_activate.into()));
 }

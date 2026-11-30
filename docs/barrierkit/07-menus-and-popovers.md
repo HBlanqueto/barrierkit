@@ -375,6 +375,7 @@ is an `NSPopover` ([`Popover`](#popover)).
 
 | Function | What it does |
 |---|---|
+| `pop_up(items, control, on_activate)` | Opens `items` below `control` (a frame in the window, as a control's `on_sized` gives it) and sends the chosen id, as `NSMenu.popUp(positioning:at:in:)`. Call it from a component or a side effect, not from a menu bar action, which runs outside Freya |
 | `normalize_separators(&mut items)` | Removes leading, trailing and repeated separators, also in submenus |
 | `measure_text(text, size)` | Width in pixels of `text` in the system sans font at `size` |
 | `measure_text_weight(text, size, weight)` | The same with a `FontWeight` |
