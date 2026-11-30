@@ -220,7 +220,8 @@ FontPicker::new(font)
 ## Token field
 
 `token_field::TokenField::new(State<Vec<String>>, placeholder)` keeps tags as capsules before a
-text input, like `NSTokenField`. `.width(Size)` sets its width (default fill).
+text input, like `NSTokenField`. `.width(Size)` sets its width (default fill). With no tokens
+the input spans the field, so the whole placeholder shows.
 
 | Input | Effect |
 |---|---|

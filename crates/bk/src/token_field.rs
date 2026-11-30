@@ -130,9 +130,10 @@ impl Component for TokenField {
         use_focus_target(input_id);
         let state = ControlState::default();
         let margin_y = (style.height - style.font.line_height as f32) / 2.0;
+        let empty = tokens.read().is_empty();
         let input = input(
             draft,
-            if tokens.read().is_empty() {
+            if empty {
                 self.placeholder.clone()
             } else {
                 "".into()
@@ -147,7 +148,11 @@ impl Component for TokenField {
             CornerRadius::new_all(0.0),
             Gaps::new(margin_y, 0.0, margin_y, 0.0),
         )
-        .width(Size::px(style.input_width))
+        .width(if empty {
+            Size::fill()
+        } else {
+            Size::px(style.input_width)
+        })
         .a11y_id(input_id)
         .on_pre_key_down(move |event: Event<KeyboardEventData>| {
             let empty = draft.peek().is_empty();
