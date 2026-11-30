@@ -221,6 +221,13 @@ pub(crate) fn use_settable_value(input: NodeId, value: State<String>) {
     });
 }
 
+/// Whether an assistive press on `target` confirms a text field, as Return does: AccessKit has no `AXConfirm`, so a press
+/// on the field that already has the focus stands for it; the first press focuses the field.
+#[cfg(feature = "a11y")]
+pub(crate) fn confirms(target: NodeId, focused: NodeId) -> bool {
+    target == focused && FIELD_VALUES.with(|fields| fields.borrow().contains_key(&target))
+}
+
 /// Sets the text of the field whose input node is `input`; false when no field has that node.
 #[cfg(feature = "a11y")]
 pub(crate) fn set_value(input: NodeId, text: String) -> bool {
@@ -282,6 +289,8 @@ fn name_the_input(node: &mut Node, name: String, (filled, placeholder): (bool, S
         node.set_placeholder(placeholder);
     }
     node.add_action(Action::SetValue);
+    // The press that confirms a focused field (`confirms`); a `TextView` has no press of its own to show it.
+    node.add_action(Action::Click);
     node.set_children(Vec::new());
 }
 
@@ -331,8 +340,13 @@ pub(crate) fn resolve_marks(update: &mut TreeUpdate) -> bool {
         };
         let marks = Marks::of(&update.nodes[position].1);
         update.nodes[position].1.clear_class_name();
+        // A field marks the view that wraps its input, or the input itself (`TextView`).
+        let input = match is_text_input(&update.nodes[position].1) {
+            true => Some(position),
+            false => first_text_input(update, &positions, id),
+        };
         if let Some(field) = marks.field
-            && let Some(input) = first_text_input(update, &positions, id)
+            && let Some(input) = input
         {
             fold(update, &positions, &mut folded, input);
             let name = marks.label.clone().unwrap_or_else(|| field.1.clone());
@@ -447,5 +461,38 @@ mod tests {
         assert!(!super::set_value(AccessibilityId(4243), "lost".to_owned()));
         window.sync_and_update();
         assert_eq!(SHOWN.with(|shown| shown.borrow().clone()), "renamed");
+    }
+
+    #[test]
+    fn a_press_confirms_only_the_field_that_has_the_focus() {
+        let (mut window, _) = TestingRunner::new(field, Size2D::new(300.0, 100.0), |_| {}, 1.0);
+        window.sync_and_update();
+        assert!(super::confirms(INPUT, INPUT));
+        assert!(!super::confirms(INPUT, AccessibilityId(4243)));
+        assert!(!super::confirms(
+            AccessibilityId(4243),
+            AccessibilityId(4243)
+        ));
+    }
+
+    #[test]
+    fn a_text_input_marked_as_a_field_takes_its_text_as_a_settable_value() {
+        let (root, input) = (accesskit::NodeId(1), accesskit::NodeId(2));
+        let mut editor = accesskit::Node::new(accesskit::Role::MultilineTextInput);
+        editor.set_label("nota.txt");
+        super::mark_field(&mut editor, "", true);
+        let mut window = accesskit::Node::new(accesskit::Role::Window);
+        window.set_children(vec![input]);
+        let mut update = accesskit::TreeUpdate {
+            nodes: vec![(root, window), (input, editor)],
+            tree: Some(accesskit::TreeInfo::new(root)),
+            tree_id: accesskit::TreeId::ROOT,
+            focus: input,
+        };
+        super::resolve_marks(&mut update);
+        let (_, editor) = &update.nodes[1];
+        assert_eq!(editor.value(), Some("nota.txt"));
+        assert!(editor.supports_action(accesskit::Action::SetValue));
+        assert!(editor.supports_action(accesskit::Action::Click));
     }
 }

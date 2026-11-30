@@ -310,6 +310,9 @@ impl Component for TextView {
             .width(self.width.clone())
             .height(self.height.clone())
             .child(paragraph);
+        let filled = !self.value.read().is_empty();
+        let root =
+            root.a11y_builder(move |node| crate::accessibility::mark_field(node, "", filled));
         self.overrides.apply(root)
     }
 }

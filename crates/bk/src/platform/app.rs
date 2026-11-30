@@ -523,6 +523,19 @@ impl AppInstance {
                 }
                 continue;
             }
+            if request.action == accesskit::Action::Click
+                && crate::accessibility::confirms(
+                    request.target_node,
+                    self.accessibility.focused_id,
+                )
+            {
+                self.press(
+                    Key::Named(freya_core::prelude::NamedKey::Enter),
+                    Code::Enter,
+                    Modifiers::empty(),
+                );
+                continue;
+            }
             self.accessibility
                 .handle_action(request, &mut self.tree, &self.events_sender);
         }
