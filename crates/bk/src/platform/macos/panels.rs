@@ -233,3 +233,45 @@ pub async fn open_uri(uri: &str, _ask: bool) {
 pub async fn open_file(path: PathBuf, ask: bool) {
     open_uri(&crate::portal::file_uri(&path), ask).await;
 }
+
+/// macOS has no print portal: LaunchServices opens the file in its default app with the print event, as Finder's
+/// File ▸ Print does (`LSOpenFromURLSpec` with `kLSLaunchAndPrint`); the app shows its own print dialog.
+pub async fn print_file(path: PathBuf, _title: String) {
+    let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+    let items = NSArray::from_retained_slice(&[url]);
+    let spec = LaunchUrlSpec {
+        app: std::ptr::null(),
+        items: Retained::as_ptr(&items).cast(),
+        pass_through: std::ptr::null(),
+        flags: LAUNCH_DEFAULTS | LAUNCH_AND_PRINT,
+        context: std::ptr::null_mut(),
+    };
+    // SAFETY: the spec matches LSLaunchURLSpec (LSOpenDeprecated.h); the array of URLs lives through the call, which
+    // copies what it keeps, and a null app means each item's default app.
+    let status = unsafe { LSOpenFromURLSpec(&spec, std::ptr::null_mut()) };
+    if status != 0 {
+        tracing::warn!(
+            status,
+            "BarrierKit: LaunchServices could not print the file"
+        );
+    }
+}
+
+// LSLaunchURLSpec and its flags (LSOpenDeprecated.h); deprecated, yet the only way to send the print event without
+// Apple Events permission.
+#[repr(C)]
+struct LaunchUrlSpec {
+    app: *const std::ffi::c_void,
+    items: *const std::ffi::c_void,
+    pass_through: *const std::ffi::c_void,
+    flags: u32,
+    context: *mut std::ffi::c_void,
+}
+const LAUNCH_DEFAULTS: u32 = 0x0000_0001;
+const LAUNCH_AND_PRINT: u32 = 0x0000_0002;
+
+#[link(name = "CoreServices", kind = "framework")]
+unsafe extern "C" {
+    fn LSOpenFromURLSpec(spec: *const LaunchUrlSpec, launched: *mut *const std::ffi::c_void)
+    -> i32;
+}

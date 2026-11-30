@@ -258,7 +258,7 @@ its display, driven by a `CADisplayLink` that pauses when nothing is due
 | Mouse, scroll, keyboard (Command acts as Ctrl and Control as Super, as the menu draws them), cursors | |
 | The menu bar from the key window's `MainMenu`, after the standard app menu (bundle name, Settings…, Services): Command key equivalents for the Ctrl shortcuts, checkmarks, disabled items, patched when the menu changes. A key that edits a focused text field goes to the field, not to the menu; so does an Edit item. Window and Help are AppKit's `windowsMenu` and `helpMenu`, and the window items are AppKit's own ([13](13-app.md#standard-menus)) | Palettes, search fields, icons and badges of a menu item; `Header` is a disabled item; the About panel of a bundled app (not run) |
 | Live resize, scale from `backingScaleFactor` (not run at 2x yet), close, quit with Command+Q | |
-| `portal::open_files`, `save_file`, `open_uri`, `open_file` and `compose_email` as `NSOpenPanel`, `NSSavePanel`, `NSWorkspace` and `NSSharingService` (`platform/macos/panels.rs`) | |
+| `portal::open_files`, `save_file`, `open_uri`, `open_file`, `compose_email` and `print_file` as `NSOpenPanel`, `NSSavePanel`, `NSWorkspace`, `NSSharingService` and LaunchServices' print event (`platform/macos/panels.rs`) | |
 | `secrets::Secrets` as the login Keychain, generic passwords (`platform/macos/keychain.rs`) | |
 | `launch` as a lock and a socket in `$TMPDIR`; a second run activates the first (`platform/macos/instance.rs`) | `ActivateAction`, files to open |
 | `WindowOptions::status_item` as an `NSStatusItem` with the items as its menu (`platform/macos/status.rs`) | A status item that changes after the window opens |

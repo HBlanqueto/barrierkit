@@ -68,6 +68,46 @@ pub async fn open_file(path: PathBuf, ask: bool) {
     }
 }
 
+/// `org.freedesktop.portal.Print`: the desktop's print dialog (`PreparePrint`), then the file's descriptor goes to the
+/// printer chosen there (`Print`); Cancel prints nothing.
+pub async fn print_file(path: PathBuf, title: String) {
+    let result = async {
+        let file =
+            std::fs::File::open(&path).map_err(|error| zbus::Error::Failure(error.to_string()))?;
+        let connection = crate::platform::linux::session_bus::connection().await?;
+        let print = portal(&connection, "org.freedesktop.portal.Print").await?;
+        let (token, responses) = subscribe(&connection).await?;
+        let empty: HashMap<&str, Value> = HashMap::new();
+        let options = HashMap::from([("handle_token", Value::from(token.as_str()))]);
+        let _: OwnedObjectPath = print
+            .call(
+                "PreparePrint",
+                &("", title.as_str(), &empty, &empty, options),
+            )
+            .await?;
+        let Some(chosen) = answer(responses)
+            .await?
+            .and_then(|results| u32::try_from(results.get("token")?.clone()).ok())
+        else {
+            return zbus::Result::Ok(());
+        };
+        let (token, responses) = subscribe(&connection).await?;
+        let options = HashMap::from([
+            ("handle_token", Value::from(token.as_str())),
+            ("token", Value::from(chosen)),
+        ]);
+        let fd = zbus::zvariant::Fd::from(&file);
+        let _: OwnedObjectPath = print
+            .call("Print", &("", title.as_str(), fd, options))
+            .await?;
+        answer(responses).await.map(|_| ())
+    }
+    .await;
+    if let Err(error) = result {
+        tracing::warn!(%error, "BarrierKit: the print portal failed");
+    }
+}
+
 /// `org.freedesktop.portal.Email.ComposeEmail`: a new message in the user's mail app with `paths` attached.
 pub async fn compose_email(paths: Vec<PathBuf>) {
     let result = async {

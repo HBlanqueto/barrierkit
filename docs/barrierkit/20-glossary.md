@@ -1750,6 +1750,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `portal::activation_token` | fn | — | ≈ `NSWorkspace.OpenConfiguration.activates` | — | Async xdg-activation token from the latest key press or click, for an app this app launches; `None` on macOS and without xdg-activation | [13](13-app.md#portals) |
 | `portal::open_uri` | fn | `OpenURLAction` | `NSWorkspace.open(_:)` | `UIApplication.open(_:options:completionHandler:)` | Opens a URI in its default app through the portal | [13](13-app.md#portals) |
 | `portal::open_file` | fn | — | `NSWorkspace.open(_:)` | — | Opens a local file in its default app, or in the one the user picks from the desktop's chooser, through the portal | [13](13-app.md#portals) |
+| `portal::print_file` | fn | — | `LSOpenFromURLSpec` (`kLSLaunchAndPrint`) | — | Prints a local file after the desktop's print dialog, through the portal; on macOS its default app prints it | [13](13-app.md#portals) |
 | `portal::notify` | fn | — | ≈ `UNUserNotificationCenter` | ≈ `UNUserNotificationCenter` | Sends a notification through the notification portal | [13](13-app.md#portals) |
 | `portal::compose_email` | fn | — | `NSSharingService` (`composeEmail`) | `MFMailComposeViewController` | Opens a new message in the user's mail app with files attached, through the Email portal | [13](13-app.md#portals) |
 | `portal::file_uri` | fn | — | ≈ `URL.init(fileURLWithPath:)` | — | `ctappearance::file_uri`: a path as a percent-encoded `file://` URI | [13](13-app.md#portals) |
