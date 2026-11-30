@@ -843,7 +843,9 @@ the divider does not move. A drag changes only the two panes beside the
 divider, and neither goes below `SPLIT_PANES.pane_min` (60 px). Dividers are
 `SPLIT_PANES.divider` (1 px) thick, the thin divider of `NSSplitView` and the
 one of `HSplitView` and `VSplitView`; the pointer grabs them over
-`SPLIT_PANES.grab` (5 px).
+`SPLIT_PANES.grab` (5 px). A divider takes the accent while the pointer is over
+it or drags it, and a double click gives the two panes beside it equal shares,
+through `on_ratios`.
 
 ## Text view
 

@@ -1,5 +1,7 @@
 use crate::elements::{Overrides, forward_overrides};
-use crate::styles::{ControlState, Paints, SplitPanesStyle, Theme, resolve};
+use crate::styles::{
+    ControlState, Paints, ShapeStyle, SplitPanesStyle, StateValue, Theme, resolve,
+};
 use ctdesign::SPLIT_PANES;
 use freya_core::prelude::*;
 use std::borrow::Cow;
@@ -55,7 +57,6 @@ forward_overrides!(SplitPanes);
 impl Component for SplitPanes {
     fn render(&self) -> impl IntoElement {
         let style: SplitPanesStyle = resolve(&self.style);
-        let paints = Paints::current(ControlState::default());
         let mut length = use_state(|| 0.0f32);
         let direction = self.direction;
         let horizontal = direction == Direction::Horizontal;
@@ -82,13 +83,20 @@ impl Component for SplitPanes {
             })
             .children(self.panes.iter().enumerate().flat_map(|(index, pane)| {
                 let on_ratios = self.on_ratios.clone();
+                let on_center = self.on_ratios.clone();
                 let divider_width = style.divider_width;
                 let divider = (index > 0).then(|| {
+                    let pair = ratios.clone();
                     Divider {
                         direction,
                         ratios: ratios.clone(),
                         thickness: divider_width,
-                        fill: paints.fill(&style.divider),
+                        paint: style.divider.clone(),
+                        on_center: Callback::new(move |()| {
+                            if let Some(on_center) = &on_center {
+                                on_center.call(centered(&pair, index - 1));
+                            }
+                        }),
                         on_drag: Callback::new(move |(ratios, delta): (Vec<f32>, f32)| {
                             let free = *length.peek() - divider_width * (count - 1) as f32;
                             if let (Some(on_ratios), true) = (&on_ratios, free > 0.0) {
@@ -110,6 +118,15 @@ impl Component for SplitPanes {
     }
 }
 
+/// The two panes beside `divider` with half their room each, as a double click on the divider leaves them.
+fn centered(ratios: &[f32], divider: usize) -> Vec<f32> {
+    let half = (ratios[divider] + ratios[divider + 1]) / 2.0;
+    let mut next = ratios.to_vec();
+    next[divider] = half;
+    next[divider + 1] = half;
+    next
+}
+
 fn dragged(ratios: &[f32], divider: usize, delta: f32, free: f32) -> Vec<f32> {
     let total: f32 = ratios.iter().sum();
     let pair = ratios[divider] + ratios[divider + 1];
@@ -127,13 +144,16 @@ struct Divider {
     direction: Direction,
     ratios: Vec<f32>,
     thickness: f32,
-    fill: Fill,
+    paint: StateValue<ShapeStyle>,
+    on_center: Callback<(), ()>,
     on_drag: Callback<(Vec<f32>, f32), ()>,
 }
 
 impl Component for Divider {
     fn render(&self) -> impl IntoElement {
         let mut grabbed = use_state(|| None::<(f32, Vec<f32>)>);
+        let mut hovered = use_state(|| false);
+        let on_center = self.on_center.clone();
         let horizontal = self.direction == Direction::Horizontal;
         let ratios = self.ratios.clone();
         let on_drag = self.on_drag.clone();
@@ -143,7 +163,12 @@ impl Component for Divider {
         } else {
             CursorIcon::RowResize
         };
-        let line = rect().background(self.fill.clone());
+        let state = ControlState {
+            hovered: *hovered.read(),
+            pressed: grabbed.read().is_some(),
+            ..ControlState::default()
+        };
+        let line = rect().background(Paints::current(state).fill(&self.paint));
         let thickness = Size::px(self.thickness);
         let line = if horizontal {
             line.width(thickness).height(Size::fill())
@@ -154,11 +179,14 @@ impl Component for Divider {
         let grab = rect()
             .a11y_role(AccessibilityRole::Splitter)
             .cursor(icon)
+            .on_pointer_enter(move |_| hovered.set(true))
+            .on_pointer_leave(move |_| hovered.set(false))
             .on_mouse_down(move |event: Event<MouseEventData>| {
-                grabbed.set(Some((
-                    along(event.data().global_location.to_tuple()),
-                    ratios.clone(),
-                )));
+                let location = event.data().global_location;
+                if EventsCombos::<()>::pressed(location).is_double() {
+                    return on_center.call(());
+                }
+                grabbed.set(Some((along(location.to_tuple()), ratios.clone())));
             })
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
                 let Some((from, ratios)) = grabbed.peek().clone() else {
@@ -184,5 +212,18 @@ impl Component for Divider {
                 .width(Size::fill())
         };
         line.layer(1).child(grab)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_double_click_halves_the_room_of_the_two_panes_beside_the_divider() {
+        let next = centered(&[0.2, 0.5, 0.3], 0);
+        assert!((next[0] - 0.35).abs() < 1e-6);
+        assert_eq!((next[0], next[2]), (next[1], 0.3));
+        assert_eq!(centered(&[0.7, 0.3], 0), vec![0.5, 0.5]);
     }
 }
