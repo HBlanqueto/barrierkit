@@ -1641,6 +1641,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | BarrierKit | Kind | SwiftUI | AppKit | UIKit | What it is | Chapter |
 |---|---|---|---|---|---|---|
 | `app::Application` | struct | `App` | `NSApplication` | `UIApplication` | The app; its reverse-DNS id (≈ `CFBundleIdentifier`) is the `app_id`, the settings folder and the saved window size. `.window`, `.scene`, `.options`, `.commands`, `.run` | [2](02-first-app.md#what-application-does-for-you) |
+| `testing::TestWindow` | struct | — | — | ≈ `XCUIApplication` | With the `testing` feature: an `Application`'s first window in Freya's test runner; `perform(action)` sends it a menu action, `runner` is the `TestingRunner` | [18](18-platform.md#a-window-in-a-test) |
 | `app::Scene` | struct | `Scene` | — | `UIScene` | A declared scene, what `Application::scene` takes; `WindowGroup`, `Window` and `Settings` convert into it | [8](08-windows.md#scenes) |
 | `app::WindowGroup` | struct | `WindowGroup` | — | `UIWindowScene` | Windows that share their content, one per `open`; `for_value` gives one per value | [8](08-windows.md#scenes) |
 | `app::Window` | struct | `Window` | `NSWindow` | `UIWindow` | One window with an id; opening it again fronts it | [8](08-windows.md#scenes) |

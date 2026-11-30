@@ -140,6 +140,8 @@ pub mod focus;
 pub mod prelude;
 
 pub mod app;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub mod views;
 

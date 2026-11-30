@@ -13,9 +13,11 @@ a11y = ["dep:accesskit_unix", "dep:accesskit_macos"]
 charts = []
 shell = []
 tracy = ["dep:tracing-tracy"]
+testing = ["dep:freya-testing"]
 
 [dependencies]
 freya-core.workspace = true
+freya-testing = { workspace = true, optional = true }
 freya-components.workspace = true
 freya-edit.workspace = true
 freya-animation.workspace = true

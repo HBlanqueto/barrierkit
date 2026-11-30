@@ -16,6 +16,12 @@ impl Clipboard {
         Self { system: false }
     }
 
+    // Linux's primary selection wakes its runner through the ping; macOS's board needs none.
+    #[cfg(feature = "testing")]
+    pub(crate) fn new(_: crate::platform::calloop::ping::Ping) -> Self {
+        Self::primary()
+    }
+
     pub(crate) fn provider(&self) -> Box<dyn ClipboardProvider> {
         match ClipboardContext::new() {
             Ok(context) if self.system => Box::new(context),

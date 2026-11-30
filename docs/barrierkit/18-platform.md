@@ -296,6 +296,18 @@ The window and its popups take the system's light or dark, live ([The system's l
 3. It waits up to ten seconds for a window of that process on the screen (the CoreGraphics window list, no permission needed), then waits `SMOKE_SECONDS`.
 4. It fails the recipe when no window appeared, when the process exited, or when the window went away; otherwise it ends the process.
 
+### A window in a test
+
+**Goal:** catch a crash of a whole window, such as a hook-order panic or a missing context, in `cargo test`, without a screen.
+**Reader:** an app or kit author who writes tests.
+**Input:** `bk` with the `testing` feature, as a dev-dependency: the app's `bk` line again under `[dev-dependencies]`, with `features = ["testing"]`.
+**Output:** a `testing::TestWindow`, whose `runner` is Freya's `TestingRunner`.
+
+1. `TestWindow::new(app, size)` opens the `Application`'s first window in the test runner and lays it out once.
+2. It gives the window what this runner gives a real one: its `WindowControls`, its `Timers` and its menu actions. No system window backs it, so window commands go nowhere and no timer fires.
+3. `perform(action)` sends a menu action to every `use_menu_action` of the window, as its menu bar or a shortcut would, and updates it; `runner` clicks, types and reads the layout.
+4. `./dev.sh check` builds the kit with the feature and runs its test.
+
 ### Appearance matrix on macOS
 
 **Goal:** know how far each surface is from SwiftUI or AppKit in light and dark, with blur and with Reduce Transparency on.

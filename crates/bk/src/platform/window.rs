@@ -326,6 +326,33 @@ impl WindowControls {
         }
     }
 
+    /// The controls and timers of a window no system window backs, for a test runner: what they ask goes nowhere, and
+    /// no timer fires.
+    #[cfg(feature = "testing")]
+    pub(crate) fn detached(options: &WindowOptions) -> (Self, super::Timers) {
+        let (ping, source) =
+            super::calloop::ping::make_ping().expect("a test window gets a pipe for its ping");
+        // Nothing reads the ping in a test; its reading end stays open so a write never fails.
+        std::mem::forget(source);
+        let timers = super::Timers {
+            queue: Default::default(),
+            ping: ping.clone(),
+            wake: super::timer::Wake {
+                ping: ping.clone(),
+                callbacks: Default::default(),
+            },
+        };
+        let controls = Self::new(
+            options,
+            DecorationResponse::Client,
+            false,
+            ObjectId::null(),
+            ping.clone(),
+            Clipboard::new(ping),
+        );
+        (controls, timers)
+    }
+
     pub fn traffic_lights_shown(&self) -> bool {
         let status = *self.status.read();
         match status.decoration {
