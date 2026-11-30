@@ -364,6 +364,7 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.sort_order(State<Option<SortOrder>>)` | Shows the arrow on the sorted column; a click on a header writes the [`SortOrder`](#sortorder) the user asks for |
 | `.selection(State<Vec<usize>>)` | The selected rows; a click writes them. Without it rows do not select |
 | `.icons(Vec<Image>)` | One image per row, drawn before the title of the first column at the style's `icon_size`: an icon cell. A symbol takes the row's ink; a file's icon (`Image::data`) keeps its colors |
+| `.tag_dots(dots)` | Each row's [`TagDots`](05-controls.md#adornments), by row, at the end of the first column, `TAG_DOTS.trailing_inset` (8) from its edge, as Finder's list view; the title truncates before them |
 | `.column_width(column, width)` | The width `column` starts with, like `TableColumn.width(ideal:)`; the user may drag it. Columns without one share the rest |
 | `.column_min_width(column, width)` | The narrowest a column without a width gets, like `TableColumn.width(min:)`: below the columns' sum the table keeps their widths and scrolls sideways, as Finder's list view keeps its Name column at 192 (measured 2026-11-30) |
 | `.disclosure_rows(Vec<DisclosureTableRow>, \|row\| ..)` | A hierarchical table, as SwiftUI's `DisclosureTableRow` and Finder's list view: each row's `level` indents the first column by `TABLE.disclosure_indent` (15), and a row with `expanded: Some(..)` gets a chevron in a `TABLE.disclosure_width` (16) box; a press calls the closure with the row and whether Option was held, which opens or closes every folder inside too, as `NSOutlineView`; the app inserts or removes the children, which slide out from under the row, last child first, along Core Animation's ease-in-out over `TABLE.disclosure_open_ms` (240) and back along its ease-out over `TABLE.disclosure_close_ms` (200), as Finder's list view (measured 2026-11-27) |
@@ -580,6 +581,7 @@ CollectionView::new("Documents")
 |---|---|
 | `CollectionView::new(label)` | An empty grid; `label` names it for accessibility |
 | `.item(icon, name)` | A tile with a `COLLECTION.icon` (64) icon area and the name under it |
+| `.tag_dots(dots)` | Each item's [`TagDots`](05-controls.md#adornments), by index, `TAG_DOTS.label_gap` (6) before its name and beside its first line, as Finder's icon view; the name wraps in the width left |
 | `.selection(State<Vec<usize>>)` | The selected items; a click writes them. Without it items do not select |
 | `.on_selection_frame(\|frame\| ..)` | Gets the last selected item's icon frame, in window points, each time it is laid out: when the selection reaches it, when it scrolls and when the window resizes. A popover then points at the icon, as Finder's Customize Folder does, after a keyboard selection too |
 | `.primary_action(\|items: Vec<usize>\| ..)` | Runs on a double click of an item, with the selection, or that item alone without `.selection`; SwiftUI's `primaryAction`, without Return |
@@ -691,7 +693,7 @@ fields are in [Styles and themes](../../crates/bk/src/styles/collection_view.rs)
 ### `TreeNode`
 
 `TreeNode::new(title).icon(Image).expanded(bool).expandable(bool).child(TreeNode)`: one node of
-a tree. `.expandable(true)` gives a node its chevron and its column before its
+a tree. `.tag_dots(dots)` ends a `Browser` row with its [`TagDots`](05-controls.md#adornments), right before the chevron's box, which centers its glyph, or before a chevron's width on a file, as Finder's column view. `.expandable(true)` gives a node its chevron and its column before its
 children are known, as `outlineView(_:isItemExpandable:)`. Its fields `title`, `icon`, `expanded`, `expandable` and `children` are public. A
 node with `expanded(true)` starts open. A path is the list of child indices
 from the root: `[0, 1]` is the second child of the first node.
@@ -993,9 +995,11 @@ Alert::new("Forget this network?", "You will have to type the password again.")
 | `.accessory_view(view)` | none | A view under the message, 16 from it and from what follows, like `NSAlert.accessoryView`; it fills the alert's width less 16 on each side |
 | `.add_button(label, callback)` | none | An extra button between the confirm and the cancel buttons; with one the buttons stack, 6 apart, confirm first and cancel last |
 
-The alert is `DIALOG_ALERT_WIDTH` (260) wide and splits its two large buttons
-evenly, 16 from the sides and the bottom (`DIALOG_ALERT_PADDING`) while the
-texts keep the sheet's 20. Title and message are one color and 16 a line, 10
+The alert grows with its texts, as `NSAlert` does: `DIALOG_ALERT_WIDTH` (260)
+with short ones, up to `DIALOG_ALERT_MAX_WIDTH` (304, Finder's rename alerts),
+and they wrap beyond. It splits its two large buttons evenly, 16 from the sides
+and the bottom (`DIALOG_ALERT_PADDING`), while the texts keep the sheet's 20;
+the buttons stack when a title does not fit half the row. Title and message are one color and 16 a line, 10
 apart (`DIALOG_ALERT_SPACING`). Built by hand, it does not close itself: the
 callbacks stop drawing it; `.alert(is_presented, ..)` closes it. Its glass and
 its shadow are the compositor's.
