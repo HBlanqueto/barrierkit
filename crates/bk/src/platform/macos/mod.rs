@@ -2180,6 +2180,7 @@ pub(super) fn run_window(app: AppComponent, options: WindowOptions) -> Result<()
         defaults::stamps(),
     );
     RUNTIME.with(|cell| *cell.borrow_mut() = Some(runtime));
+    let _dropped_before_exit = RuntimeGuard;
     system::observe(&NSApplication::sharedApplication(mtm));
     serve_loop(event_loop)?;
 
@@ -2187,9 +2188,18 @@ pub(super) fn run_window(app: AppComponent, options: WindowOptions) -> Result<()
     ping.ping();
     application.activate();
     application.run();
-    drop_runtime();
-    LOOP.with(|slot| slot.borrow_mut().take());
     Ok(())
+}
+
+// Drops the runner on return and on a panic's unwind alike: a panic that leaves `main` reaches `exit`, whose
+// thread-local destructors would drop it after Freya's and abort.
+struct RuntimeGuard;
+
+impl Drop for RuntimeGuard {
+    fn drop(&mut self) {
+        drop_runtime();
+        LOOP.with(|slot| slot.try_borrow_mut().map(|mut slot| slot.take()).ok());
+    }
 }
 
 #[cfg(test)]
