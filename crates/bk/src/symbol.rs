@@ -1819,6 +1819,28 @@ pub fn overlay_text(
     Some(png.as_bytes().to_vec())
 }
 
+/// `image` (PNG, JPEG, WebP, GIF, BMP or SVG) as a PNG fitted in `side` pixels, proportions kept, never enlarged.
+pub fn fit_png(image: &[u8], side: u32) -> Option<Vec<u8>> {
+    let base = raster(&Source::Data(Bytes::copy_from_slice(image)), side)?;
+    let scale = (side as f32 / base.width().max(base.height()) as f32).min(1.0);
+    let (width, height) = (
+        (base.width() as f32 * scale).round().max(1.0),
+        (base.height() as f32 * scale).round().max(1.0),
+    );
+    let mut surface = raster_n32_premul((width as i32, height as i32))?;
+    surface.canvas().draw_image_rect_with_sampling_options(
+        &base,
+        None,
+        SkRect::from_wh(width, height),
+        SamplingMode::Mitchell.sampling_options(),
+        &Paint::default(),
+    );
+    let png = surface
+        .image_snapshot()
+        .encode(None, EncodedImageFormat::PNG, None)?;
+    Some(png.as_bytes().to_vec())
+}
+
 pub(crate) fn rasterize_svg(bytes: &[u8], side: u32) -> Option<SkImage> {
     let mut dom = svg::Dom::from_bytes(bytes, FontMgr::empty()).ok()?;
     let side = side as i32;

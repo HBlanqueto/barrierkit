@@ -442,6 +442,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `adornments::Avatar::style` | method | — | — | — | Builds one avatar again with its style changed | [Styles](../../crates/bk/src/styles/text.rs) |
 | `symbol::Image::style` | method | ≈ `.imageScale(_:)` on one view | — | ≈ `UIImage.SymbolConfiguration` | Changes the style of one image | [Styles](../../crates/bk/src/styles/text.rs) |
 | `symbol::overlay_text` | fn | ≈ `.overlay(_:)` on an image | — | — | A PNG of an image with text over it, drawn by the system fonts, as a folder's emoji | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
+| `symbol::fit_png` | fn | — | — | ≈ `UIImage.preparingThumbnail(of:)` | A PNG of an image fitted in a square, proportions kept, as a file manager's thumbnail | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
 | `media::Material::style` | method | — | — | — | Changes the style of one material | [Styles](../../crates/bk/src/styles/material.rs) |
 | `media::TopGlass::style` | method | ≈ `.scrollEdgeEffectStyle(_:for:)` on one view | — | ≈ `UIScrollEdgeEffect.Style` | Changes the style of one top glass | [Styles](../../crates/bk/src/styles/material.rs) |
 | `glass_container::GlassContainer::style` | method | — | — | — | Changes the style of one glass container | [Styles](../../crates/bk/src/styles/material.rs) |

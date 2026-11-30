@@ -319,6 +319,10 @@ side tall. The system fonts draw it, so an emoji keeps its colors; an SVG cannot
 SVG renderer has no fonts. A file manager stamps a folder's emoji this way, at 0.32 of the
 edge, as Finder does.
 
+`symbol::fit_png(image, side)` decodes a PNG, JPEG, WebP, GIF, BMP or SVG and returns a PNG
+that fits in `side` pixels, proportions kept and never enlarged. A file manager writes its
+thumbnails this way, off the UI thread, without a thumbnailer process for plain pictures.
+
 `FolderPalette` (in `ctdesign`, re-exported by `styles`) holds the folder colors of the Malaysia
 icon theme's `folder-palette.json`. `.tint(svg, tint)` gives a light folder of the theme in a
 color, keeping its shading: each light color becomes the tint's hue at the file's lightness and
