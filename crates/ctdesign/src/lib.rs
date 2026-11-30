@@ -859,6 +859,7 @@ pub struct DragMetrics {
     pub badge_size: f32,
     pub badge_x: f32,
     pub badge_y: f32,
+    pub row_label_inset: f32,
     pub badge_font: Font,
 }
 

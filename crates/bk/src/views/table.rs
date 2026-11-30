@@ -14,7 +14,7 @@ use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
 use crate::animation::{Clock, effective, transaction_at, with_animation};
 use crate::context_menu::{context_menu, open_context_menu};
-use crate::drag::{DragPayload, StartDrag};
+use crate::drag::{DragPayload, DragPicture, DragTile, StartDrag};
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{control_state, use_interaction};
 use crate::interaction::{track_modifiers, use_held_modifiers};
@@ -24,7 +24,7 @@ use crate::scroll::{use_elastic, use_scroll_bar, use_scroll_controller};
 use crate::style::{continuous_corner, text};
 use crate::styles::{
     Animation, ControlState, Painted, Paints, Role, ScrollViewStyle, ShapeStyle, StateValue,
-    TableStyle, TextStyleScope, Theme, resolve,
+    SystemColor, TableStyle, TextStyleScope, Theme, resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{
@@ -129,6 +129,7 @@ pub struct Table {
     middle_truncated: Vec<usize>,
     disclosure: Option<Disclosure>,
     draggable: Option<Callback<Vec<usize>, DragPayload>>,
+    drag_preview: Option<Callback<usize, Option<Bytes>>>,
     drop_destination: Option<DropDestination>,
     scroll_bar: bool,
     style: Theme,
@@ -161,6 +162,7 @@ impl Table {
             middle_truncated: Vec::new(),
             disclosure: None,
             draggable: None,
+            drag_preview: None,
             drop_destination: None,
             scroll_bar: true,
             style: Theme::tengen(),
@@ -266,6 +268,13 @@ impl Table {
     /// selection when the row is selected, or that row alone.
     pub fn draggable(mut self, payload: impl Fn(Vec<usize>) -> DragPayload + 'static) -> Self {
         self.draggable = Some(Callback::new(payload));
+        self
+    }
+
+    /// As `CollectionView::drag_preview`: the image a row's drag shows, the one the row draws as its
+    /// icon.
+    pub fn drag_preview(mut self, preview: impl Fn(usize) -> Option<Bytes> + 'static) -> Self {
+        self.drag_preview = Some(Callback::new(preview));
         self
     }
 
@@ -1077,6 +1086,38 @@ impl Component for Table {
         });
         let rename_action = self.rename_action.clone();
         let (draggable, kit) = (self.draggable.clone(), KitSender::get());
+        // Finder drags rows as their icon and name on the active selection's capsule.
+        let picture = {
+            let active = ControlState {
+                focused: true,
+                ..ControlState::default()
+            };
+            let paints = Paints::current(active);
+            let line = style.font.line_height as f32;
+            DragPicture {
+                tiles: Vec::new(),
+                font: style.font,
+                backing: paints.color(style.selected_row_background.resolve(active)),
+                ink: paints.color(style.selected_label.resolve(active)),
+                radius: line / 2.0,
+                badge: paints.color(&ShapeStyle::System(SystemColor::Red)),
+            }
+        };
+        let row_layout = RowLayout {
+            row_height,
+            body_inset,
+            inset: style.row_inset,
+            padding_x,
+            icon_size: style.icon_size,
+            gap: style.icon_spacing,
+            font: style.font,
+        };
+        let (picture_rows, picture_insets, picture_disclosure, preview) = (
+            self.rows.clone(),
+            self.list_rows.insets.clone(),
+            self.disclosure.clone(),
+            self.drag_preview.clone(),
+        );
         let destination = self.drop_destination.clone();
         // The accepted row under a drag's window point: the body's place in the window, less the scroll.
         let hovered = {
@@ -1111,7 +1152,30 @@ impl Component for Table {
                     if (event.global_location() - start).length() as f32 > DRAG.threshold {
                         drag_start.set(None);
                         if let Some(payload) = draggable.as_ref() {
-                            kit.send(StartDrag(payload.call(dragged), None));
+                            let (left, top, _) = *body_frame.peek();
+                            let (_, scrolled): (i32, i32) = controller.into();
+                            let at = (
+                                start.x as f32 - left,
+                                start.y as f32 - top - scrolled as f32,
+                            );
+                            let tiles = dragged
+                                .iter()
+                                .filter_map(|&row| {
+                                    let name = picture_rows.get(row)?.first()?;
+                                    let padding = picture_insets
+                                        .as_ref()
+                                        .map_or(padding_x, |insets| insets.call(row));
+                                    let lead = disclosure_lead(&picture_disclosure, row, 0);
+                                    let image =
+                                        preview.as_ref().and_then(|preview| preview.call(row));
+                                    Some(row_layout.tile(row, name, padding + lead, image, at))
+                                })
+                                .collect();
+                            let picture = DragPicture {
+                                tiles,
+                                ..picture.clone()
+                            };
+                            kit.send(StartDrag(payload.call(dragged), Some(picture)));
                         }
                     }
                     return;
@@ -1561,6 +1625,52 @@ fn placed(row: Option<Element>, slot: &Slot, progress: f32, row_height: f32) -> 
 }
 
 // The width before the first column's icon: a level's indent plus the chevron's box.
+// Where a row lays out its first column, for the picture a drag of it shows.
+#[derive(Clone, Copy)]
+struct RowLayout {
+    row_height: f32,
+    body_inset: f32,
+    inset: f32,
+    padding_x: f32,
+    icon_size: f32,
+    gap: f32,
+    font: Font,
+}
+
+impl RowLayout {
+    // Row `row`'s icon and `name` on a capsule, from the pointer `at` in the body's points; `lead` is
+    // the space before the icon box (the cell's padding, the disclosure triangle and its indent).
+    fn tile(
+        self,
+        row: usize,
+        name: &str,
+        lead: f32,
+        image: Option<Bytes>,
+        at: (f32, f32),
+    ) -> DragTile {
+        let top = self.body_inset + row as f32 * self.row_height - at.1;
+        let line = self.font.line_height as f32;
+        let icon_left = self.inset + lead.max(self.padding_x) - at.0;
+        let text_left = icon_left + TABLE.icon_box + self.gap;
+        let width = measure_face(name, self.font);
+        DragTile {
+            icon: (
+                icon_left + (TABLE.icon_box - self.icon_size) / 2.0,
+                top + (self.row_height - self.icon_size) / 2.0,
+                self.icon_size,
+            ),
+            image,
+            lines: vec![(name.to_owned(), width)],
+            backing: (
+                text_left - DRAG.row_label_inset,
+                top + (self.row_height - line) / 2.0,
+                width + 2.0 * DRAG.row_label_inset,
+                line,
+            ),
+        }
+    }
+}
+
 fn disclosure_lead(disclosure: &Option<Disclosure>, index: usize, column: usize) -> f32 {
     match disclosure {
         Some((rows, _)) if column == 0 => {

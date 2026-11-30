@@ -121,6 +121,7 @@
       "badge-size": 19,
       "badge-x": 14,
       "badge-y": 20,
+      "row-label-inset": 6,
       "badge-font": {
         "family": "sans",
         "size": 12,

@@ -370,7 +370,7 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.primary_action(\|rows: Vec<usize>\| ..)` | Runs on a double click of a row, with the selection, or that row alone without `.selection`, like `NSTableView.doubleAction` |
 | `.context_menu(\|rows: Vec<usize>\| menu, on_activate)` | As in [`CollectionView`](#collectionview): a secondary click builds the menu for the selection, for the clicked row alone when it is not selected, or for no rows below the last one |
 | `.prefers_default_focus(true)` | SwiftUI's `prefersDefaultFocus(_:in:)`: the table takes the focus when the window opens with nothing focused, as Finder's list view does inside a split view |
-| `.draggable(\|rows\| payload)`, `.drop_destination(\|row\| accepts, \|(paths, row)\| ..)` | As in [`CollectionView`](#collectionview), with rows: a pressed row drags the selection when it is selected, and the row under a drag draws selected and springs open |
+| `.draggable(\|rows\| payload)`, `.drop_destination(\|row\| accepts, \|(paths, row)\| ..)`, `.drag_preview(\|row\| png)` | As in [`CollectionView`](#collectionview), with rows: a pressed row drags the selection when it is selected, and the row under a drag draws selected and springs open. The drag shows each row's icon and its name on the active selection's capsule, the text `DRAG.row_label_inset` (6) in, as Finder's list view (measured on macOS 27.2) |
 | `.scroll_bar(bool)` | `false` hides the scroll bar, like `hasVerticalScroller = false` |
 
 1. A click on a header asks for a new order with
