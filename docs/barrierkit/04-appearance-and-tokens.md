@@ -222,7 +222,7 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 | Connections and power | `Wifi`, `Bluetooth`, `Network`, `Bonjour`, `Vpn`, `Lock`, `Bolt`, `Battery` |
 | Row actions | `EllipsisCircle` |
 | Shapes | `Square`, `Circle`, `CircleFill`, `CapsuleOnRectangle`, `CapsuleOnRectangleFill`, `Dot`, `DiamondFill`, `TriangleLeft`, `TriangleRight`, `TriangleUp`, `TriangleDown` |
-| Sidebar and places | `ArrowDownCircle`, `ICloud`, `InternalDrive`, `ExternalDrive`, `Trash`, `Tag`, `MusicNote`, `DesktopComputer`, `Eject`, `EjectFill`, `AppStore`, `PersonCropCircle` |
+| Sidebar and places | `ArrowDownCircle`, `ICloud`, `InternalDrive`, `ExternalDrive`, `Trash`, `Tag`, `TagSlash`, `MusicNote`, `DesktopComputer`, `Eject`, `EjectFill`, `AppStore`, `PersonCropCircle` |
 | Share and edit | `SquareAndArrowUp`, `SquareAndArrowDown`, `DocOnDoc`, `Scissors`, `ArrowUturnBackward`, `ArrowUturnForward`, `ArrowClockwise`, `ArrowCounterclockwise` |
 | Find and organize | `ArrowUpArrowDown`, `Line3HorizontalDecrease`, `Heart`, `Flag`, `Key`, `Calendar`, `Envelope`, `Eye`, `PaperPlane`, `Mic`, `Camera`, `GearShape`, `Gear`, `WrenchAndScrewdriver` |
 | Arrows | `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `ArrowUpForward`, `ArrowDownToLine`, `ArrowRightCircle`, `ArrowLeftCircle`, `ArrowUpCircle`, `ChevronRightCircle`, `ChevronLeftCircle` |

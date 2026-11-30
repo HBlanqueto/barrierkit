@@ -146,6 +146,7 @@ pub enum Symbol {
     ExternalDrive,
     Trash,
     Tag,
+    TagSlash,
     SquareAndArrowUp,
     SquareAndArrowDown,
     ArrowUpArrowDown,
@@ -434,6 +435,9 @@ impl Symbol {
             }
             Self::Tag => {
                 "M8.2 1.69A1 1 0 0 1 8.9 1.4L11.82 1.4A0.6 0.6 0 0 1 12.25 1.58L14.29 3.62A0.6 0.6 0 0 1 14.47 4.05L14.47 7.12A0.6 0.6 0 0 1 14.29 7.55L7.86 13.98A1.2 1.2 0 0 1 6.17 13.98L1.89 9.7A1.2 1.2 0 0 1 1.89 8ZM11.19 5.05A0.35 0.35 0 1 1 10.49 5.05A0.35 0.35 0 1 1 11.19 5.05"
+            }
+            Self::TagSlash => {
+                "M8.2 1.69A1 1 0 0 1 8.9 1.4L11.82 1.4A0.6 0.6 0 0 1 12.25 1.58L14.29 3.62A0.6 0.6 0 0 1 14.47 4.05L14.47 7.12A0.6 0.6 0 0 1 14.29 7.55L7.86 13.98A1.2 1.2 0 0 1 6.17 13.98L1.89 9.7A1.2 1.2 0 0 1 1.89 8ZM11.19 5.05A0.35 0.35 0 1 1 10.49 5.05A0.35 0.35 0 1 1 11.19 5.05M2.6 2.6L13.4 13.4"
             }
             Self::SquareAndArrowUp => {
                 "M6.19 6.01L4.76 6.01A1.8 1.8 0 0 0 2.96 7.81L2.96 13.34A1.8 1.8 0 0 0 4.76 15.14L10.95 15.14A1.8 1.8 0 0 0 12.75 13.34L12.75 7.81A1.8 1.8 0 0 0 10.95 6.01L9.52 6.01M7.86 10.97L7.86 2.1M10.8 5.04L7.86 2.1L4.92 5.04"
@@ -818,6 +822,7 @@ impl Symbol {
             Self::ExternalDrive => "externaldrive",
             Self::Trash => "trash",
             Self::Tag => "tag",
+            Self::TagSlash => "tag.slash",
             Self::SquareAndArrowUp => "square.and.arrow.up",
             Self::SquareAndArrowDown => "square.and.arrow.down",
             Self::ArrowUpArrowDown => "arrow.up.arrow.down",
@@ -927,6 +932,7 @@ impl Symbol {
             Self::ICloud => -0.0531,
             Self::Trash => -0.0531,
             Self::Tag => 0.0500,
+            Self::TagSlash => 0.0500,
             Self::SquareAndArrowUp => -0.1031,
             Self::SquareAndArrowDown => -0.0688,
             Self::Mic => -0.0469,
@@ -1098,6 +1104,7 @@ impl Symbol {
             Self::StarFill => (1.3062, 1.2357),
             Self::StopFill => (1.0529, 0.984),
             Self::Tag => (1.3345, 1.3051),
+            Self::TagSlash => (1.3345, 1.3051),
             Self::TextAlignCenter => (1.2395, 1.0383),
             Self::TextAlignLeft => (1.2395, 1.0383),
             Self::TextAlignRight => (1.2395, 1.0383),
