@@ -6,7 +6,7 @@ use std::time::Instant;
 use ctdesign::TABLE;
 use freya_core::prelude::*;
 use ragnarok::CursorPoint;
-use torin::prelude::{Alignment, Direction, Gaps, Size};
+use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 
 use crate::animation::use_animated;
 use crate::context_menu::open_context_menu;
@@ -135,6 +135,7 @@ pub(crate) fn row(
     lead: Option<Element>,
     trail: Option<Element>,
     title: Option<Element>,
+    frame: Option<Callback<Area, ()>>,
 ) -> Rect {
     let (background, label, icon) = if selected {
         (
@@ -164,6 +165,9 @@ pub(crate) fn row(
         .maybe_child(node.icon.clone().map(|image| {
             rect()
                 .margin(Gaps::new(0.0, style.spacing, 0.0, 0.0))
+                .map(frame, |icon, frame| {
+                    icon.on_sized(move |event: Event<SizedEventData>| frame.call(event.area))
+                })
                 .child(
                     image
                         .size(style.icon_size)
@@ -353,6 +357,7 @@ impl Component for OutlineView {
                                 Some(chevron),
                                 None,
                                 None,
+                                None,
                             )
                             .a11y_builder(move |a11y| a11y.set_expanded(open))
                             .on_press(move |_| {
@@ -430,6 +435,7 @@ pub struct Browser {
     label: Cow<'static, str>,
     nodes: Vec<TreeNode>,
     selection: Option<State<Vec<usize>>>,
+    selection_frame: Option<Callback<Area, ()>>,
     preview: Option<Callback<Vec<usize>, Element>>,
     editing: Option<(Vec<usize>, FieldEditor)>,
     primary_action: Option<Callback<Vec<usize>, ()>>,
@@ -445,6 +451,7 @@ impl Browser {
             label: label.into(),
             nodes,
             selection: None,
+            selection_frame: None,
             preview: None,
             editing: None,
             primary_action: None,
@@ -465,6 +472,12 @@ impl Browser {
 
     pub fn selection(mut self, selection: State<Vec<usize>>) -> Self {
         self.selection = Some(selection);
+        self
+    }
+
+    /// Gets the frame of the selected item's icon, in the last column with a selection,, in window points, each time it is laid out.
+    pub fn on_selection_frame(mut self, action: impl Into<Callback<Area, ()>>) -> Self {
+        self.selection_frame = Some(action.into());
         self
     }
 
@@ -561,7 +574,7 @@ impl Component for Browser {
             });
         let (separator, separator_width) = &style.column_separator;
         let separator_width = *separator_width;
-        let editing = &self.editing;
+        let (editing, selection_frame) = (&self.editing, &self.selection_frame);
         let (primary, menu) = (self.primary_action.clone(), self.context_menu.clone());
         let views = columns.into_iter().map(|(prefix, nodes)| {
             let rows = nodes.iter().enumerate().map(|(index, node)| {
@@ -619,6 +632,7 @@ impl Component for Browser {
                     None,
                     trail,
                     Some(title),
+                    selection_frame.clone().filter(|_| target == current),
                 )
                 .padding(Gaps::new(
                     0.0,

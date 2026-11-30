@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
+use torin::prelude::{Alignment, Area as Frame, Content, Direction, Gaps, Position, Size};
 
 /// The grid's tokens, for an app that lays items out on it (a free arrangement's Clean Up By).
 pub use ctdesign::COLLECTION;
@@ -44,6 +44,7 @@ pub struct CollectionView {
     label: Cow<'static, str>,
     items: Vec<(Element, Cow<'static, str>)>,
     selection: Option<State<Vec<usize>>>,
+    selection_frame: Option<Callback<Frame, ()>>,
     primary_action: Option<Callback<Vec<usize>, ()>>,
     context_menu: Option<ContextMenu>,
     editing: Option<(usize, FieldEditor)>,
@@ -64,6 +65,7 @@ impl CollectionView {
             label: label.into(),
             items: Vec::new(),
             selection: None,
+            selection_frame: None,
             primary_action: None,
             context_menu: None,
             editing: None,
@@ -94,6 +96,12 @@ impl CollectionView {
 
     pub fn selection(mut self, selection: State<Vec<usize>>) -> Self {
         self.selection = Some(selection);
+        self
+    }
+
+    /// Gets the frame of the last selected item's icon, in window points, each time it is laid out.
+    pub fn on_selection_frame(mut self, action: impl Into<Callback<Frame, ()>>) -> Self {
+        self.selection_frame = Some(action.into());
         self
     }
 
@@ -971,6 +979,7 @@ impl Component for CollectionView {
         let chosen: HashSet<usize> = selection
             .map(|selected| selected.read().iter().copied().collect())
             .unwrap_or_default();
+        let lead = selection.and_then(|selected| selected.read().last().copied());
         let open_menu = self.context_menu.clone().map(|(menu, on_activate)| {
             Callback::new(move |(targets, at): (Vec<usize>, CursorPoint)| {
                 open_context_menu(menu.call(targets), at, on_activate.clone())
@@ -993,6 +1002,7 @@ impl Component for CollectionView {
             let open_menu = open_menu.clone();
             Tile {
                 icon: icon.clone(),
+                frame: self.selection_frame.clone().filter(|_| lead == Some(index)),
                 name: name.clone(),
                 selected: is_selected || target == Some(index),
                 emphasized,
@@ -1405,6 +1415,7 @@ impl Component for CollectionView {
 
 struct Tile {
     icon: Element,
+    frame: Option<Callback<Frame, ()>>,
     name: Cow<'static, str>,
     selected: bool,
     emphasized: bool,
@@ -1419,6 +1430,7 @@ impl PartialEq for Tile {
     fn eq(&self, other: &Self) -> bool {
         (
             &self.icon,
+            self.frame.is_some(),
             &self.name,
             self.selected,
             self.emphasized,
@@ -1426,6 +1438,7 @@ impl PartialEq for Tile {
             &self.style,
         ) == (
             &other.icon,
+            other.frame.is_some(),
             &other.name,
             other.selected,
             other.emphasized,
@@ -1507,6 +1520,9 @@ impl Component for Tile {
                     .corner_radius(icon_radius)
                     .painted(&paints, icon_background)
                     .on_mouse_down(pressed(self.on_down.clone()))
+                    .map(self.frame.clone(), |icon, frame| {
+                        icon.on_sized(move |event: Event<SizedEventData>| frame.call(event.area))
+                    })
                     .child(self.icon.clone()),
             )
             .child(match &self.editor {
@@ -1783,5 +1799,46 @@ mod tests {
         };
         assert_eq!(rows(&[]), vec![0..3, 3..10]);
         assert_eq!(rows(&[1]), vec![0..3, 3..7, 7..10]);
+    }
+
+    use crate::symbol::{Image, Symbol};
+
+    thread_local! {
+        static FRAMES: RefCell<Vec<Frame>> = const { RefCell::new(Vec::new()) };
+        static CHOSEN: Cell<Option<State<Vec<usize>>>> = const { Cell::new(None) };
+    }
+
+    fn framed_grid() -> impl IntoElement {
+        let selection = use_state(|| vec![0]);
+        CHOSEN.set(Some(selection));
+        ["a", "b", "c"]
+            .into_iter()
+            .fold(CollectionView::new("Items"), |view, name| {
+                view.item(Image::system(Symbol::Folder), name)
+            })
+            .selection(selection)
+            .on_selection_frame(|frame| FRAMES.with_borrow_mut(|frames| frames.push(frame)))
+    }
+
+    #[test]
+    fn the_selection_frame_follows_the_last_selected_items_icon() {
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            framed_grid,
+            torin::prelude::Size2D::new(600.0, 400.0),
+            |_| {},
+            1.0,
+        );
+        window.sync_and_update();
+        window.sync_and_update();
+        let first = FRAMES.with_borrow(|frames| *frames.last().expect("the first item's frame"));
+        let mut selection = CHOSEN.get().expect("the grid's selection");
+        window.run_in(|| selection.set(vec![0, 2]));
+        window.sync_and_update();
+        window.sync_and_update();
+        let last = FRAMES.with_borrow(|frames| *frames.last().expect("the last item's frame"));
+        let style: CollectionViewStyle = window.run_in(crate::styles::ControlStyle::tengen);
+        assert_eq!(last.size, first.size);
+        assert_eq!(last.min_y(), first.min_y());
+        assert_eq!(last.min_x() - first.min_x(), 2.0 * style.tile_width);
     }
 }

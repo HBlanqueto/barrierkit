@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
+use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 
 use crate::animation::{Clock, effective, transaction_at, with_animation};
 use crate::context_menu::{context_menu, open_context_menu};
@@ -117,6 +117,7 @@ pub struct Table {
     pub(crate) list_rows: ListRows,
     sort_order: Option<State<Option<SortOrder>>>,
     selection: Option<State<Vec<usize>>>,
+    selection_frame: Option<Callback<Area, ()>>,
     primary_action: Option<Callback<Vec<usize>, ()>>,
     pub(crate) offset: usize,
     pub(crate) scrolled_outside: bool,
@@ -151,6 +152,7 @@ impl Table {
             list_rows: ListRows::default(),
             sort_order: None,
             selection: None,
+            selection_frame: None,
             primary_action: None,
             offset: 0,
             scrolled_outside: false,
@@ -205,6 +207,12 @@ impl Table {
 
     pub fn selection(mut self, selection: State<Vec<usize>>) -> Self {
         self.selection = Some(selection);
+        self
+    }
+
+    /// Gets the frame of the last selected row's icon, in window points, each time it is laid out.
+    pub fn on_selection_frame(mut self, action: impl Into<Callback<Area, ()>>) -> Self {
+        self.selection_frame = Some(action.into());
         self
     }
 
@@ -743,6 +751,7 @@ impl Component for Table {
                 measured.read().clone(),
                 self.disclosure.clone(),
                 open_menu.clone(),
+                self.selection_frame.clone(),
             ),
         );
         let motion = use_hook(|| {
@@ -921,7 +930,7 @@ impl Component for Table {
                                 )
                             }
                             None => {
-                                let (symbols, _, _, gap, _, (middle, measured, disclosure, _)) =
+                                let (symbols, _, _, gap, _, (middle, measured, disclosure, _, _)) =
                                     icons;
                                 let iconed = column == 0 && symbols.get(index).is_some();
                                 let fixed = 2.0 * padding_x
@@ -945,7 +954,8 @@ impl Component for Table {
                                 )
                             }
                         };
-                        let (symbols, inks, size, gap, editing, (_, _, disclosure, _)) = icons;
+                        let (symbols, inks, size, gap, editing, (_, _, disclosure, _, frame)) =
+                            icons;
                         let title = match editing
                             .as_ref()
                             .filter(|(row, _)| *row == index && column == 0)
@@ -963,6 +973,18 @@ impl Component for Table {
                                         .width(Size::px(TABLE.icon_box))
                                         .main_align(Alignment::Center)
                                         .direction(Direction::Horizontal)
+                                        .map(
+                                            frame
+                                                .clone()
+                                                .filter(|_| selected.last() == Some(&index)),
+                                            |icon, frame| {
+                                                icon.on_sized(
+                                                    move |event: Event<SizedEventData>| {
+                                                        frame.call(event.area)
+                                                    },
+                                                )
+                                            },
+                                        )
                                         .child(
                                             icon.clone()
                                                 .size(*size)

@@ -369,6 +369,7 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.truncation_mode(column, TruncationMode::Middle)` | Shortens the text of `column` in the middle, as Finder's Name column; `Tail` is the default |
 | `.editing(row, FieldEditor)`, `.rename_action(\|row\| ..)` | As in [`CollectionView`](#collectionview): the field replaces the first column's text, framed by a 1 pt ring |
 | `.primary_action(\|rows: Vec<usize>\| ..)` | Runs on a double click of a row, with the selection, or that row alone without `.selection`, like `NSTableView.doubleAction` |
+| `.on_selection_frame(\|frame\| ..)` | As in [`CollectionView`](#collectionview), for the last selected row's icon |
 | `.context_menu(\|rows: Vec<usize>\| menu, on_activate)` | As in [`CollectionView`](#collectionview): a secondary click builds the menu for the selection, for the clicked row alone when it is not selected, or for no rows below the last one |
 | `.prefers_default_focus(true)` | SwiftUI's `prefersDefaultFocus(_:in:)`: the table takes the focus when the window opens with nothing focused, as Finder's list view does inside a split view |
 | `.draggable(\|rows\| payload)`, `.drop_destination(\|row\| accepts, \|(paths, row)\| ..)`, `.drag_preview(\|row\| png)` | As in [`CollectionView`](#collectionview), with rows: a pressed row drags the selection when it is selected, and the row under a drag draws selected and springs open. The drag shows each row's icon and its name on the active selection's capsule, the text `DRAG.row_label_inset` (6) in, as Finder's list view (measured on macOS 27.2) |
@@ -579,6 +580,7 @@ CollectionView::new("Documents")
 | `CollectionView::new(label)` | An empty grid; `label` names it for accessibility |
 | `.item(icon, name)` | A tile with a `COLLECTION.icon` (64) icon area and the name under it |
 | `.selection(State<Vec<usize>>)` | The selected items; a click writes them. Without it items do not select |
+| `.on_selection_frame(\|frame\| ..)` | Gets the last selected item's icon frame, in window points, each time it is laid out: when the selection reaches it, when it scrolls and when the window resizes. A popover then points at the icon, as Finder's Customize Folder does, after a keyboard selection too |
 | `.primary_action(\|items: Vec<usize>\| ..)` | Runs on a double click of an item, with the selection, or that item alone without `.selection`; SwiftUI's `primaryAction`, without Return |
 | `.section(title)` | SwiftUI's `Section` in a grid, as Finder's groups: the items added next start under a `COLLECTION.header_height` (32) header with the title `COLLECTION.header_inset` (18) in, in bold `TITLE_3` and the secondary label color; each section after the first has a hairline above. A section is one row that scrolls sideways, as Finder's groups; with more items than fit, its header ends in «Show All (N)» in `SUBHEADLINE` and the tertiary label color, which opens the section into rows and turns into «Show Less» (measured 2026-11-30). Arrow keys move through the sections' rows |
 | `.editing(index, FieldEditor)` | Draws the [`FieldEditor`](#fieldeditor) in place of the item's name, in a field `COLLECTION.editor_inset` (3) larger than the text, as Finder's inline rename |
@@ -719,7 +721,9 @@ like Finder's column view (`NSBrowser`). Choosing a node with children, or
 one marked `expandable`, opens the next column. Columns are
 `DISCLOSURE.column_width` (200) wide and scroll sideways.
 `.selection(State<Vec<usize>>)` binds the chosen path; without it the view
-keeps its own.
+keeps its own. `.on_selection_frame(|frame| ..)` gets the frame of the chosen
+node's icon, in the last column with a selection, as in
+[`CollectionView`](#collectionview).
 
 A browser only shows the children of the nodes on the chosen path, so an app
 that reads a disk fills only those and marks the other folders `expandable`
