@@ -441,6 +441,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `adornments::Divider::style` | method | — | — | — | Builds one divider again with its style changed | [Styles](../../crates/bk/src/styles/text.rs) |
 | `adornments::Avatar::style` | method | — | — | — | Builds one avatar again with its style changed | [Styles](../../crates/bk/src/styles/text.rs) |
 | `symbol::Image::style` | method | ≈ `.imageScale(_:)` on one view | — | ≈ `UIImage.SymbolConfiguration` | Changes the style of one image | [Styles](../../crates/bk/src/styles/text.rs) |
+| `symbol::overlay_image` | fn | ≈ `.overlay(_:)` on an image | — | — | A PNG of an image with another image over it in one color, as a folder's symbol | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
 | `symbol::overlay_text` | fn | ≈ `.overlay(_:)` on an image | — | — | A PNG of an image with text over it, drawn by the system fonts, as a folder's emoji | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
 | `symbol::fit_png` | fn | — | — | ≈ `UIImage.preparingThumbnail(of:)` | A PNG of an image fitted in a square, proportions kept, as a file manager's thumbnail | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
 | `media::Material::style` | method | — | — | — | Changes the style of one material | [Styles](../../crates/bk/src/styles/material.rs) |

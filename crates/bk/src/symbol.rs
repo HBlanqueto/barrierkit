@@ -1832,6 +1832,57 @@ pub fn overlay_text(
     Some(png.as_bytes().to_vec())
 }
 
+/// `image` as a PNG `side` pixels square with `overlay` (SVG, PNG or JPEG) over it in `ink`, fitted with its proportions
+/// in a box `size` × the side (width, height) centred at `center` (fractions of the side), as a folder's symbol.
+pub fn overlay_image(
+    image: &[u8],
+    side: u32,
+    overlay: &[u8],
+    center: (f32, f32),
+    size: (f32, f32),
+    ink: Rgba,
+) -> Option<Vec<u8>> {
+    let base = raster(&Source::Data(Bytes::copy_from_slice(image)), side)?;
+    let edge = side as f32;
+    let (width, height) = (size.0 * edge, size.1 * edge);
+    let mark = raster(
+        &Source::Data(Bytes::copy_from_slice(overlay)),
+        width.max(height).ceil() as u32,
+    )?;
+    let scale = (width / mark.width() as f32).min(height / mark.height() as f32);
+    let (width, height) = (mark.width() as f32 * scale, mark.height() as f32 * scale);
+    let mut surface = raster_n32_premul((side as i32, side as i32))?;
+    let canvas = surface.canvas();
+    let sampling = SamplingMode::Mitchell.sampling_options();
+    canvas.draw_image_rect_with_sampling_options(
+        &base,
+        None,
+        SkRect::from_wh(edge, edge),
+        sampling,
+        &Paint::default(),
+    );
+    let mut paint = Paint::default();
+    paint.set_color_filter(color_filters::blend(
+        SkColor::from(crate::theme::color(ink)),
+        BlendMode::SrcIn,
+    ));
+    let (left, top) = (
+        center.0 * edge - width / 2.0,
+        center.1 * edge - height / 2.0,
+    );
+    canvas.draw_image_rect_with_sampling_options(
+        &mark,
+        None,
+        SkRect::from_xywh(left, top, width, height),
+        sampling,
+        &paint,
+    );
+    let png = surface
+        .image_snapshot()
+        .encode(None, EncodedImageFormat::PNG, None)?;
+    Some(png.as_bytes().to_vec())
+}
+
 /// `image` (PNG, JPEG, WebP, GIF, BMP or SVG) as a PNG fitted in `side` pixels, proportions kept, never enlarged.
 pub fn fit_png(image: &[u8], side: u32) -> Option<Vec<u8>> {
     let base = raster(&Source::Data(Bytes::copy_from_slice(image)), side)?;
@@ -1928,6 +1979,32 @@ fn filtered(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overlay_image_draws_the_overlay_in_its_ink_inside_its_box() {
+        let png = |side: i32, color: SkColor| {
+            let mut surface = raster_n32_premul((side, side)).unwrap();
+            surface.canvas().clear(color);
+            surface
+                .image_snapshot()
+                .encode(None, EncodedImageFormat::PNG, None)
+                .unwrap()
+                .as_bytes()
+                .to_vec()
+        };
+        let (base, mark) = (png(8, SkColor::TRANSPARENT), png(4, SkColor::WHITE));
+        let red = Rgba::rgb8(255, 0, 0);
+        let out = overlay_image(&base, 8, &mark, (0.5, 0.5), (0.5, 0.5), red).unwrap();
+        let image = SkImage::from_encoded(SkData::new_copy(&out)).unwrap();
+        let mut surface = raster_n32_premul((8, 8)).unwrap();
+        surface.canvas().draw_image(&image, (0, 0), None);
+        let info = ImageInfo::new((8, 8), ColorType::RGBA8888, AlphaType::Unpremul, None);
+        let mut pixels = vec![0u8; 8 * 8 * 4];
+        assert!(surface.read_pixels(&info, &mut pixels, 8 * 4, (0, 0)));
+        let at = |x: usize, y: usize| &pixels[(y * 8 + x) * 4..(y * 8 + x) * 4 + 4];
+        assert_eq!(at(4, 4), [255, 0, 0, 255]);
+        assert_eq!(at(0, 0)[3], 0);
+    }
 
     #[test]
     fn pixel_size_reads_an_encoded_picture_and_refuses_other_bytes() {

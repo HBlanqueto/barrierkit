@@ -319,6 +319,10 @@ side tall. The system fonts draw it, so an emoji keeps its colors; an SVG cannot
 SVG renderer has no fonts. A file manager stamps a folder's emoji this way, at 0.32 of the
 edge, as Finder does.
 
+`symbol::overlay_image(image, side, overlay, center, size, ink)` draws `overlay` (SVG, PNG or JPEG)
+over the image in the one color `ink`, fitted with its proportions in a box `size` × the side, `(width, height)`,
+centred at `center`. A file manager presses a folder's symbol into it this way, as Finder does.
+
 `symbol::fit_png(image, side)` decodes a PNG, JPEG, WebP, GIF, BMP or SVG and returns a PNG
 that fits in `side` pixels, proportions kept and never enlarged. A file manager writes its
 thumbnails this way, off the UI thread, without a thumbnailer process for plain pictures.
