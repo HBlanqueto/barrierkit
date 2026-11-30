@@ -403,10 +403,14 @@ Customize Toolbar… in that menu, or `titlebar::run_customization_palette()`
 (AppKit's `runCustomizationPalette(_:)`, for the app's View ▸ Customize
 Toolbar…), opens Finder's palette under the bar: each item with a
 `ToolbarItem::id(_)` (AppKit's `itemIdentifier`) is a cell with its label,
-dimmed while it is in the bar, then Space and Flexible Space; below them the
-default set drawn as a bar; then Show with the display mode, and OK. It keeps
-Finder's size, `TOOLBAR_PALETTE_SHEET_WIDTH` × `TOOLBAR_PALETTE_SHEET_HEIGHT`
-(1069 × 500), centred under the bar and past a narrower window's edges.
+its picture at `TOOLBAR_PALETTE_IN_BAR_OPACITY` and its label in the disabled
+ink while it is in the bar, then Space and Flexible Space; below them the
+default set drawn as a bar; then Show with the display mode, and OK. The cells
+fill rows as Finder's: at least `TOOLBAR_PALETTE_CELL_GAP` apart,
+`TOOLBAR_PALETTE_ITEMS_INSET` in from the edges, every row but the last spread
+to the width. The palette is Finder's width, `TOOLBAR_PALETTE_SHEET_WIDTH`
+(1069), and as tall as its rows need (Finder's three rows make 500), centred
+under the bar and past a narrower window's edges, on the sheet material.
 
 | Drag | Effect |
 |---|---|
@@ -423,9 +427,9 @@ item out of the default set, so it waits in the palette. The arrangement is
 kept with the display mode under the toolbar id.
 
 Finder's bar stays live under its palette, which a sheet would block, so the
-palette is a popup without a grab (`Popups`; an `xdg_popup` on Linux) placed
-under the bar: a drag that starts in it carries on over the bar in the window's
-points. The window takes no other input meanwhile, closes the palette on Return
+palette is a popup without a grab (`Popups`, with `PopupSpec::sheet`; an
+`xdg_popup` on Linux) placed under the bar: a drag that starts in it carries on
+over the bar in the window's points. The window takes no other input meanwhile, closes the palette on Return
 or Escape, and on macOS does not move from its bar.
 
 ## On macOS: window, full screen and top edge

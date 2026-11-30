@@ -420,6 +420,7 @@ Popups::get().close(id);
 | `size` | `(100, 100)` | The popup size in logical pixels |
 | `constraint_adjustment` | all off | What the compositor may do when the popup does not fit |
 | `grab` | `false` | Takes the pointer and keyboard grab. A click outside then dismisses it |
+| `sheet` | `false` | On macOS the panel draws AppKit's sheet material and a sheet's corners, as the toolbar's customization palette; elsewhere the content paints its surface |
 | `on_dismissed` | `None` | Called when the popup closes, by `close` or by the compositor |
 
 `PopupAnchor` and `PopupGravity` have the same eight values: `TopLeft`,

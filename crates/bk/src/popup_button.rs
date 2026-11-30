@@ -356,6 +356,7 @@ pub(crate) fn open_popover_menu(
             resize_y: false,
         },
         grab: true,
+        sheet: false,
         on_dismissed: None,
     };
     root.set(Some(popups.open(spec, AppComponent::new(view))));

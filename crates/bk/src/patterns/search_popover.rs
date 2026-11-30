@@ -108,6 +108,7 @@ pub(crate) fn use_search_popover(
             ..PopupConstraintAdjustment::default()
         },
         grab: false,
+        sheet: false,
         on_dismissed,
     };
     match shown.get() {

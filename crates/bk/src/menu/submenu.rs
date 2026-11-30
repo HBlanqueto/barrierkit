@@ -107,6 +107,7 @@ pub(super) fn open_child_popup(
             ..PopupConstraintAdjustment::default()
         },
         grab: true,
+        sheet: false,
         on_dismissed: Some(Rc::new(on_dismissed)),
     };
     let child_view = ctx

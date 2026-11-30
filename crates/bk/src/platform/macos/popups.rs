@@ -294,6 +294,9 @@ impl Runtime {
             panel.setHasShadow(true);
             panel.setLevel(NSPopUpMenuWindowLevel);
             let (material, corner) = match popover {
+                None if spec.sheet => {
+                    (NSVisualEffectMaterial::Sheet, ctdesign::CORNER_SHEET.radius)
+                }
                 None if !spec.grab => (
                     NSVisualEffectMaterial::ToolTip,
                     ctdesign::CORNER_TOOLTIP.radius,
@@ -425,6 +428,8 @@ impl Runtime {
                 shape_effect(effect, &window.view, spec.anchor_rect, placed);
             }
         }
+        // A popup that changes size needs a drawable of that size, as a resized window does.
+        self.resized(window_id);
     }
 
     pub(super) fn close_popup(&mut self, id: PopupId) {

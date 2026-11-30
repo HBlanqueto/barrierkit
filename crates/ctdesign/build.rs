@@ -134,6 +134,8 @@ TOOLBAR_PALETTE_CELL_HEIGHT f32 components.toolbar-palette.cell-height
 TOOLBAR_PALETTE_ROW_GAP f32 components.toolbar-palette.row-gap
 TOOLBAR_PALETTE_PADDING_X f32 components.toolbar-palette.padding-x
 TOOLBAR_PALETTE_PADDING_TOP f32 components.toolbar-palette.padding-top
+TOOLBAR_PALETTE_ITEMS_INSET f32 components.toolbar-palette.items-inset
+TOOLBAR_PALETTE_CELL_GAP f32 components.toolbar-palette.cell-gap
 TOOLBAR_PALETTE_SHEET_WIDTH f32 components.toolbar-palette.sheet-width
 TOOLBAR_PALETTE_SHEET_HEIGHT f32 components.toolbar-palette.sheet-height
 TOOLBAR_PALETTE_SPACE f32 components.toolbar-palette.space

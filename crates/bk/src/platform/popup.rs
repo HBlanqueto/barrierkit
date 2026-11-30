@@ -63,6 +63,8 @@ pub struct PopupSpec {
     pub size: (u32, u32),
     pub constraint_adjustment: PopupConstraintAdjustment,
     pub grab: bool,
+    /// Draws on AppKit's sheet material with a sheet's corners on macOS; elsewhere the content paints its surface.
+    pub sheet: bool,
     pub on_dismissed: Option<Rc<dyn Fn()>>,
 }
 
@@ -76,6 +78,7 @@ impl Default for PopupSpec {
             size: (100, 100),
             constraint_adjustment: PopupConstraintAdjustment::default(),
             grab: false,
+            sheet: false,
             on_dismissed: None,
         }
     }

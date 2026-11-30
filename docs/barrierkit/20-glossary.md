@@ -1368,7 +1368,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | BarrierKit | Kind | SwiftUI | AppKit | UIKit | What it is | Chapter |
 |---|---|---|---|---|---|---|
 | `platform::Popups` | struct | — | — | — | Opens and closes `xdg_popup`s from a window or popup | [8](08-windows.md#popups) |
-| `platform::PopupSpec` | struct | — | — | — | Popup position, size, constraint adjustment, grab and dismiss callback | [8](08-windows.md#popups) |
+| `platform::PopupSpec` | struct | — | — | — | Popup position, size, constraint adjustment, grab, sheet look and dismiss callback | [8](08-windows.md#popups) |
 | `platform::PopupAnchor` | enum | — | — | — | Point of the anchor rectangle a popup attaches to; eight values | [8](08-windows.md#popups) |
 | `platform::PopupGravity` | enum | — | — | — | Direction a popup grows from its anchor point; eight values | [8](08-windows.md#popups) |
 | `platform::PopupConstraintAdjustment` | struct | — | — | — | Flip, slide or resize flags for a popup that does not fit | [8](08-windows.md#popups) |
