@@ -278,6 +278,7 @@ The window's `MenuHandle` is a root context. A component takes it with
 |---|---|
 | `update(id, \|item\| ..)` | Changes the action or submenu with that id: label, `enabled`, `check`, children |
 | `set_menu_items(title, items)` | Replaces the items of the top-level menu with that title, for example a list of profiles |
+| `set_hidden(id, hidden)` | Leaves the action or submenu with that id out of the menu while `hidden`, for an item an app setting adds |
 
 Both publish only when something changed. A submenu gets an id with
 `MenuItem::submenu(..).with_id(id)`.
@@ -290,6 +291,7 @@ changes between renders:
 | `use_menu_enabled(id, enabled)` | `enabled` of an action or a submenu |
 | `use_menu_label(id, label)` | The label of an action |
 | `use_menu_checked(id, checked)` | The checkbox of an action |
+| `use_menu_hidden(id, hidden)` | Whether an action or a submenu shows; a separator it leaves doubled or at an edge hides too, and a hidden shortcut does nothing |
 | `use_submenu_items(id, items)` | The children of a submenu |
 | `use_menu_update(id, value, apply)` | Any change: `apply: fn(&mut MenuItem, &T)` runs when `value` changes |
 

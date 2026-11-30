@@ -1667,6 +1667,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `main_menu::use_menu_enabled` | fn | `.disabled(_:)` | `NSMenuItemValidation` | `UIControl.isEnabled` | Hook that enables or disables a menu item when the value changes | [13](13-app.md#changing-the-menu-live) |
 | `main_menu::use_menu_label` | fn | — | `NSMenuItem.title` | — | Hook that changes a menu item's label | [13](13-app.md#changing-the-menu-live) |
 | `main_menu::use_menu_checked` | fn | — | `NSMenuItem.state` | — | Hook that sets a menu item's checkbox | [13](13-app.md#changing-the-menu-live) |
+| `main_menu::use_menu_hidden` | fn | — | `NSMenuItem.isHidden` | — | Hook that hides a menu item and the separator it leaves dangling | [13](13-app.md#changing-the-menu-live) |
+| `main_menu::MenuHandle::set_hidden` | method | — | `NSMenuItem.isHidden` | — | Hides or shows the item with this id | [13](13-app.md#changing-the-menu-live) |
 | `main_menu::use_submenu_items` | fn | — | `NSMenuItem.submenu` | — | Hook that replaces a submenu's children | [13](13-app.md#changing-the-menu-live) |
 | `main_menu::use_menu_update` | fn | — | — | — | Hook that applies any change to a menu item when a value changes | [13](13-app.md#changing-the-menu-live) |
 | `main_menu::find_menu_shortcut` | fn | — | `NSMenu.performKeyEquivalent(with:)` | — | Finds the enabled action whose shortcut matches a key press | [13](13-app.md#changing-the-menu-live) |

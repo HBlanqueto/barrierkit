@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::cell::Cell;
+use std::collections::BTreeSet;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
@@ -51,13 +52,18 @@ pub struct MenuHandle {
 #[derive(Clone, Debug)]
 pub(crate) struct MenuState {
     menu: MainMenu,
+    hidden: BTreeSet<String>,
     pub(crate) revision: u32,
 }
 
 impl MenuHandle {
     pub(crate) fn new(menu: MainMenu, wake: Option<WakeHandle>) -> Self {
         Self {
-            state: Arc::new(Mutex::new(MenuState { menu, revision: 1 })),
+            state: Arc::new(Mutex::new(MenuState {
+                menu,
+                hidden: BTreeSet::new(),
+                revision: 1,
+            })),
             wake,
             path: Arc::new(Mutex::new(None)),
             action_queue: Arc::new(Mutex::new(Vec::new())),
@@ -74,6 +80,19 @@ impl MenuHandle {
             changed.set(*item != before);
         });
         if changed.get() {
+            state.revision = state.revision.wrapping_add(1);
+            drop(state);
+            self.publish();
+        }
+    }
+
+    pub fn set_hidden(&self, id: &str, hidden: bool) {
+        let mut state = lock(&self.state);
+        let changed = match hidden {
+            true => state.hidden.insert(id.to_owned()),
+            false => state.hidden.remove(id),
+        };
+        if changed {
             state.revision = state.revision.wrapping_add(1);
             drop(state);
             self.publish();
@@ -116,8 +135,51 @@ impl MenuHandle {
                 });
             }
         }
+        if !state.hidden.is_empty() {
+            for shown in &mut menu.menus {
+                shown.items = visible(std::mem::take(&mut shown.items), &state.hidden);
+            }
+        }
         (menu, state.revision)
     }
+}
+
+// AppKit drops a hidden item's key equivalent too; leaving it out of the snapshot does that on every backend.
+fn visible(items: Vec<MenuItem>, hidden: &BTreeSet<String>) -> Vec<MenuItem> {
+    let kept = items.into_iter().filter_map(|item| match item {
+        MenuItem::Action { ref id, .. } if hidden.contains(id) => None,
+        MenuItem::Submenu {
+            id: Some(ref id), ..
+        } if hidden.contains(id) => None,
+        MenuItem::Submenu {
+            id,
+            label,
+            enabled,
+            items,
+            icon,
+        } => Some(MenuItem::Submenu {
+            id,
+            label,
+            enabled,
+            items: visible(items, hidden),
+            icon,
+        }),
+        MenuItem::Palette { items } => Some(MenuItem::Palette {
+            items: visible(items, hidden),
+        }),
+        item => Some(item),
+    });
+    let mut shown: Vec<MenuItem> = Vec::new();
+    for item in kept {
+        let after_separator = shown.last().is_none_or(|last| *last == MenuItem::Separator);
+        if !(item == MenuItem::Separator && after_separator) {
+            shown.push(item);
+        }
+    }
+    if shown.last() == Some(&MenuItem::Separator) {
+        shown.pop();
+    }
+    shown
 }
 
 fn update_item(menu: &mut MainMenu, id: &str, f: &dyn Fn(&mut MenuItem)) -> bool {
@@ -215,6 +277,13 @@ pub fn use_menu_enabled(id: &'static str, enabled: bool) {
     });
 }
 
+/// Hides a menu item while `hidden`; a separator it leaves doubled or at an edge goes with it.
+pub fn use_menu_hidden(id: &'static str, hidden: bool) {
+    if let Some(handle) = use_hook(try_consume_root_context::<MenuHandle>) {
+        handle.set_hidden(id, hidden);
+    }
+}
+
 pub fn use_menu_label(id: &'static str, label: impl Into<Cow<'static, str>>) {
     use_menu_update(id, label.into(), |item, label| {
         if let MenuItem::Action { label: shown, .. } = item {
@@ -237,4 +306,30 @@ pub fn use_submenu_items(id: &'static str, items: Vec<MenuItem>) {
             *shown = items.clone();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hidden_items_take_their_dangling_separators() {
+        let hidden = BTreeSet::from(["split".to_owned(), "panel".to_owned()]);
+        let items = vec![
+            MenuItem::action("status", "Status Bar"),
+            MenuItem::Separator,
+            MenuItem::action("split", "Split View"),
+            MenuItem::submenu("Panel", vec![MenuItem::action("copy", "Copy")]).with_id("panel"),
+            MenuItem::Separator,
+            MenuItem::action("options", "View Options"),
+        ];
+        assert_eq!(
+            visible(items, &hidden),
+            vec![
+                MenuItem::action("status", "Status Bar"),
+                MenuItem::Separator,
+                MenuItem::action("options", "View Options"),
+            ]
+        );
+    }
 }
