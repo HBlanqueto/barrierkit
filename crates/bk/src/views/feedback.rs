@@ -227,10 +227,13 @@ impl Component for SheetWindow {
         let parent = self.parent.0.clone();
         let registered = opened.clone();
         let unmounted = closed.clone();
+        let mut limit = use_hook(|| State::create_global((0.0f32, 0.0f32)));
+        let window = *Platform::get().current_window().root_size.read();
+        limit.set_if_modified((window.width, window.height));
         use_hook(move || {
             parent.open_sheet(
                 AppComponent::from(move || {
-                    sheet_window_root(shared, &theme, &registered, &unmounted)
+                    sheet_window_root(shared, &theme, &registered, &unmounted, Some(limit))
                 }),
                 WindowOptions::new("", "sheet").size((DIALOG_SHEET_WIDTH, DIALOG_SHEET_HEIGHT)),
             )
@@ -265,6 +268,7 @@ pub(crate) fn sheet_window_root(
     theme: &Theme,
     opened: &Rc<RefCell<Option<WindowControls>>>,
     closed: &Rc<Cell<bool>>,
+    limit: Option<State<(f32, f32)>>,
 ) -> Rect {
     let window = WindowControls::get();
     let registered = opened.clone();
@@ -284,7 +288,8 @@ pub(crate) fn sheet_window_root(
             .padding(Gaps::new_all(style.padding))
             .on_sized(move |event: Event<SizedEventData>| {
                 let size = event.area.size;
-                window.fit((size.width.ceil() as u32, size.height.ceil() as u32));
+                let most = limit.map_or((0.0, 0.0), |limit| *limit.peek());
+                window.fit(sheet_fit((size.width, size.height), most));
             })
             .child(content.read().clone()),
     )
@@ -719,5 +724,46 @@ impl Component for Alert {
             padding,
             ..sheet.alert()
         })
+    }
+}
+
+// A sheet takes its content's size, never more than the window it opens on: content that follows its sheet's size
+// would otherwise widen it frame after frame.
+fn sheet_fit((width, height): (f32, f32), (most_width, most_height): (f32, f32)) -> (u32, u32) {
+    let within = |value: f32, most: f32| if most > 0.0 { value.min(most) } else { value };
+    (
+        within(width, most_width).ceil() as u32,
+        within(height, most_height).ceil() as u32,
+    )
+}
+
+#[cfg(test)]
+mod sheet_tests {
+    use super::*;
+
+    const WINDOW: (f32, f32) = (920.0, 600.0);
+    const PADDING: f32 = 20.0;
+
+    #[test]
+    fn content_that_follows_its_sheet_stops_at_the_window() {
+        // The palette's first version took its sheet's width less 32 while the sheet fitted it plus its padding.
+        let mut sheet = 510.0;
+        for _ in 0..200 {
+            sheet = sheet_fit((sheet - 32.0 + 2.0 * PADDING, 400.0), WINDOW).0 as f32;
+        }
+        assert_eq!(sheet, WINDOW.0);
+    }
+
+    #[test]
+    fn content_sized_from_the_window_holds_the_sheet_still_from_the_first_frame() {
+        let content = (WINDOW.0 - 2.0 * 16.0 - 2.0 * PADDING, 400.0);
+        let first = sheet_fit((content.0 + 2.0 * PADDING, content.1), WINDOW);
+        assert!(first.0 as f32 <= WINDOW.0);
+        for _ in 0..10 {
+            assert_eq!(
+                sheet_fit((content.0 + 2.0 * PADDING, content.1), WINDOW),
+                first
+            );
+        }
     }
 }

@@ -95,7 +95,7 @@ pub(crate) async fn confirm_save(window: &WindowControls, name: &str) -> SaveCho
         AppComponent::from(move || {
             // The sheet owns the sender: closing it with its parent answers Cancel.
             let _ = &sender;
-            sheet_window_root(content, &Theme::tengen(), &registered, &Rc::default())
+            sheet_window_root(content, &Theme::tengen(), &registered, &Rc::default(), None)
         }),
         WindowOptions::new("", "sheet").size((DIALOG_SHEET_WIDTH, DIALOG_SHEET_HEIGHT)),
     );
