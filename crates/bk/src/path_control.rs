@@ -20,7 +20,10 @@ enum ItemIcon {
     Image(Bytes),
 }
 
-type ItemMenu = (Callback<usize, Vec<MenuItem>>, Callback<String, ()>);
+type ItemMenu = (
+    Callback<usize, Vec<MenuItem>>,
+    Callback<(usize, String), ()>,
+);
 
 #[derive(PartialEq)]
 pub struct PathControl {
@@ -83,11 +86,12 @@ impl PathControl {
         self
     }
 
-    /// A secondary click on an item opens the menu built for its index; `on_activate` gets the chosen item's id.
+    /// A secondary click on an item opens the menu built for its index; `on_activate` gets that index and the chosen
+    /// item's id, as AppKit's `clickedPathItem`.
     pub fn context_menu(
         mut self,
         menu: impl Fn(usize) -> Vec<MenuItem> + 'static,
-        on_activate: impl Into<Callback<String, ()>>,
+        on_activate: impl Into<Callback<(usize, String), ()>>,
     ) -> Self {
         self.context_menu = Some((Callback::new(menu), on_activate.into()));
         self
@@ -287,7 +291,9 @@ impl Component for Crumb {
                 })
             })
             .map(self.context_menu.clone(), |el, (menu, on_activate)| {
-                context_menu(el, menu.call(index), on_activate)
+                context_menu(el, menu.call(index), move |id: String| {
+                    on_activate.call((index, id))
+                })
             })
             .child(match &self.icon {
                 ItemIcon::Symbol(icon) => item_symbol(

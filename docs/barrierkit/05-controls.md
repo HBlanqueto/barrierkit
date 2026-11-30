@@ -754,7 +754,8 @@ chevrons. `.item(Symbol, name)` adds a part with its icon; `.image_item(bytes, n
 with its own image (SVG, PNG or JPEG) in its colors, as Finder's file icons.
 `.on_select(|index: usize| ..)` reports the pressed part, `.primary_action(|index: usize| ..)`
 a double-clicked one (AppKit's `doubleAction`, how Finder's path bar opens a folder), and
-`.context_menu(|index| items, on_activate)` builds the menu of a secondary click on a part.
+`.context_menu(|index| items, |(index, id)| ..)` builds the menu of a secondary click on a part and
+reports the part with the chosen item's id (AppKit's `clickedPathItem`).
 
 The control fills its width and fits the parts in it as Finder's path bar does (measured on
 macOS 27.2 on a 12-part path, window 600 to 2000 pt wide). A part is `lead` (6), its icon,
