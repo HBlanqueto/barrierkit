@@ -297,6 +297,15 @@ SPLIT_HANDLE_HEIGHT i32 components.full-screen-split.handle-height
 SPLIT_MIN_TILE i32 components.full-screen-split.min-tile
 SPLIT_HANDLE_ACTIVE Rgba components.full-screen-split.handle-active
 SPLIT_HANDLE_INACTIVE Rgba components.full-screen-split.handle-inactive
+MATERIAL_SIDEBAR_BLUR f32 components.material-sidebar.blur
+MATERIAL_SIDEBAR_TINT_LIGHT Rgba components.material-sidebar.tint-light
+MATERIAL_SIDEBAR_SATURATION_LIGHT f32 components.material-sidebar.saturation-light
+MATERIAL_SIDEBAR_CAP_LIGHT f32 components.material-sidebar.cap-light
+MATERIAL_SIDEBAR_INACTIVE_LIGHT Rgba components.material-sidebar.inactive-light
+MATERIAL_SIDEBAR_TINT_DARK Rgba components.material-sidebar.tint-dark
+MATERIAL_SIDEBAR_SATURATION_DARK f32 components.material-sidebar.saturation-dark
+MATERIAL_SIDEBAR_FLOOR_DARK f32 components.material-sidebar.floor-dark
+MATERIAL_SIDEBAR_INACTIVE_DARK Rgba components.material-sidebar.inactive-dark
 SPACES_STRIP_HEIGHT i32 components.spaces-strip.height
 SPACES_STRIP_EXPANDED_HEIGHT i32 components.spaces-strip.expanded-height
 SPACES_STRIP_TINT Rgba components.spaces-strip.tint

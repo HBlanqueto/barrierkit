@@ -884,6 +884,17 @@
       "handle-active": "#d9d9d9",
       "handle-inactive": "#8c8c8c"
     },
+    "material-sidebar": {
+      "blur": 27.6,
+      "tint-light": "#f6f6f6d6",
+      "saturation-light": 2.2,
+      "cap-light": 0.914902,
+      "inactive-light": "#f0f0f0",
+      "tint-dark": "#282828cc",
+      "saturation-dark": 2.4,
+      "floor-dark": 0.14,
+      "inactive-dark": "#282828"
+    },
     "spaces-strip": {
       "height": 40,
       "expanded-height": 146,
