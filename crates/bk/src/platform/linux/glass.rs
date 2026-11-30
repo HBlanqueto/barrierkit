@@ -1,11 +1,19 @@
 use sctk::reexports::client::Proxy;
 
+use crate::platform::GlassOutbox;
 use crate::platform::linux::{
     effects::{BlendingMode, Material},
     window_style::{LimitlessWindowStyleV1, wire},
 };
 use crate::platform::runtime::Runtime;
 use crate::platform::surface::SurfaceWindow;
+
+impl GlassOutbox {
+    // A tab shown again sends its panels again: its window still holds the last tab's.
+    pub(crate) fn resend(&self) {
+        self.0.borrow_mut().1 = true;
+    }
+}
 
 /// The protocol's rect array: each `(x, y, width, height)` as four native-endian `i32`s.
 pub fn packed(rects: &[(i32, i32, i32, i32)]) -> Vec<u8> {

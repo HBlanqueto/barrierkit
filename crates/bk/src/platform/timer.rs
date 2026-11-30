@@ -16,7 +16,7 @@ pub(crate) type WakeQueue = Rc<RefCell<Vec<(Arc<AtomicBool>, Rc<dyn Fn()>)>>>;
 #[derive(Clone, Debug)]
 pub struct WakeHandle {
     ping: Ping,
-    invalidated: Arc<AtomicBool>,
+    pub(super) invalidated: Arc<AtomicBool>,
 }
 
 impl WakeHandle {
@@ -28,10 +28,6 @@ impl WakeHandle {
     pub fn invalidate(&self) {
         self.invalidated.store(true, Ordering::Relaxed);
         self.ping.ping();
-    }
-
-    pub(crate) fn is_live(&self) -> bool {
-        !self.invalidated.load(Ordering::Relaxed)
     }
 
     pub(crate) fn from_ping(ping: Ping) -> Self {

@@ -14,7 +14,7 @@ pub(crate) struct DefaultsRevision(pub(crate) State<u64>);
 
 static WATCHED_DOMAINS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 static WATCHES_EVERY_DOMAIN: AtomicBool = AtomicBool::new(false);
-static FOLDER_ADDED: AtomicBool = AtomicBool::new(false);
+pub(crate) static FOLDER_ADDED: AtomicBool = AtomicBool::new(false);
 static APP_ID: OnceLock<String> = OnceLock::new();
 
 impl DefaultsRevision {
@@ -34,10 +34,6 @@ pub(crate) fn watched_folders() -> Vec<PathBuf> {
         .filter_map(|domain| domain.parent())
         .map(Path::to_path_buf)
         .collect()
-}
-
-pub(crate) fn folder_added() -> bool {
-    FOLDER_ADDED.swap(false, Ordering::Relaxed)
 }
 
 pub(crate) fn record_app_id(app_id: &str) {

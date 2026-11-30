@@ -22,7 +22,7 @@ use std::{
     ffi::c_void,
     os::fd::AsFd,
     rc::Rc,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, atomic::Ordering},
 };
 
 use ctappearance::{
@@ -252,7 +252,7 @@ impl Runtime {
         let Some(watch) = self
             .appearance_watch
             .as_mut()
-            .filter(|_| crate::app::defaults::folder_added())
+            .filter(|_| crate::app::defaults::FOLDER_ADDED.swap(false, Ordering::Relaxed))
         else {
             return;
         };

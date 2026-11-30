@@ -516,13 +516,18 @@ pub(crate) enum WindowCommand {
     Minimize,
     ToggleMaximize,
     ToggleFullscreen,
+    #[allow(dead_code, reason = "a Wayland input serial; macOS ignores it")]
     Move(u32),
+    #[allow(dead_code, reason = "macOS resizes from the window server's own edges")]
     Resize(u32, WindowEdge),
+    #[allow(dead_code, reason = "a Wayland activation token; macOS ignores it")]
     Present(Option<String>),
     MakeKey,
+    #[allow(dead_code, reason = "only macOS applies the toolbar style")]
     Bar(Bar, Option<WindowToolbarStyle>),
     SetTitle(Cow<'static, str>),
     SetSubtitle(Cow<'static, str>),
+    #[allow(dead_code, reason = "only the Linux backend applies it")]
     BackgroundAlpha(f32),
     Open(Box<(AppComponent, WindowOptions)>),
     Sheet(Box<(AppComponent, WindowOptions)>),

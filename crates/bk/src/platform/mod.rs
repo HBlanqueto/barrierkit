@@ -12,6 +12,7 @@ mod macos;
 use macos as sys;
 mod main_menu_export;
 mod popup;
+#[cfg(any(target_os = "linux", test))]
 mod tab_group;
 pub(crate) mod timer;
 mod window;

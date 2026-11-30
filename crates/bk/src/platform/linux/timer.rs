@@ -1,10 +1,16 @@
-use std::{rc::Rc, time::Duration};
+use std::{rc::Rc, sync::atomic::Ordering, time::Duration};
 
 use crate::platform::calloop::{
     LoopHandle,
     timer::{TimeoutAction, Timer},
 };
-use crate::platform::runtime::Runtime;
+use crate::platform::{WakeHandle, runtime::Runtime};
+
+impl WakeHandle {
+    pub(crate) fn is_live(&self) -> bool {
+        !self.invalidated.load(Ordering::Relaxed)
+    }
+}
 
 impl Runtime {
     pub(crate) fn install_timers(&mut self, handle: &LoopHandle<Runtime>) {

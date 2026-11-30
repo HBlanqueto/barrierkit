@@ -1,10 +1,42 @@
+use std::sync::atomic::Ordering;
+
 use sctk::reexports::client::{Connection, Dispatch, QueueHandle, backend::ObjectId};
 use wayland_protocols_plasma::appmenu::client::{
     org_kde_kwin_appmenu::{self, OrgKdeKwinAppmenu},
     org_kde_kwin_appmenu_manager::{self, OrgKdeKwinAppmenuManager},
 };
 
-use crate::platform::runtime::Runtime;
+use crate::{lock, main_menu::MenuHandle, platform::runtime::Runtime};
+
+impl MenuHandle {
+    pub(crate) fn set_path(&self, path: impl Into<String>) {
+        *lock(&self.path) = Some(path.into());
+    }
+
+    pub(crate) fn path(&self) -> Option<String> {
+        lock(&self.path).clone()
+    }
+
+    pub(crate) fn push_action(&self, action_id: String) -> bool {
+        let Some(wake) = &self.wake else {
+            return false;
+        };
+        lock(&self.action_queue).push(action_id);
+        wake.wake();
+        true
+    }
+
+    pub(crate) fn drain_actions(&self) -> Vec<String> {
+        let mut guard = lock(&self.action_queue);
+        std::mem::take(&mut *guard)
+    }
+
+    pub(crate) fn set_field_focused(&self, focused: bool) {
+        if self.field_focused.swap(focused, Ordering::Relaxed) != focused {
+            self.publish();
+        }
+    }
+}
 
 impl Runtime {
     pub(super) fn process_pending_menu_addresses(&mut self) {

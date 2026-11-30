@@ -41,10 +41,11 @@ impl Menu {
 #[derive(Clone)]
 pub struct MenuHandle {
     pub(crate) state: Arc<Mutex<MenuState>>,
-    wake: Option<WakeHandle>,
-    path: Arc<Mutex<Option<String>>>,
-    action_queue: Arc<Mutex<Vec<String>>>,
-    field_focused: Arc<AtomicBool>,
+    pub(crate) wake: Option<WakeHandle>,
+    pub(crate) path: Arc<Mutex<Option<String>>>,
+    #[allow(dead_code, reason = "only the Linux dbusmenu queues actions")]
+    pub(crate) action_queue: Arc<Mutex<Vec<String>>>,
+    pub(crate) field_focused: Arc<AtomicBool>,
 }
 
 #[derive(Clone, Debug)]
@@ -62,28 +63,6 @@ impl MenuHandle {
             action_queue: Arc::new(Mutex::new(Vec::new())),
             field_focused: Arc::default(),
         }
-    }
-
-    pub(crate) fn set_path(&self, path: impl Into<String>) {
-        *lock(&self.path) = Some(path.into());
-    }
-
-    pub(crate) fn path(&self) -> Option<String> {
-        lock(&self.path).clone()
-    }
-
-    pub(crate) fn push_action(&self, action_id: String) -> bool {
-        let Some(wake) = &self.wake else {
-            return false;
-        };
-        lock(&self.action_queue).push(action_id);
-        wake.wake();
-        true
-    }
-
-    pub(crate) fn drain_actions(&self) -> Vec<String> {
-        let mut guard = lock(&self.action_queue);
-        std::mem::take(&mut *guard)
     }
 
     pub fn update(&self, id: impl AsRef<str>, f: impl Fn(&mut MenuItem)) {
@@ -115,18 +94,12 @@ impl MenuHandle {
         self.publish();
     }
 
-    fn publish(&self) {
+    pub(crate) fn publish(&self) {
         if let Some(path) = lock(&self.path).as_ref() {
             crate::platform::menu_changed(path);
         }
         if let Some(wake) = &self.wake {
             wake.wake();
-        }
-    }
-
-    pub(crate) fn set_field_focused(&self, focused: bool) {
-        if self.field_focused.swap(focused, Ordering::Relaxed) != focused {
-            self.publish();
         }
     }
 

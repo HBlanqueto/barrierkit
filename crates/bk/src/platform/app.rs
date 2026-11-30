@@ -103,6 +103,7 @@ pub struct AppInstance {
     settling: u8,
     pub(crate) menu_actions: crate::app::MenuActions,
     pub(crate) resolved: State<Resolved>,
+    #[allow(dead_code, reason = "only the Linux compositor reports it")]
     pub(crate) glass_luma: State<Option<f32>>,
     pub(crate) accessibility: AccessibilityTree,
     pub(crate) accessibility_initialized: bool,
@@ -133,6 +134,7 @@ pub enum InstanceRole {
         opens_left: Rc<Cell<bool>>,
     },
     #[cfg(feature = "shell")]
+    #[allow(dead_code, reason = "only the Linux shell extension builds it")]
     Surface,
 }
 

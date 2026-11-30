@@ -22,7 +22,7 @@ pub(crate) struct GlassPanels {
 
 // The last panels and whether the platform has yet to take them.
 #[derive(Clone, Default)]
-pub(crate) struct GlassOutbox(Rc<RefCell<(GlassPanels, bool)>>);
+pub(crate) struct GlassOutbox(pub(super) Rc<RefCell<(GlassPanels, bool)>>);
 
 impl GlassOutbox {
     pub(crate) fn get() -> Self {
@@ -51,11 +51,6 @@ impl GlassOutbox {
     pub(crate) fn take(&self) -> Option<GlassPanels> {
         let mut outbox = self.0.borrow_mut();
         std::mem::take(&mut outbox.1).then(|| outbox.0.clone())
-    }
-
-    // A tab shown again sends its panels again: its window still holds the last tab's.
-    pub(crate) fn resend(&self) {
-        self.0.borrow_mut().1 = true;
     }
 }
 

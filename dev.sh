@@ -39,22 +39,13 @@ check() {
     require cargo-fmt
     require cargo-clippy
     features=bk/charts,bk/shell,bk/tracy
-    allow=
-    if [ "$(uname -s)" = Darwin ]; then
-        # Window and popup commands carry fields and the menu handle keeps the path and the
-        # action queue that only the Linux backend reads.
-        allow='-A dead_code'
-    fi
     cargo fmt --all -- --check
     if command -v shellcheck >/dev/null 2>&1; then
         shellcheck -x "$script_dir/dev.sh" "$script_dir"/scripts/*.sh
     fi
-    # shellcheck disable=SC2086
-    {
-        cargo clippy --locked -p bk --lib -- -D warnings $allow
-        cargo clippy --locked -p bk --lib --no-default-features -- -D warnings $allow
-        cargo clippy --locked --workspace --lib --examples --tests --features "$features" -- -D warnings $allow
-    }
+    cargo clippy --locked -p bk --lib -- -D warnings
+    cargo clippy --locked -p bk --lib --no-default-features -- -D warnings
+    cargo clippy --locked --workspace --lib --examples --tests --features "$features" -- -D warnings
     cargo clippy --locked -p ctdesign -p ctappearance -p limitless --lib -- -D warnings
     cargo test --locked --workspace --lib --features "$features"
     "$script_dir/scripts/check-design-tokens.sh"

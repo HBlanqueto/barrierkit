@@ -198,6 +198,7 @@ pub(crate) enum PopupCommand {
         id: PopupId,
         spec: PopupSpec,
         content: AppComponent,
+        #[allow(dead_code, reason = "a Wayland grab serial; macOS ignores it")]
         serial: u32,
         popover: Option<PopoverShape>,
     },
