@@ -11,7 +11,7 @@ use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
 /// The grid's tokens, for an app that lays items out on it (a free arrangement's Clean Up By).
 pub use ctdesign::COLLECTION;
-use ctdesign::{DRAG, FOCUS_RING, Font, HAIRLINE};
+use ctdesign::{DRAG, FOCUS_RING, Font, HAIRLINE, SUBHEADLINE};
 
 use crate::context_menu::open_context_menu;
 use crate::drag::{DragPayload, DragPicture, DragTile, StartDrag};
@@ -413,6 +413,7 @@ impl Grid {
         count: usize,
         sections: &[usize],
         free: Option<&[Option<(f32, f32)>]>,
+        expanded: &HashSet<usize>,
     ) -> Self {
         let icon_box = style.icon_size + 2.0 * style.icon_padding;
         let columns = (((width - 2.0 * style.padding) / style.tile_width).floor() as usize).max(1);
@@ -430,8 +431,17 @@ impl Grid {
         for (position, &start) in starts.iter().enumerate() {
             let end = starts.get(position + 1).copied().unwrap_or(count);
             top += header;
-            for first in (start..end).step_by(columns) {
-                rows.push((first..(first + columns).min(end), top));
+            let collapsed = sections
+                .iter()
+                .position(|&section| section == start)
+                .is_some_and(|section| !expanded.contains(&section));
+            let step = if collapsed {
+                (end - start).max(1)
+            } else {
+                columns
+            };
+            for first in (start..end).step_by(step) {
+                rows.push((first..(first + step).min(end), top));
                 top += style.tile_height;
             }
         }
@@ -739,11 +749,17 @@ fn autoscroll(y: f32, (top, bottom): (f32, f32), edge: f32) -> f32 {
 }
 
 // The tiles wrapped in rows, each section under its header; torin 0.5.3 adds a wrapping node's extra
-// rows on top of a fixed height, so the rows wrap inside the grid rather than in it.
+// rows on top of a fixed height, so the rows wrap inside the grid rather than in it. Finder shows a
+// group as one row that scrolls sideways until «Show All» opens it into rows.
+// shortcut: a band or a drop over a row scrolled sideways reads the tiles at their unscrolled places; keep the row's
+// offset in the grid if band selection in a scrolled group lands oddly.
 fn sectioned(
     mut tiles: Vec<Element>,
     sections: &[(usize, Cow<'static, str>)],
+    expanded: &HashSet<usize>,
+    columns: usize,
     style: &CollectionViewStyle,
+    toggle: Callback<usize, ()>,
 ) -> Vec<Element> {
     let wrap = |tiles: Vec<Element>| {
         rect()
@@ -760,6 +776,28 @@ fn sectioned(
     let mut parts = Vec::new();
     for (position, (start, title)) in sections.iter().enumerate().rev() {
         let rest = tiles.split_off((*start).min(tiles.len()));
+        let count = rest.len();
+        let collapsed = !expanded.contains(&position);
+        let toggle = toggle.clone();
+        let link = (count > columns).then(|| {
+            let label = if collapsed {
+                crate::i18n::text!("show-all-count", count = count)
+            } else {
+                crate::i18n::text!("show-less").to_string()
+            };
+            rect()
+                .position(Position::new_absolute().right(style.header_inset).top(0.0))
+                .height(Size::fill())
+                .main_align(Alignment::Center)
+                .a11y_role(AccessibilityRole::Link)
+                .a11y_alt(label.clone())
+                .on_press(move |_| toggle.call(position))
+                .child(text(
+                    label,
+                    SUBHEADLINE,
+                    paints.color(&ShapeStyle::Role(Role::TertiaryLabel)),
+                ))
+        });
         let header = rect()
             .width(Size::fill())
             .height(Size::px(style.header_height))
@@ -777,8 +815,19 @@ fn sectioned(
                 title.clone(),
                 style.header_font,
                 paints.color(style.header_label.resolve(ControlState::default())),
-            ));
-        parts.push(wrap(rest));
+            ))
+            .maybe_child(link);
+        parts.push(if collapsed {
+            crate::scroll::ScrollView::new()
+                .direction(Direction::Horizontal)
+                .width(Size::fill())
+                .height(Size::px(style.tile_height))
+                .scroll_bar(false)
+                .child(rect().direction(Direction::Horizontal).children(rest))
+                .into_element()
+        } else {
+            wrap(rest)
+        });
         parts.push(header.into_element());
     }
     parts.reverse();
@@ -842,12 +891,14 @@ impl Component for CollectionView {
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
         let section_starts: Vec<usize> = self.sections.iter().map(|(start, _)| *start).collect();
         let free = self.free.clone();
+        let mut expanded = use_state(HashSet::<usize>::new);
         let grid = Grid::new(
             &style,
             *width.read(),
             self.items.len(),
             &section_starts,
             free.as_ref().map(|(positions, _)| &positions[..]),
+            &expanded.read(),
         );
         // The items of a drag that left this view and where it started, to tell its drop back here.
         let in_flight = use_hook(|| Rc::new(RefCell::new(None::<Flight>)));
@@ -1234,7 +1285,19 @@ impl Component for CollectionView {
                             .into_element()
                     })
                     .collect(),
-                None => sectioned(tiles.collect(), &self.sections, &style),
+                None => sectioned(
+                    tiles.collect(),
+                    &self.sections,
+                    &expanded.read(),
+                    grid.columns,
+                    &style,
+                    Callback::new(move |section: usize| {
+                        let mut shown = expanded.write();
+                        if !shown.remove(&section) {
+                            shown.insert(section);
+                        }
+                    }),
+                ),
             })
             .maybe_child(band_area.map(|(left, top, right, bottom)| {
                 rect()
@@ -1699,5 +1762,25 @@ mod tests {
         assert_eq!(type_select(names.iter().copied(), "D"), Some(1));
         assert_eq!(type_select(names.iter().copied(), "e"), Some(3));
         assert_eq!(type_select(names.iter().copied(), "z"), None);
+    }
+
+    #[test]
+    fn a_collapsed_group_is_one_row_and_show_all_wraps_it() {
+        // The style reads the theme, which lives in a window's context.
+        let window = freya_testing::launch_test(rect);
+        let rows = |expanded: &[usize]| {
+            window.run_in(|| {
+                let style: CollectionViewStyle = crate::styles::ControlStyle::tengen();
+                let width = 2.0 * style.padding + 4.0 * style.tile_width;
+                let shown = expanded.iter().copied().collect();
+                let grid = Grid::new(&style, width, 10, &[0, 3], None, &shown);
+                grid.rows
+                    .iter()
+                    .map(|(items, _)| items.clone())
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(rows(&[]), vec![0..3, 3..10]);
+        assert_eq!(rows(&[1]), vec![0..3, 3..7, 7..10]);
     }
 }
