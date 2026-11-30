@@ -8,7 +8,8 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
     NSAlert, NSAlertFirstButtonReturn, NSAlertThirdButtonReturn, NSModalResponse,
-    NSModalResponseOK, NSOpenPanel, NSSavePanel, NSWorkspace,
+    NSModalResponseOK, NSOpenPanel, NSSavePanel, NSSharingService,
+    NSSharingServiceNameComposeEmail, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSString, NSURL};
 
@@ -195,6 +196,26 @@ pub(crate) fn mark_document(window: &WindowControls, edited: bool, url: Option<&
 // macOS has no activation token: the system activates the app it launches.
 pub fn activation_token(_app_id: &str) -> impl Future<Output = Option<String>> + use<> {
     std::future::ready(None)
+}
+
+/// `NSSharingServiceNameComposeEmail`: a new message in Mail with `paths` attached.
+pub async fn compose_email(paths: Vec<PathBuf>) {
+    DispatchQueue::main().exec_async(move || {
+        let urls: Vec<_> = paths
+            .iter()
+            .map(|path| NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy())))
+            .collect();
+        // SAFETY: an array of URLs is an array of objects.
+        let items: Retained<NSArray> =
+            unsafe { Retained::cast_unchecked(NSArray::from_retained_slice(&urls)) };
+        // SAFETY: AppKit initializes the service name before any app code runs.
+        let name = unsafe { NSSharingServiceNameComposeEmail };
+        match NSSharingService::sharingServiceNamed(name) {
+            // SAFETY: the items are file URLs, which the compose email service takes.
+            Some(service) => unsafe { service.performWithItems(&items) },
+            None => tracing::warn!("BarrierKit: the system has no email service"),
+        }
+    });
 }
 
 pub async fn open_uri(uri: &str, _ask: bool) {

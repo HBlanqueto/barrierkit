@@ -223,8 +223,13 @@ impl Overrides {
         if self.handlers.is_empty() {
             root.into_element()
         } else {
+            // `on_sized` also asks layout to report the frame; the handlers move to this wrapper, so the request does too.
             rect()
                 .event_handlers(self.handlers.clone())
+                .maybe(self.layout.layout.has_layout_references, |mut wrapper| {
+                    wrapper.layout_mut().layout.has_layout_references = true;
+                    wrapper
+                })
                 .child(root)
                 .into_element()
         }

@@ -79,12 +79,14 @@ impl ControlStyle for MenuButtonStyle {
                 .pressed(ShapeStyle::Color(pressed_palette().bezel)),
             icon_only_background: StateValue::new(ShapeStyle::Clear)
                 .pressed(ShapeStyle::Color(pressed_palette().bezel)),
-            label: StateValue::new(ShapeStyle::Role(ink)),
+            label: StateValue::new(ShapeStyle::Role(ink))
+                .disabled(ShapeStyle::Role(Role::TertiaryLabel)),
             chevron: StateValue::new(ShapeStyle::Role(if toolbar {
                 ink
             } else {
                 Role::SecondaryLabel
-            })),
+            }))
+            .disabled(ShapeStyle::Role(Role::TertiaryLabel)),
             border: None,
             shadows: Vec::new(),
             opacity: 1.0,

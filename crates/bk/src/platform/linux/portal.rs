@@ -68,6 +68,30 @@ pub async fn open_file(path: PathBuf, ask: bool) {
     }
 }
 
+/// `org.freedesktop.portal.Email.ComposeEmail`: a new message in the user's mail app with `paths` attached.
+pub async fn compose_email(paths: Vec<PathBuf>) {
+    let result = async {
+        let files = paths
+            .iter()
+            .map(std::fs::File::open)
+            .collect::<std::io::Result<Vec<_>>>()
+            .map_err(|error| zbus::Error::Failure(error.to_string()))?;
+        let fds: Vec<zbus::zvariant::Fd> = files.iter().map(zbus::zvariant::Fd::from).collect();
+        let connection = crate::platform::linux::session_bus::connection().await?;
+        let email = portal(&connection, "org.freedesktop.portal.Email").await?;
+        let options = HashMap::from([(
+            "attachment_fds",
+            Value::from(zbus::zvariant::Array::from(fds)),
+        )]);
+        let _: OwnedObjectPath = email.call("ComposeEmail", &("", options)).await?;
+        zbus::Result::Ok(())
+    }
+    .await;
+    if let Err(error) = result {
+        tracing::warn!(%error, "BarrierKit: the email portal failed");
+    }
+}
+
 pub async fn notify(id: &str, title: &str, body: &str) {
     let result = async {
         let connection = crate::platform::linux::session_bus::connection().await?;

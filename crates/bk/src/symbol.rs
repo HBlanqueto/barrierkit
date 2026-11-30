@@ -168,6 +168,7 @@ pub enum Symbol {
     Mic,
     Camera,
     Envelope,
+    Eye,
     Calendar,
     Flag,
     PaperPlane,
@@ -498,6 +499,9 @@ impl Symbol {
             }
             Self::Camera | Self::CameraFill => {
                 "M0.74 6.81A1.76 1.76 0 0 1 2.5 5.05L3.77 5.05A0.8 0.8 0 0 0 4.48 4.62L5.3 3.05A0.8 0.8 0 0 1 6.01 2.62L9.55 2.62A0.8 0.8 0 0 1 10.26 3.05L11.08 4.62A0.8 0.8 0 0 0 11.79 5.05L13.06 5.05A1.76 1.76 0 0 1 14.82 6.81L14.82 11.64A2 2 0 0 1 12.82 13.64L2.74 13.64A2 2 0 0 1 0.74 11.64ZM10.64 9.23A2.86 2.86 0 0 1 4.92 9.23A2.86 2.86 0 0 1 10.64 9.23"
+            }
+            Self::Eye => {
+                "M0.9 8.3C2.6 5.1 5.1 3.5 7.9 3.5C10.7 3.5 13.2 5.1 14.9 8.3C13.2 11.5 10.7 13.1 7.9 13.1C5.1 13.1 2.6 11.5 0.9 8.3ZM10.3 8.3A2.4 2.4 0 0 1 5.5 8.3A2.4 2.4 0 0 1 10.3 8.3"
             }
             Self::Envelope => {
                 "M1.02 5.33A2 2 0 0 1 3.02 3.33L12.79 3.33A2 2 0 0 1 14.79 5.33L14.79 11.01A2 2 0 0 1 12.79 13.01L3.02 13.01A2 2 0 0 1 1.02 11.01ZM1.72 4.13L7.91 8.9L14.09 4.13M1.82 12.21L6.18 7.93M13.99 12.21L9.63 7.93"
@@ -836,6 +840,7 @@ impl Symbol {
             Self::Mic => "mic",
             Self::Camera => "camera",
             Self::Envelope => "envelope",
+            Self::Eye => "eye",
             Self::Calendar => "calendar",
             Self::Flag => "flag",
             Self::PaperPlane => "paperplane",
@@ -999,6 +1004,7 @@ impl Symbol {
             Self::Ellipsis => (1.1115, 0.378),
             Self::EllipsisCircle => (1.1707, 1.1707),
             Self::Envelope => (1.4378, 1.0295),
+            Self::Eye => (1.4378, 0.9726),
             Self::ExclamationMarkCircle => (1.1707, 1.1707),
             Self::ExclamationMarkCircleFill => (1.1707, 1.1707),
             Self::ExclamationMarkTriangle => (1.2434, 1.1256),

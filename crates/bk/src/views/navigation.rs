@@ -59,6 +59,27 @@ impl<T: Clone + PartialEq> History<T> {
             self.position += 1;
         }
     }
+
+    /// `WKBackForwardList.backList`: the pages before the current one, oldest first.
+    pub fn back_list(&self) -> &[T] {
+        &self.entries[..self.position]
+    }
+
+    /// `WKBackForwardList.forwardList`: the pages after the current one, nearest first.
+    pub fn forward_list(&self) -> &[T] {
+        &self.entries[self.position + 1..]
+    }
+
+    /// `WKWebView.go(to:)`: moves `offset` pages, back when negative; an offset past either end does nothing.
+    pub fn go(&mut self, offset: isize) {
+        if let Some(position) = self
+            .position
+            .checked_add_signed(offset)
+            .filter(|position| *position < self.entries.len())
+        {
+            self.position = position;
+        }
+    }
 }
 
 pub struct NavigationButtons(Rect);
@@ -124,5 +145,29 @@ impl<T: Clone + PartialEq + 'static> Component for HistoryMenuActions<T> {
             }
         });
         rect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::History;
+
+    #[test]
+    fn lists_and_jumps_through_the_pages() {
+        let mut history = History::new("a");
+        for page in ["b", "c", "d"] {
+            history.push(page);
+        }
+        history.back();
+        assert_eq!(history.back_list(), ["a", "b"]);
+        assert_eq!(history.forward_list(), ["d"]);
+        history.go(-2);
+        assert_eq!(*history.current(), "a");
+        history.go(-1);
+        assert_eq!(*history.current(), "a");
+        history.go(3);
+        assert_eq!(*history.current(), "d");
+        history.go(1);
+        assert_eq!(*history.current(), "d");
     }
 }

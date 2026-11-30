@@ -1031,6 +1031,8 @@ An `Alert` draws on the `SheetStyle` of the theme and the containers.
 | `.push(page)` | Goes to `page` and drops the forward pages. Pushing the current page does nothing |
 | `.back()`, `.forward()` | Move one step if possible |
 | `.can_go_back()`, `.can_go_forward()` | Whether a step is possible |
+| `.back_list()`, `.forward_list()` | The pages before the current one, oldest first, and after it, nearest first (`WKBackForwardList`) |
+| `.go(offset)` | Moves `offset` pages, back when negative; past either end it does nothing |
 
 ### `NavigationButtons`
 

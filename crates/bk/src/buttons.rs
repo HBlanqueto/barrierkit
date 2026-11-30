@@ -5,7 +5,7 @@ use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 
 use crate::controls::{dimmed, shadowed};
 use crate::elements::{Overrides, forward_overrides};
-use crate::environment::use_is_enabled;
+use crate::environment::{use_disabled, use_is_enabled};
 use crate::i18n::text;
 use crate::interaction::{control_state, use_interaction};
 use crate::layout::ambient;
@@ -68,6 +68,7 @@ pub struct MenuButton {
     label_style: LabelStyle,
     menu_indicator: Visibility,
     pulls_down: bool,
+    disabled: bool,
     items: Vec<MenuItem>,
     on_activate: Option<Callback<String, ()>>,
     style: Theme,
@@ -82,6 +83,7 @@ impl MenuButton {
             label_style: LabelStyle::IconOnly,
             menu_indicator: Visibility::Automatic,
             pulls_down: true,
+            disabled: false,
             items,
             on_activate: None,
             style: Theme::tengen(),
@@ -122,6 +124,11 @@ impl MenuButton {
         self
     }
 
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
     pub fn on_activate(mut self, callback: impl Into<Callback<String, ()>>) -> Self {
         self.on_activate = Some(callback.into());
         self
@@ -134,7 +141,7 @@ impl Component for MenuButton {
     fn render(&self) -> impl IntoElement {
         let style: MenuButtonStyle = resolve(&self.style);
         let interaction = use_interaction();
-        let disabled = !use_is_enabled();
+        let disabled = use_disabled(self.disabled);
         let state = control_state(interaction, disabled);
         let paints = Paints::current(state);
         let mut area = use_state(Area::default);

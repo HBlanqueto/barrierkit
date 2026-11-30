@@ -9,15 +9,18 @@ use freya_core::prelude::*;
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
+use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 
 use crate::buttons::open_menu_below;
 use crate::controls::{dimmed, edge_label, labeled, opacity_when, shadowed};
 use crate::elements::{Overrides, forward_overrides};
 use crate::environment::{use_disabled, use_environment, use_is_enabled, use_provide_environment};
+use crate::gesture::LongPressGesture;
 use crate::i18n::text;
 use crate::interaction::{control_state, use_interaction};
 use crate::layout::ambient;
+use crate::menu::MenuItem;
+use crate::modifiers::ViewModifiers;
 use crate::style::text_style;
 use crate::styles::Painted;
 use crate::styles::{
@@ -88,6 +91,7 @@ pub struct IconButton {
     label: Cow<'static, str>,
     disabled: bool,
     on_press: Option<Callback<(), ()>>,
+    menu: Option<(Vec<MenuItem>, Callback<String, ()>)>,
     style: Theme,
     overrides: Overrides,
 }
@@ -99,6 +103,7 @@ impl IconButton {
             label: label.into(),
             disabled: false,
             on_press: None,
+            menu: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
@@ -116,6 +121,17 @@ impl IconButton {
 
     pub fn on_press(mut self, callback: impl Into<Callback<(), ()>>) -> Self {
         self.on_press = Some(callback.into());
+        self
+    }
+
+    /// `NSSegmentedControl.setMenu(_:forSegment:)`: a long press or a secondary click opens `items` below
+    /// the button instead of pressing it, as Finder's Back and Forward list the folders visited.
+    pub fn menu(
+        mut self,
+        items: Vec<MenuItem>,
+        on_activate: impl Into<Callback<String, ()>>,
+    ) -> Self {
+        self.menu = Some((items, on_activate.into()));
         self
     }
 }
@@ -136,6 +152,9 @@ impl Component for IconButton {
             style.animation,
         );
         let on_press = self.on_press.clone();
+        let mut area = use_state(Area::default);
+        // A long press that opened the menu has no press of its own when the pointer comes up.
+        let mut held = use_state(|| false);
         let (width, height) = style.size;
         let radius = style.shape.corner_radius(width, height, ambient());
         let opacity = opacity_when(disabled, style.opacity, style.disabled_opacity);
@@ -152,7 +171,13 @@ impl Component for IconButton {
             .bordered(&paints, style.border.as_ref())
             .maybe(scale != 1.0, |el| el.scale(scale))
             .map(on_press.filter(|_| enabled), |el, on_press| {
-                el.on_press(move |_| on_press.call(()))
+                el.on_press(move |_| {
+                    let opened = *held.peek();
+                    match opened {
+                        true => held.set(false),
+                        false => on_press.call(()),
+                    }
+                })
             })
             .child(item_symbol(
                 self.symbol,
@@ -164,7 +189,29 @@ impl Component for IconButton {
             dimmed(shadowed(button, &style.shadows), opacity),
             radius.top_left(),
         );
-        self.overrides.apply(root)
+        let Some((items, on_activate)) = self.menu.clone().filter(|_| enabled) else {
+            return self.overrides.apply(root);
+        };
+        let open = move || open_menu_below(items.clone(), *area.peek(), Some(on_activate.clone()));
+        let secondary = open.clone();
+        // Each wrapper holds its own pointer-down handler: Freya keeps one per element.
+        let pressed = rect()
+            .gesture(LongPressGesture::new().on_ended(move |_| {
+                held.set(true);
+                open();
+            }))
+            .child(root);
+        let wrapped = rect()
+            .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+            .on_pointer_down(move |event: Event<PointerEventData>| match event.data() {
+                PointerEventData::Mouse(mouse) if mouse.button == Some(MouseButton::Right) => {
+                    event.stop_propagation();
+                    secondary();
+                }
+                _ => held.set_if_modified(false),
+            })
+            .child(pressed);
+        self.overrides.apply(wrapped)
     }
 }
 
@@ -779,7 +826,7 @@ pub(crate) struct ToolbarPill {
 impl Component for ToolbarPill {
     fn render(&self) -> impl IntoElement {
         let interaction = use_interaction();
-        let mut area = use_state(torin::prelude::Area::default);
+        let mut area = use_state(Area::default);
         let paints = Paints::current(control_state(interaction, !self.enabled));
         let height = TOOLBAR_PILL_HEIGHT;
         let rows = self.rows.clone();
@@ -857,7 +904,7 @@ forward_overrides!(ToolbarOverflow);
 
 impl Component for ToolbarOverflow {
     fn render(&self) -> impl IntoElement {
-        let mut area = use_state(torin::prelude::Area::default);
+        let mut area = use_state(Area::default);
         let items = self.items.clone();
         let on_activate = self.on_activate.clone();
         let root = rect()

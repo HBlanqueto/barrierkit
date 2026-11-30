@@ -398,6 +398,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `choices::ColorWell::style` | method | `.pickerStyle(.palette)` on one view | ≈ `NSColorWell.colorWellStyle` | ≈ `UIColorWell` | Changes the style of one color well | [Styles](../../crates/bk/src/styles/color_well.rs) |
 | `choices::ChoiceCards::style` | method | — | — | — | Changes the style of one set of choice cards | [Styles](../../crates/bk/src/styles/color_well.rs) |
 | `choices::IconPicker::style` | method | — | — | — | Changes the style of one icon picker | [Styles](../../crates/bk/src/styles/icon_picker.rs) |
+| `compact::IconButton::menu` | method | `Menu(primaryAction:)` | `NSSegmentedControl.setMenu(_:forSegment:)` | `UIButton.menu` | Opens a menu below the button on a long press or a secondary click | [5](05-controls.md#compact-buttons) |
 | `compact::IconButton::style` | method | `.buttonStyle(_:)` on one view | ≈ `NSButton.bezelStyle` | ≈ `UIButton.Configuration` | Changes the style of one icon button | [Styles](../../crates/bk/src/styles/icon_button.rs) |
 | `compact::Stepper::style` | method | — | — | — | Changes the style of one stepper | [Styles](../../crates/bk/src/styles/stepper.rs) |
 | `compact::ToggleGroup::style` | method | — | — | — | Changes the style of one toggle group | [Styles](../../crates/bk/src/styles/toggle_group.rs) |
@@ -638,6 +639,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `Mic` | `mic` | 2026-11-20 |
 | `Camera` | `camera` | 2026-11-20 |
 | `Envelope` | `envelope` | 2026-11-20 |
+| `Eye` | `eye` | 2026-11-30 |
 | `Calendar` | `calendar` | 2026-11-20 |
 | `Flag` | `flag` | 2026-11-20 |
 | `PaperPlane` | `paperplane` | 2026-11-20 |
@@ -1059,6 +1061,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `buttons::MenuButton::system_image` | function | `Menu(_:systemImage:)` | — | `UIMenu` | A menu button that shows only a symbol | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::label_style` | method | `.labelStyle(_:)` | — | — | Shows the symbol alone or before the label | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::menu_indicator` | method | `.menuIndicator(_:)` | — | — | `Visible` draws the down chevron after an icon-only label, as a toolbar `Menu` | [5](05-controls.md#menu-buttons) |
+| `buttons::MenuButton::disabled` | method | `.disabled(_:)` | `NSButton.isEnabled` | `UIButton.isEnabled` | Draws the button off and opens no menu; it keeps its place in a toolbar's shared glass | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::pulls_down` | method | — | `NSPopUpButton.pullsDown` | — | `false` turns the indicator into the up-and-down chevron of a pop-up | [5](05-controls.md#menu-buttons) |
 | `buttons::LabelStyle` | enum | `LabelStyle` (`.iconOnly`, `.titleAndIcon`) | — | — | How a menu button with a symbol shows it | [5](05-controls.md#menu-buttons) |
 | `buttons::ComboButton` | struct | `≈ Menu` | `NSComboButton` | ≈ `UIButton` | Main action plus a chevron that opens a menu | [5](05-controls.md#menu-buttons) |
@@ -1593,6 +1596,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 |---|---|---|---|---|---|---|
 | `views::navigation::History` | struct | — | — | — | A back-and-forward list of pages | [11](11-views.md#history) |
 | `views::navigation::History::push`, `back`, `forward`, `current`, `can_go_back`, `can_go_forward` | method | — | ≈ `WKBackForwardList` | — | Adds a page after the current one and drops the pages ahead of it; moves back and forward; the current page and whether a move is possible | [11](11-views.md#history) |
+| `views::navigation::History::back_list`, `forward_list`, `go` | method | — | `WKBackForwardList.backList`, `forwardList`; `WKWebView.go(to:)` | — | The pages behind and ahead of the current one; moves several pages at once | [11](11-views.md#history) |
 | `views::navigation::NavigationButtons` | struct | — | — | — | Back and forward buttons in a tool group, with Alt+arrow shortcuts | [11](11-views.md#navigationbuttons) |
 | `modifiers::ViewModifiers::sheet` | method | `sheet(isPresented:content:)` | ≈ `NSViewController.presentAsSheet(_:)` | ≈ `UIViewController.present(_:animated:)` | Shows a `Sheet` while a `State<bool>` is true | [11](11-views.md#sheet) |
 | `modifiers::ViewModifiers::alert` | method | `alert(_:isPresented:actions:message:)` | ≈ `NSAlert.beginSheetModal(for:)` | ≈ `UIViewController.present(_:animated:)` | Shows an `Alert` while a `State<bool>` is true; any button, Enter or Escape writes `false` | [11](11-views.md#sheet) |
@@ -1741,6 +1745,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `portal::open_uri` | fn | `OpenURLAction` | `NSWorkspace.open(_:)` | `UIApplication.open(_:options:completionHandler:)` | Opens a URI in its default app through the portal | [13](13-app.md#portals) |
 | `portal::open_file` | fn | — | `NSWorkspace.open(_:)` | — | Opens a local file in its default app, or in the one the user picks from the desktop's chooser, through the portal | [13](13-app.md#portals) |
 | `portal::notify` | fn | — | ≈ `UNUserNotificationCenter` | ≈ `UNUserNotificationCenter` | Sends a notification through the notification portal | [13](13-app.md#portals) |
+| `portal::compose_email` | fn | — | `NSSharingService` (`composeEmail`) | `MFMailComposeViewController` | Opens a new message in the user's mail app with files attached, through the Email portal | [13](13-app.md#portals) |
 | `portal::file_uri` | fn | — | ≈ `URL.init(fileURLWithPath:)` | — | `ctappearance::file_uri`: a path as a percent-encoded `file://` URI | [13](13-app.md#portals) |
 | `portal::file_path` | fn | — | — | — | `ctappearance::file_path`: a `file://` URI back into a path | [13](13-app.md#portals) |
 

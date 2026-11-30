@@ -289,10 +289,13 @@ Module `compact`.
 
 | Item | Build | Reports |
 |---|---|---|
-| `IconButton` | `IconButton::new(Symbol, label)`, `.disabled(bool)`, `.style(\|s\| ..)` | `.on_press(\|_\| ..)` |
+| `IconButton` | `IconButton::new(Symbol, label)`, `.disabled(bool)`, `.style(\|s\| ..)`, `.menu(items, on_activate)` | `.on_press(\|_\| ..)`; the menu's item id |
 | `Stepper` | `Stepper::new(label, State<i64>, min, max)` (shown clamped), `.disabled(bool)`, `.style(\|s\| ..)` | — (writes the `State`) |
 | `ToggleGroup` | `ToggleGroup::new(label)`, `.item(text, Face, label, State<bool>)` per toggle, `.style(\|s\| ..)` | — (each toggle writes its `State`) |
 
+- `IconButton::menu` opens `items` below the button on a long press (`GESTURE.long_press_ms`) or a
+  secondary click, as `NSSegmentedControl.setMenu(_:forSegment:)` does for Finder's Back and
+  Forward; the press that opened it runs no `on_press`.
 - `IconButton` is 30 × 30 with a 16 symbol (`ICON_BUTTON`). Inside a
   [`ToolGroup`](#toolbar-controls) or a `Titlebar` it becomes a capsule as tall as the bar's
   platter, 38 × 38 in the unified bar, 26 × 24 in the compact one and 30 × 28 in the expanded one
@@ -340,7 +343,7 @@ as a popover menu below the button.
 
 | Item | Build | Reports |
 |---|---|---|
-| `MenuButton` | `MenuButton::new(label, items)`, `MenuButton::system_image(label, Symbol, items)` (only the symbol, borderless, like the «⋯» of a list row, lit under the pointer like `PopUpButton`; `label` names it for screen readers), `.label_style(LabelStyle::TitleAndIcon)` (the symbol before the label, on the bezel), `.menu_indicator(Visibility::Visible)` (the chevron after the symbol alone, as a toolbar `Menu`), `.pulls_down(false)` (that chevron becomes the up-and-down one of a pop-up, `ICON_BUTTON.toolbar_popup_chevron`, as Finder's view item), `.style(\|s\| ..)`. In a `Titlebar` it takes the toolbar's height, symbol size and ink, as an `IconButton` there | `.on_activate(\|id: String\| ..)` |
+| `MenuButton` | `MenuButton::new(label, items)`, `MenuButton::system_image(label, Symbol, items)` (only the symbol, borderless, like the «⋯» of a list row, lit under the pointer like `PopUpButton`; `label` names it for screen readers), `.label_style(LabelStyle::TitleAndIcon)` (the symbol before the label, on the bezel), `.menu_indicator(Visibility::Visible)` (the chevron after the symbol alone, as a toolbar `Menu`), `.pulls_down(false)` (that chevron becomes the up-and-down one of a pop-up, `ICON_BUTTON.toolbar_popup_chevron`, as Finder's view item), `.disabled(bool)` (unlike the `.disabled` modifier, it keeps the button in a toolbar's shared glass), `.style(\|s\| ..)`. In a `Titlebar` it takes the toolbar's height, symbol size and ink, as an `IconButton` there | `.on_activate(\|id: String\| ..)` |
 | `ComboButton` | `ComboButton::new(label, items)`, `.style(\|s\| ..)` | `.on_press(\|_\| ..)` for the label, `.on_activate(\|id: String\| ..)` for the menu |
 | `HelpLink` | `HelpLink::new()`, `.style(\|s\| ..)` | `.on_press(\|_\| ..)` |
 | `ControlGroup` | `ControlGroup::new(label)`, `.child(..)`, `.style(\|s\| ..)` | — (its children report) |
