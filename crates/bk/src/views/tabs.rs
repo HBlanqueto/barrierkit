@@ -11,6 +11,7 @@ use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{control_state, use_interaction};
 use crate::menu::{measure_face, measure_text};
 use crate::platform::backdrop::{Declared, GlassLook};
+use crate::platform::{DecorationResponse, WindowControls};
 use crate::style::text_style;
 use crate::styles::Painted;
 use crate::styles::{
@@ -19,7 +20,7 @@ use crate::styles::{
 };
 use crate::symbol::{Symbol, symbol};
 use crate::theme::color;
-use crate::titlebar::{Titlebar, WindowToolbarStyle};
+use crate::titlebar::{Titlebar, WindowToolbarStyle, preference_height};
 use crate::views::toolbar::{ToolbarItem, ToolbarItemPlacement};
 
 #[derive(PartialEq)]
@@ -145,17 +146,28 @@ impl TabView {
             .padding(Gaps::new_all(style.padding))
             .spacing(style.spacing)
             .children(tabs);
-        // NSTabViewController's `.toolbar` tabs are the window's `.preference` toolbar; the bar takes the page's width.
+        let system_bar = try_consume_root_context::<WindowControls>().is_some_and(|controls| {
+            controls.status.peek().decoration == DecorationResponse::Server
+        });
+        // NSTabViewController's `.toolbar` tabs are the window's `.preference` toolbar. It lies over the page, out of the
+        // size a fitted window takes, so the window follows each page's width (torin sizes a filling child to the window).
+        let bar_height = if system_bar { 0.0 } else { preference_height() };
         rect()
-            .direction(Direction::Vertical)
+            .maybe_child(page.map(|page| {
+                rect()
+                    .padding(Gaps::new(bar_height, 0.0, 0.0, 0.0))
+                    .child(page)
+            }))
             .child(
-                rect().width(Size::fill_minimum()).child(
-                    Titlebar::new()
-                        .toolbar_style(WindowToolbarStyle::Preference)
-                        .toolbar(ToolbarItem::new(ToolbarItemPlacement::Principal, strip)),
-                ),
+                rect()
+                    .position(Position::new_absolute().top(0.0).left(0.0))
+                    .width(Size::percent(100.0))
+                    .child(
+                        Titlebar::new()
+                            .toolbar_style(WindowToolbarStyle::Preference)
+                            .toolbar(ToolbarItem::new(ToolbarItemPlacement::Principal, strip)),
+                    ),
             )
-            .maybe_child(page)
     }
 
     fn boxed(

@@ -1237,6 +1237,8 @@ impl Runtime {
         for chrome in &mut window.chromes {
             chrome.slide(chrome.wanted.placement.origin, height);
         }
+        // The bar row's view takes the container's coordinates, which a new height moves even when no chrome changes.
+        window.place_bar();
     }
 
     pub(super) fn push(&mut self, id: u64, event: PlatformEvent) {
