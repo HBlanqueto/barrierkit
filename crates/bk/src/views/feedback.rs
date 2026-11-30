@@ -7,7 +7,7 @@ use freya_core::integration::AppComponent;
 use ctdesign::{
     DIALOG_ALERT_BADGE, DIALOG_ALERT_CAUTION, DIALOG_ALERT_CAUTION_AT, DIALOG_ALERT_CAUTION_SIZE,
     DIALOG_ALERT_HELP_INSET, DIALOG_ALERT_HELP_SIZE, DIALOG_BUTTON_WIDTH, DIALOG_SHEET_HEIGHT,
-    DIALOG_SHEET_WIDTH, SPACE_2, TOOLBAR_PALETTE_SHEET_HEIGHT, TOOLBAR_PALETTE_SHEET_WIDTH,
+    DIALOG_SHEET_WIDTH, SPACE_2,
 };
 
 use crate::elements::{HStack, Overrides, forward_container, forward_overrides};
@@ -306,27 +306,34 @@ fn sheet(content: impl IntoElement, style: &SheetStyle) -> Rect {
         .main_align(Alignment::Center)
         .cross_align(Alignment::Center)
         .child(SheetPresence)
-        .child(crate::controls::shadowed(
-            rect()
-                .a11y_role(AccessibilityRole::Dialog)
-                .padding(Gaps::new_all(style.padding))
-                .corner_radius(
-                    style
-                        .shape
-                        .corner_radius(0.0, 0.0, LayoutDirection::LeftToRight),
+        .child(sheet_panel(content, style))
+}
+
+// A sheet's own surface: its padding, shape, background, border and shadow.
+pub(crate) fn sheet_panel(content: impl IntoElement, style: &SheetStyle) -> Element {
+    let paints = Paints::current(ControlState::default());
+    crate::controls::shadowed(
+        rect()
+            .a11y_role(AccessibilityRole::Dialog)
+            .padding(Gaps::new_all(style.padding))
+            .corner_radius(
+                style
+                    .shape
+                    .corner_radius(0.0, 0.0, LayoutDirection::LeftToRight),
+            )
+            .painted(&paints, &style.background)
+            .map(style.border.as_ref(), |el, (paint, width)| {
+                el.border(
+                    Border::new()
+                        .width(*width)
+                        .alignment(BorderAlignment::Outer)
+                        .fill(color(paints.color(paint))),
                 )
-                .painted(&paints, &style.background)
-                .map(style.border.as_ref(), |el, (paint, width)| {
-                    el.border(
-                        Border::new()
-                            .width(*width)
-                            .alignment(BorderAlignment::Outer)
-                            .fill(color(paints.color(paint))),
-                    )
-                })
-                .child(content),
-            &style.shadows,
-        ))
+            })
+            .child(content),
+        &style.shadows,
+    )
+    .into_element()
 }
 
 #[derive(PartialEq)]
@@ -727,20 +734,13 @@ impl Component for Alert {
     }
 }
 
-// A sheet takes its content's size, never more than its window or AppKit's largest sheet, the toolbar palette (which
-// hangs past a narrower window in Finder): content that follows its sheet's size would otherwise widen it frame
-// after frame.
+// A sheet takes its content's size, never more than the window it opens on: content that follows its sheet's size
+// would otherwise widen it frame after frame.
 fn sheet_fit((width, height): (f32, f32), (most_width, most_height): (f32, f32)) -> (u32, u32) {
-    let within = |value: f32, most: f32, largest: f32| {
-        if most > 0.0 {
-            value.min(most.max(largest))
-        } else {
-            value
-        }
-    };
+    let within = |value: f32, most: f32| if most > 0.0 { value.min(most) } else { value };
     (
-        within(width, most_width, TOOLBAR_PALETTE_SHEET_WIDTH).ceil() as u32,
-        within(height, most_height, TOOLBAR_PALETTE_SHEET_HEIGHT).ceil() as u32,
+        within(width, most_width).ceil() as u32,
+        within(height, most_height).ceil() as u32,
     )
 }
 
@@ -754,20 +754,11 @@ mod sheet_tests {
     #[test]
     fn content_that_follows_its_sheet_stops_at_the_window() {
         // The palette's first version took its sheet's width less 32 while the sheet fitted it plus its padding.
-        for window in [WINDOW, (1400.0, 600.0)] {
-            let mut sheet = 510.0;
-            for _ in 0..200 {
-                sheet = sheet_fit((sheet - 32.0 + 2.0 * PADDING, 400.0), window).0 as f32;
-            }
-            assert_eq!(sheet, window.0.max(TOOLBAR_PALETTE_SHEET_WIDTH));
+        let mut sheet = 510.0;
+        for _ in 0..200 {
+            sheet = sheet_fit((sheet - 32.0 + 2.0 * PADDING, 400.0), WINDOW).0 as f32;
         }
-    }
-
-    #[test]
-    fn the_toolbar_palette_hangs_past_a_narrow_window_as_in_finder() {
-        let palette = (TOOLBAR_PALETTE_SHEET_WIDTH, TOOLBAR_PALETTE_SHEET_HEIGHT);
-        assert_eq!(sheet_fit(palette, (700.0, 400.0)), (1069, 500));
-        assert_eq!(sheet_fit((300.0, 200.0), (700.0, 400.0)), (300, 200));
+        assert_eq!(sheet, WINDOW.0);
     }
 
     #[test]

@@ -743,6 +743,7 @@ enum Native {
     Size(u32, u32),
     MinWidth(u32),
     Toolbar(TitlebarBar, Option<WindowToolbarStyle>),
+    Movable(bool),
 }
 
 fn native(id: u64, command: Native) {
@@ -770,6 +771,7 @@ fn native(id: u64, command: Native) {
             }
         }
         Native::Title(title) => window.setTitle(&NSString::from_str(&title)),
+        Native::Movable(movable) => window.setMovable(movable),
         Native::Subtitle(subtitle) => window.setSubtitle(&NSString::from_str(&subtitle)),
         Native::Toolbar(bar, toolbar_style) => {
             let style = match (bar, toolbar_style) {
@@ -1921,6 +1923,7 @@ impl Runtime {
                     WindowCommand::Close => later(id, Native::Close),
                     WindowCommand::Minimize => later(id, Native::Minimize),
                     WindowCommand::Move(_) => window.view.begin_move(),
+                    WindowCommand::Movable(movable) => later(id, Native::Movable(movable)),
                     WindowCommand::ToggleMaximize => later(id, Native::Zoom),
                     WindowCommand::ToggleFullscreen => later(id, Native::FullScreen),
                     WindowCommand::Present(_) => later(id, Native::Present),

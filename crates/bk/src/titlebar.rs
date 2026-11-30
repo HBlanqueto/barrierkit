@@ -31,15 +31,16 @@ use ctdesign::{
     TITLEBAR_TOOLBAR_START,
 };
 use ctdesign::{
-    HAIRLINE, HEADLINE, SIDEBAR, SUBHEADLINE, TOOLBAR_ICON_AND_LABEL_HEIGHT, TOOLBAR_LABEL_GAP,
-    TOOLBAR_PALETTE_CELL_HEIGHT, TOOLBAR_PALETTE_CELL_WIDTH, TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH,
-    TOOLBAR_PALETTE_HEIGHT, TOOLBAR_PALETTE_IN_BAR_OPACITY, TOOLBAR_PALETTE_PADDING_TOP,
-    TOOLBAR_PALETTE_PADDING_X, TOOLBAR_PALETTE_ROW_GAP, TOOLBAR_PALETTE_SHEET_WIDTH,
-    TOOLBAR_PALETTE_SPACE, TOOLBAR_SEARCH_MIN_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
-    TOOLBAR_SEARCH_SHARE, TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP,
+    DRAG, HAIRLINE, HEADLINE, SIDEBAR, SUBHEADLINE, TOOLBAR_ICON_AND_LABEL_HEIGHT,
+    TOOLBAR_LABEL_GAP, TOOLBAR_PALETTE_CELL_HEIGHT, TOOLBAR_PALETTE_CELL_WIDTH,
+    TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH, TOOLBAR_PALETTE_IN_BAR_OPACITY, TOOLBAR_PALETTE_INSET,
+    TOOLBAR_PALETTE_PADDING_TOP, TOOLBAR_PALETTE_PADDING_X, TOOLBAR_PALETTE_ROW_GAP,
+    TOOLBAR_PALETTE_SHEET_HEIGHT, TOOLBAR_PALETTE_SHEET_WIDTH, TOOLBAR_PALETTE_SPACE,
+    TOOLBAR_SEARCH_MIN_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH, TOOLBAR_SEARCH_SHARE,
+    TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP,
 };
 use freya_core::prelude::*;
-use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
+use torin::prelude::{Alignment, Content, CursorPoint, Direction, Gaps, Position, Size};
 
 use crate::ProbeExt;
 use crate::app::DefaultsRevision;
@@ -341,11 +342,15 @@ impl Component for Titlebar {
         let customizing = use_state(|| false);
         let mut defaults = use_state(Vec::new);
         defaults.set_if_modified(default_ids(&self.toolbar));
+        let toolbar_drag = use_state(|| None);
+        let slots = use_state(Vec::new);
         let host = self.toolbar_id.map(|id| ToolbarHost {
             id,
             toolbars,
             customizing,
             defaults,
+            drag: toolbar_drag,
+            slots,
         });
         host_slot.set_if_modified(host);
         if let Some(host) = host.filter(|_| status.activated) {
@@ -425,7 +430,14 @@ impl Component for Titlebar {
         };
 
         let (hidden, widths, button, title_width) = overflow_states;
-        let toolbar = configured(&self.toolbar, host.and_then(|host| host.items()).as_deref());
+        let toolbar = match host.filter(|host| unified && *host.customizing.read()) {
+            Some(host) => editable(
+                &self.toolbar,
+                host,
+                theme::color(paints.color(&ShapeStyle::Role(Role::Separator))),
+            ),
+            None => configured(&self.toolbar, host.and_then(|host| host.items()).as_deref()),
+        };
         let count = toolbar
             .iter()
             .filter(
@@ -598,15 +610,14 @@ impl Component for Titlebar {
             Some(host) => {
                 let toolbar = self.toolbar.clone();
                 let title = self.title.clone().unwrap_or_default();
+                let customizing = *host.customizing.read();
                 host.attach(rect().width(Size::fill()).child(bar))
-                    .sheet(host.customizing, move || {
-                        CustomizationPalette {
-                            toolbar: toolbar.clone(),
-                            title: title.clone(),
-                            host,
-                        }
-                        .into_element()
-                    })
+                    .maybe_child(customizing.then(|| CustomizationOverlay {
+                        toolbar,
+                        title,
+                        host,
+                        bar_height: height,
+                    }))
                     .into_element()
             }
             None => bar,
@@ -936,37 +947,54 @@ fn default_ids(toolbar: &[ToolbarContent]) -> Vec<String> {
         .collect()
 }
 
-// The arrangement after one of AppKit's item actions, or `None` when the action changes nothing.
-fn edited(mut items: Vec<String>, id: &str, action: &str) -> Option<Vec<String>> {
-    let at = items.iter().position(|item| item == id)?;
-    match action {
-        "toolbar-move-previous" if at > 0 => items.swap(at, at - 1),
-        "toolbar-move-next" if at + 1 < items.len() => items.swap(at, at + 1),
-        "toolbar-remove" => {
-            items.remove(at);
+// What the user drags while the palette is open: a palette item, the bar's entry at an index, or the default set.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Dragged {
+    Palette(&'static str),
+    Bar(usize),
+    DefaultSet,
+}
+
+// A drop on the bar lands after each other entry whose middle is left of the pointer.
+fn drop_index(slots: &[(f32, f32)], x: f32) -> usize {
+    slots
+        .iter()
+        .filter(|(left, right)| (left + right) / 2.0 < x)
+        .count()
+}
+
+// The arrangement a drag leaves, dropped on the bar at `at` or let go elsewhere, as Finder's palette: a bar entry
+// let go off the bar leaves it.
+fn dropped(
+    items: &[String],
+    defaults: &[String],
+    dragged: Dragged,
+    at: Option<usize>,
+) -> Vec<String> {
+    let mut items = items.to_vec();
+    match (dragged, at) {
+        (Dragged::DefaultSet, Some(_)) => return defaults.to_vec(),
+        (Dragged::Palette(id), Some(at)) => items.insert(at.min(items.len()), id.to_string()),
+        (Dragged::Bar(from), at) if from < items.len() => {
+            let entry = items.remove(from);
+            if let Some(at) = at {
+                items.insert(at.min(items.len()), entry);
+            }
         }
-        _ => return None,
+        _ => {}
     }
-    Some(items)
+    items
 }
 
-fn edit_menu() -> Vec<MenuItem> {
-    vec![
-        MenuItem::action("toolbar-move-previous", text!("toolbar-move-previous")),
-        MenuItem::action("toolbar-move-next", text!("toolbar-move-next")),
-        MenuItem::Separator,
-        MenuItem::action("toolbar-remove", text!("toolbar-remove")),
-    ]
-}
-
-// AppKit's customization palette (Finder, macOS 27.2): the items to add, the default set, the display mode and Done.
-// A click on an item adds it at the bar's end, as its "Insert at end of toolbar" action; a click on the default set
-// restores it; a secondary click on an item already in the bar moves or removes it.
+// AppKit's customization palette (Finder, macOS 27.2): the items to drag onto the bar, the default set, the display
+// mode and Done, at most Finder's size; its items scroll in what `height` leaves them.
 #[derive(PartialEq)]
 struct CustomizationPalette {
     toolbar: Vec<ToolbarContent>,
     title: Cow<'static, str>,
     host: ToolbarHost,
+    width: f32,
+    height: f32,
 }
 
 impl Component for CustomizationPalette {
@@ -988,51 +1016,34 @@ impl Component for CustomizationPalette {
         });
         let paints = Paints::current(ControlState::default());
         let arranged = host.arranged();
+        // A palette item is a picture of the item: dragging it adds it, a click never runs its action.
         let cell = |view: Element, label: Cow<'static, str>, in_bar: bool, id: &'static str| {
-            rect()
-                .min_width(Size::px(TOOLBAR_PALETTE_CELL_WIDTH))
-                .height(Size::px(TOOLBAR_PALETTE_CELL_HEIGHT))
-                .direction(Direction::Vertical)
-                .cross_align(Alignment::Center)
-                .main_align(Alignment::Center)
-                .spacing(TOOLBAR_LABEL_GAP)
+            let body = move || {
+                rect()
+                    .min_width(Size::px(TOOLBAR_PALETTE_CELL_WIDTH))
+                    .height(Size::px(TOOLBAR_PALETTE_CELL_HEIGHT))
+                    .direction(Direction::Vertical)
+                    .cross_align(Alignment::Center)
+                    .main_align(Alignment::Center)
+                    .spacing(TOOLBAR_LABEL_GAP)
+                    .child(rect().interactive(false).child(view.clone()))
+                    .child(crate::compact::toolbar_label(label.clone(), true))
+            };
+            let ghost = ToolbarLook(body().into_element()).into_element();
+            body()
                 .opacity(if in_bar {
                     TOOLBAR_PALETTE_IN_BAR_OPACITY
                 } else {
                     1.0
                 })
-                // A palette item is a picture of the item: a click adds it, never runs its action.
-                .child(rect().interactive(false).child(view))
-                .child(crate::compact::toolbar_label(label, true))
                 .maybe(!in_bar, |el| {
-                    el.on_press(move |_| {
-                        let mut items = host.arranged();
-                        items.push(id.to_string());
-                        host.set_items(items);
+                    el.on_pointer_down(move |event: Event<PointerEventData>| {
+                        host.press(Dragged::Palette(id), ghost.clone(), &event)
                     })
                 })
-                // Finder edits its bar under the palette; a kit sheet blocks its window, so the cell offers the edits.
-                .maybe(in_bar, |el| {
-                    el.context_menu(edit_menu(), move |chosen: String| host.edit(id, &chosen))
-                })
                 .into_element()
         };
-        let separator = paints.color(&ShapeStyle::Role(Role::Separator));
-        let space = |flexible: bool| {
-            rect()
-                .width(Size::px(if flexible {
-                    TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH
-                } else {
-                    TOOLBAR_PALETTE_SPACE
-                }))
-                .height(Size::px(TOOLBAR_PALETTE_SPACE))
-                .border(Border::new().width(HAIRLINE).fill(theme::color(separator)))
-                .into_element()
-        };
-        let capsule = |item: &ToolbarItem| match item.bare_button {
-            true => ToolGroup::new().child(item.view.clone()).into_element(),
-            false => item.view.clone(),
-        };
+        let separator = theme::color(paints.color(&ShapeStyle::Role(Role::Separator)));
         let items = self.toolbar.iter().filter_map(|content| match content {
             ToolbarContent::Item(item) => {
                 let id = item.id?;
@@ -1043,31 +1054,48 @@ impl Component for CustomizationPalette {
             ToolbarContent::Spacer(_) => None,
         });
         let spaces = [
-            cell(space(false), text!("toolbar-space").into(), false, SPACE),
             cell(
-                space(true),
+                space_box(false, separator),
+                text!("toolbar-space").into(),
+                false,
+                SPACE,
+            ),
+            cell(
+                space_box(true, separator),
                 text!("toolbar-flexible-space").into(),
                 false,
                 FLEXIBLE_SPACE,
             ),
         ];
-        let defaults = self.toolbar.iter().filter_map(|content| match content {
-            ToolbarContent::Item(item) if item.shows_by_default => {
-                let label = item.label.clone().or(form_title(item).0)?;
-                let view = rect()
-                    .interactive(false)
-                    .child(capsule(item))
-                    .into_element();
-                Some(crate::compact::toolbar_labeled(view, label, true))
-            }
-            _ => None,
-        });
+        let defaults: Vec<_> = self
+            .toolbar
+            .iter()
+            .filter_map(|content| match content {
+                ToolbarContent::Item(item) if item.shows_by_default => {
+                    let label = item.label.clone().or(form_title(item).0)?;
+                    let view = rect()
+                        .interactive(false)
+                        .child(capsule(item))
+                        .into_element();
+                    Some(crate::compact::toolbar_labeled(view, label, true))
+                }
+                _ => None,
+            })
+            .collect();
+        let default_row = rect()
+            .direction(Direction::Horizontal)
+            .cross_align(Alignment::Center)
+            .spacing(TOOLBAR_PALETTE_ROW_GAP)
+            .children(defaults);
+        let default_ghost = ToolbarLook(default_row.clone().into_element()).into_element();
         let mut customizing = host.customizing;
-        // Finder's sheet keeps its size on any window, hanging past a narrower one; the sheet window adds its padding.
+        // The sheet adds its own padding around Finder's insets.
         let sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
         let inset = |finder: f32| (finder - sheet.padding).max(0.0);
         rect()
-            .width(Size::px(TOOLBAR_PALETTE_SHEET_WIDTH - 2.0 * sheet.padding))
+            .width(Size::px(self.width))
+            .height(Size::px(self.height))
+            .content(Content::flex())
             .padding(Gaps::new(
                 inset(TOOLBAR_PALETTE_PADDING_TOP),
                 inset(TOOLBAR_PALETTE_PADDING_X),
@@ -1077,18 +1105,15 @@ impl Component for CustomizationPalette {
             .spacing(TOOLBAR_PALETTE_PADDING_TOP)
             .child(crate::prelude::Text::new(text!("toolbar-palette-drag")))
             .child(
-                // A wrapping row grows by each line it wraps, so the fixed height is on a frame around it.
-                rect()
+                crate::scroll::ScrollView::new()
                     .width(Size::fill())
-                    .height(Size::px(TOOLBAR_PALETTE_HEIGHT))
+                    .height(Size::flex(1.0))
                     .child(ToolbarLook(
                         rect()
                             .width(Size::fill())
                             .direction(Direction::Horizontal)
                             .content(Content::wrap_spacing(TOOLBAR_PALETTE_ROW_GAP))
                             .spacing(TOOLBAR_PALETTE_ROW_GAP)
-                            // One chrome holds every item's glass, as the bar's does: a window keeps only a few.
-                            .child(crate::platform::backdrop::Declared::layer())
                             .children(items.chain(spaces))
                             .into_element(),
                     )),
@@ -1106,18 +1131,25 @@ impl Component for CustomizationPalette {
                     .content(Content::flex())
                     .cross_align(Alignment::Center)
                     .spacing(TOOLBAR_PALETTE_ROW_GAP)
-                    .on_press(move |_| host.set_items(host.defaults.peek().clone()))
-                    .child(crate::platform::backdrop::Declared::layer())
+                    .on_pointer_down(move |event: Event<PointerEventData>| {
+                        host.press(Dragged::DefaultSet, default_ghost.clone(), &event)
+                    })
                     .child(with_font(label(), HEADLINE).text(self.title.clone()))
-                    .child(rect().width(Size::flex(1.0)))
-                    .children(defaults)
+                    .child(
+                        rect()
+                            .width(Size::flex(1.0))
+                            .direction(Direction::Horizontal)
+                            .main_align(Alignment::End)
+                            .overflow(freya_core::prelude::Overflow::Clip)
+                            .child(default_row),
+                    )
                     .into_element(),
             ))
             .child(
                 rect()
                     .width(Size::fill())
                     .height(Size::px(HAIRLINE))
-                    .background(theme::color(separator)),
+                    .background(separator),
             )
             .child(
                 rect()
@@ -1158,6 +1190,159 @@ impl Component for ToolbarLook {
     }
 }
 
+fn capsule(item: &ToolbarItem) -> Element {
+    match item.bare_button {
+        true => ToolGroup::new().child(item.view.clone()).into_element(),
+        false => item.view.clone(),
+    }
+}
+
+fn space_box(flexible: bool, ink: Color) -> Element {
+    rect()
+        .width(Size::px(if flexible {
+            TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH
+        } else {
+            TOOLBAR_PALETTE_SPACE
+        }))
+        .height(Size::px(TOOLBAR_PALETTE_SPACE))
+        .border(Border::new().width(HAIRLINE).fill(ink))
+        .into_element()
+}
+
+// The palette under the bar, inside the window: Finder's bar stays live under its palette, which a sheet would block.
+// It takes the window's pointer while a drag runs and draws the dragged item under it.
+#[derive(PartialEq)]
+struct CustomizationOverlay {
+    toolbar: Vec<ToolbarContent>,
+    title: Cow<'static, str>,
+    host: ToolbarHost,
+    bar_height: f32,
+}
+
+impl Component for CustomizationOverlay {
+    fn render(&self) -> impl IntoElement {
+        let (host, bar_height) = (self.host, self.bar_height);
+        // The palette lies in the bar's tree but draws as a sheet: Show and OK are no toolbar items.
+        crate::compact::use_toolbar_items(None);
+        crate::environment::use_provide_environment(ToolbarDisplayMode::IconOnly);
+        // A drag on the bar moves an entry while the palette is open, not the window.
+        let controls = use_hook(|| {
+            let controls = WindowControls::get();
+            controls.set_movable(false);
+            controls
+        });
+        use_drop(move || controls.set_movable(true));
+        let window = *Platform::get().current_window().root_size.read();
+        let sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
+        // AppKit's sidebar keeps a drag that starts over it once the pointer leaves it, so the palette lies beside it.
+        let sidebar = crate::sidebar::sidebar_control().map_or(0.0, |control| control.occupied());
+        let width =
+            TOOLBAR_PALETTE_SHEET_WIDTH.min(window.width - sidebar - 2.0 * TOOLBAR_PALETTE_INSET);
+        let ghost = host
+            .drag
+            .read()
+            .clone()
+            .filter(|drag| drag.started)
+            .map(|drag| {
+                rect()
+                    .position(
+                        Position::new_absolute()
+                            .left((drag.at.x - drag.grab.x) as f32)
+                            .top((drag.at.y - drag.grab.y) as f32 - bar_height),
+                    )
+                    .interactive(false)
+                    .child(drag.ghost)
+            });
+        let palette = CustomizationPalette {
+            toolbar: self.toolbar.clone(),
+            title: self.title.clone(),
+            host,
+            width: width - 2.0 * sheet.padding,
+            height: TOOLBAR_PALETTE_SHEET_HEIGHT
+                .min(window.height - bar_height - TOOLBAR_PALETTE_INSET)
+                .max(0.0)
+                - 2.0 * sheet.padding,
+        };
+        rect()
+            .position(Position::new_global().top(bar_height).left(0.0))
+            .width(Size::px(window.width))
+            .height(Size::px((window.height - bar_height).max(0.0)))
+            .layer(Layer::Overlay)
+            .on_pointer_down(|event: Event<PointerEventData>| event.stop_propagation())
+            .on_mouse_down(|event: Event<MouseEventData>| event.stop_propagation())
+            .on_secondary_down(|event: Event<PressEventData>| event.stop_propagation())
+            .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                host.drag_to(event.global_location(), bar_height)
+            })
+            .on_global_pointer_up(move |_| host.drop())
+            .child(crate::platform::backdrop::Declared::filled_layer())
+            .child(crate::environment::EnvironmentScope::new(
+                crate::glass::DrawnGlass(true),
+                rect()
+                    .width(Size::fill())
+                    .child(
+                        rect()
+                            .width(Size::fill())
+                            .padding(Gaps::new(0.0, 0.0, 0.0, sidebar))
+                            .cross_align(Alignment::Center)
+                            .child(crate::views::feedback::sheet_panel(palette, &sheet)),
+                    )
+                    .maybe_child(ghost),
+            ))
+    }
+}
+
+// The bar while the palette is open: every arranged entry, spaces drawn as boxes, can be dragged along or off the bar
+// and reports where it sits, so a drag over the bar knows where it would land.
+fn editable(
+    toolbar: &[ToolbarContent],
+    host: ToolbarHost,
+    separator: Color,
+) -> Vec<ToolbarContent> {
+    let (shown, placeholder) = host.shown();
+    let fixed = toolbar
+        .iter()
+        .filter(|content| matches!(content, ToolbarContent::Item(item) if item.id.is_none()))
+        .cloned();
+    let entries = shown.iter().enumerate().filter_map(|(at, id)| {
+        let item = match id.as_str() {
+            SPACE | FLEXIBLE_SPACE => ToolbarItem::new(
+                ToolbarItemPlacement::Automatic,
+                space_box(id == FLEXIBLE_SPACE, separator),
+            ),
+            id => toolbar.iter().find_map(|content| match content {
+                ToolbarContent::Item(item) if item.id == Some(id) => Some(item.clone()),
+                _ => None,
+            })?,
+        };
+        let mut slots = host.slots;
+        let ghost = ToolbarLook(capsule(&item)).into_element();
+        let held = placeholder == Some(at);
+        let view = rect()
+            .on_sized(move |event: Event<SizedEventData>| {
+                let mut slots = slots.write();
+                if slots.len() <= at {
+                    slots.resize(at + 1, None);
+                }
+                slots[at] = Some((event.area.min_x(), event.area.max_x()));
+            })
+            .on_pointer_down(move |event: Event<PointerEventData>| {
+                event.stop_propagation();
+                host.press(Dragged::Bar(at), ghost.clone(), &event);
+            })
+            // The bar moves its window from a press on it; a press on an entry drags the entry.
+            .on_mouse_down(|event: Event<MouseEventData>| event.stop_propagation())
+            .maybe(held, |el| el.opacity(0.0))
+            .child(rect().interactive(false).child(item.view.clone()))
+            .into_element();
+        Some(ToolbarContent::Item(ToolbarItem {
+            bare_button: item.bare_button && !held,
+            ..item.with_view(view)
+        }))
+    });
+    fixed.chain(entries).collect()
+}
+
 /// AppKit's `NSToolbar.runCustomizationPalette(_:)`: opens the Customize Toolbar palette of the window's
 /// `Titlebar::toolbar_id` bar, as View ▸ Customize Toolbar… does.
 pub fn run_customization_palette() {
@@ -1181,6 +1366,29 @@ pub(crate) struct ToolbarHost {
     toolbars: State<BTreeMap<String, ToolbarConfig>>,
     customizing: State<bool>,
     defaults: State<Vec<String>>,
+    drag: State<Option<ToolbarDrag>>,
+    // Each shown bar entry's left and right edge in the window while the palette is open.
+    slots: State<Vec<Option<(f32, f32)>>>,
+}
+
+#[derive(Clone, PartialEq)]
+struct ToolbarDrag {
+    dragged: Dragged,
+    ghost: Element,
+    // Where the press began and where the pointer is, in window points, and the pointer inside the ghost.
+    from: CursorPoint,
+    at: CursorPoint,
+    grab: CursorPoint,
+    started: bool,
+    // The drop index while the pointer is over the bar.
+    over: Option<usize>,
+}
+
+impl ToolbarDrag {
+    // The bar entry that holds the dragged item's place while it hangs over the bar.
+    fn placeholder(&self) -> Option<usize> {
+        self.over.filter(|_| self.dragged != Dragged::DefaultSet)
+    }
 }
 
 impl ToolbarHost {
@@ -1217,9 +1425,79 @@ impl ToolbarHost {
         self.items().unwrap_or_else(|| self.defaults.peek().clone())
     }
 
-    fn edit(self, id: &str, action: &str) {
-        if let Some(items) = edited(self.arranged(), id, action) {
-            self.set_items(items);
+    // The bar as the palette shows it: the arrangement a drop at the pointer would leave, and the dragged entry's place.
+    fn shown(self) -> (Vec<String>, Option<usize>) {
+        match self.drag.read().as_ref() {
+            Some(drag) => self.shown_for(drag),
+            None => (self.arranged(), None),
+        }
+    }
+
+    fn press(self, dragged: Dragged, ghost: Element, event: &Event<PointerEventData>) {
+        if event.is_primary() {
+            let mut drag = self.drag;
+            drag.set(Some(ToolbarDrag {
+                dragged,
+                ghost,
+                from: event.global_location(),
+                at: event.global_location(),
+                grab: event.element_location(),
+                started: false,
+                over: None,
+            }));
+        }
+    }
+
+    fn drag_to(self, at: CursorPoint, bar_height: f32) {
+        let mut drag = self.drag;
+        let Some(mut current) = drag.peek().clone() else {
+            return;
+        };
+        if !current.started && (at - current.from).length() as f32 <= DRAG.threshold {
+            return;
+        }
+        let (shown, placeholder) = self.shown_for(&current);
+        let others: Vec<_> = self.slots.peek()[..shown.len().min(self.slots.peek().len())]
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| Some(*index) != placeholder)
+            .filter_map(|(_, slot)| *slot)
+            .collect();
+        current.started = true;
+        current.at = at;
+        current.over =
+            (at.y >= 0.0 && (at.y as f32) < bar_height).then(|| drop_index(&others, at.x as f32));
+        drag.set(Some(current));
+    }
+
+    fn shown_for(self, drag: &ToolbarDrag) -> (Vec<String>, Option<usize>) {
+        if !drag.started {
+            return (self.arranged(), None);
+        }
+        (
+            dropped(
+                &self.arranged(),
+                &self.defaults.peek(),
+                drag.dragged,
+                drag.over,
+            ),
+            drag.placeholder(),
+        )
+    }
+
+    fn drop(self) {
+        let mut drag = self.drag;
+        let Some(current) = drag.peek().clone() else {
+            return;
+        };
+        drag.set(None);
+        if current.started {
+            self.set_items(dropped(
+                &self.arranged(),
+                &self.defaults.peek(),
+                current.dragged,
+                current.over,
+            ));
         }
     }
 
@@ -2127,20 +2405,35 @@ mod tests {
     }
 
     #[test]
-    fn item_actions_move_and_remove_within_the_bar() {
-        let items = || ["a", "b", "c"].map(String::from).to_vec();
+    fn a_drop_lands_after_each_entry_whose_middle_is_left_of_the_pointer() {
+        let slots = [(0.0, 40.0), (50.0, 90.0), (100.0, 140.0)];
+        assert_eq!(drop_index(&slots, -5.0), 0);
+        assert_eq!(drop_index(&slots, 21.0), 1);
+        assert_eq!(drop_index(&slots, 69.0), 1);
+        assert_eq!(drop_index(&slots, 71.0), 2);
+        assert_eq!(drop_index(&slots, 500.0), 3);
+        assert_eq!(drop_index(&[], 10.0), 0);
+    }
+
+    #[test]
+    fn drags_insert_move_remove_and_restore_as_finders_palette() {
+        let items = ["a", "b", "c"].map(String::from);
+        let defaults = ["d", SPACE, "e"].map(String::from);
+        let drop = |dragged, at| dropped(&items, &defaults, dragged, at);
+        assert_eq!(drop(Dragged::Palette("x"), Some(1)), ["a", "x", "b", "c"]);
+        assert_eq!(drop(Dragged::Palette("x"), Some(9)), ["a", "b", "c", "x"]);
+        assert_eq!(drop(Dragged::Palette("x"), None), items);
         assert_eq!(
-            edited(items(), "b", "toolbar-move-previous").unwrap(),
-            ["b", "a", "c"]
+            drop(Dragged::Palette(SPACE), Some(0)),
+            [SPACE, "a", "b", "c"]
         );
-        assert_eq!(
-            edited(items(), "b", "toolbar-move-next").unwrap(),
-            ["a", "c", "b"]
-        );
-        assert_eq!(edited(items(), "b", "toolbar-remove").unwrap(), ["a", "c"]);
-        assert_eq!(edited(items(), "a", "toolbar-move-previous"), None);
-        assert_eq!(edited(items(), "c", "toolbar-move-next"), None);
-        assert_eq!(edited(items(), "x", "toolbar-remove"), None);
+        assert_eq!(drop(Dragged::Bar(0), Some(2)), ["b", "c", "a"]);
+        assert_eq!(drop(Dragged::Bar(2), Some(0)), ["c", "a", "b"]);
+        assert_eq!(drop(Dragged::Bar(1), Some(1)), items);
+        assert_eq!(drop(Dragged::Bar(1), None), ["a", "c"]);
+        assert_eq!(drop(Dragged::Bar(7), None), items);
+        assert_eq!(drop(Dragged::DefaultSet, Some(3)), defaults);
+        assert_eq!(drop(Dragged::DefaultSet, None), items);
     }
 
     #[test]

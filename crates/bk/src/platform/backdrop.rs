@@ -165,6 +165,14 @@ impl Declared {
         })
     }
 
+    // A chrome holds its holder's whole area, so ink that overhangs a bar is not clipped to the bar.
+    pub(crate) fn filled_layer() -> Element {
+        crate::glass::leaf(Self {
+            effect: Effect::Layer,
+            layout: crate::glass::layout(Size::fill(), Size::fill(), Position::new_absolute()),
+        })
+    }
+
     pub(crate) fn material(material: Material, radius: f32) -> Element {
         crate::glass::leaf(Self {
             effect: Effect::Material {

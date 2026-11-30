@@ -506,6 +506,10 @@ impl WindowControls {
         self.send(WindowCommand::Move(self.pointer_serial.get()));
     }
 
+    pub(crate) fn set_movable(&self, movable: bool) {
+        self.send(WindowCommand::Movable(movable));
+    }
+
     pub fn resize(&self, edge: WindowEdge) {
         self.send(WindowCommand::Resize(self.pointer_serial.get(), edge));
     }
@@ -518,6 +522,9 @@ pub(crate) enum WindowCommand {
     ToggleFullscreen,
     #[allow(dead_code, reason = "a Wayland input serial; macOS ignores it")]
     Move(u32),
+    // AppKit moves a titled window from a drag on its title bar; Wayland only when the kit asks.
+    #[allow(dead_code, reason = "only macOS applies it")]
+    Movable(bool),
     #[allow(dead_code, reason = "macOS resizes from the window server's own edges")]
     Resize(u32, WindowEdge),
     #[allow(dead_code, reason = "a Wayland activation token; macOS ignores it")]

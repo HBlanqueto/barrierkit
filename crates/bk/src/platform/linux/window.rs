@@ -541,6 +541,7 @@ impl Runtime {
                             | WindowCommand::MoveTabToNewWindow
                             | WindowCommand::MergeAllWindows
                             | WindowCommand::Fit(_)
+                            | WindowCommand::Movable(_)
                             | WindowCommand::MinWidth(_)
                             | WindowCommand::ImeCursor(_)
                             | WindowCommand::FieldCursor(_) => {}

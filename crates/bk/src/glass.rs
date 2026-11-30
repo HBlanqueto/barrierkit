@@ -34,9 +34,15 @@ pub(crate) fn native_glass() -> bool {
         composed_by_compositor()
             && try_consume_root_context::<crate::platform::backdrop::NativeGlass>()
                 .is_some_and(|support| support.0)
+            && !crate::environment::use_environment::<DrawnGlass>().0
     })
     .unwrap_or(false)
 }
+
+// Glass in a chrome sits under that chrome's ink, so controls on an opaque surface drawn over the window's glass
+// paint their own.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct DrawnGlass(pub(crate) bool);
 
 pub(crate) fn composed_by_compositor() -> bool {
     !transparency_reduced()

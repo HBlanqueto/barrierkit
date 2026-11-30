@@ -401,26 +401,33 @@ pop-up sooner with labels.
 
 Customize Toolbar… in that menu, or `titlebar::run_customization_palette()`
 (AppKit's `runCustomizationPalette(_:)`, for the app's View ▸ Customize
-Toolbar…), opens Finder's palette as a sheet: each item with a
+Toolbar…), opens Finder's palette under the bar: each item with a
 `ToolbarItem::id(_)` (AppKit's `itemIdentifier`) is a cell with its label,
 dimmed while it is in the bar, then Space and Flexible Space; below them the
-default set drawn as a bar; then Show with the display mode, and OK. The sheet
-keeps Finder's size, `TOOLBAR_PALETTE_SHEET_WIDTH` × `TOOLBAR_PALETTE_SHEET_HEIGHT`
-(1069 × 500), centred on the window and hanging past a narrower one, as Finder's.
+default set drawn as a bar; then Show with the display mode, and OK. It is at
+most Finder's size, `TOOLBAR_PALETTE_SHEET_WIDTH` × `TOOLBAR_PALETTE_SHEET_HEIGHT`
+(1069 × 500), and its items scroll when the window is smaller.
 
-| Gesture | Effect |
+| Drag | Effect |
 |---|---|
-| Click a cell | Adds the item at the bar's end (AppKit's "Insert at the end of the toolbar") |
-| Click the default set | Restores it |
-| Secondary click on a dimmed cell (an item already in the bar) | Move to the previous or next position, or Remove from Toolbar |
+| A cell onto the bar | The bar's entries part where it would land; the drop inserts it there |
+| An entry along the bar | Moves it |
+| An entry off the bar | Removes it |
+| The default set onto the bar | Restores it |
 
-Items without an id keep their place, ahead of the arranged ones.
+The dragged item follows the pointer. Space and Flexible Space drag as any item,
+any number of times, and show as boxes while the palette is open. Items without
+an id keep their place, ahead of the arranged ones.
 `ToolbarItem::shows_by_default(false)` (SwiftUI's `showsByDefault`) leaves an
 item out of the default set, so it waits in the palette. The arrangement is
-kept with the display mode under the toolbar id. Finder moves and removes items
-by dragging them in its bar, which stays live under its palette; a kit sheet
-blocks its window, so the kit offers those actions on the cells instead until
-the palette is a non-modal panel. Dragging is not built yet.
+kept with the display mode under the toolbar id.
+
+Finder's bar stays live under its palette, which a sheet would block, so the
+kit draws the palette inside the window: the window takes no other input, and
+on macOS it does not move from its bar while the palette is open. The palette
+lies beside the sidebar, because AppKit's sidebar keeps a drag that starts over
+it once the pointer leaves it. Its controls paint their own glass, since a
+chrome's glass lies under the chrome's ink.
 
 ## On macOS: window, full screen and top edge
 
