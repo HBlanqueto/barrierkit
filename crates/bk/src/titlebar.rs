@@ -1,20 +1,25 @@
 use std::borrow::Cow;
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use crate::app::use_app_storage;
 use crate::buttons::MenuButton;
 use crate::compact::{SearchRoom, SearchSlot};
 use crate::controls::ToolGroup;
 use crate::i18n::text;
+use crate::menu::CheckState;
 use crate::menu::MenuItem;
+use crate::modifiers::ViewModifiers;
 use crate::symbol::Symbol;
 use crate::tab_bar::TabBar;
 use crate::traffic::TrafficLights;
 use crate::views::split::{BarOverhang, SidebarToggle};
 use crate::views::table::Visibility;
 use crate::views::toolbar::{
-    ToolbarContent, ToolbarDefaultItemKind, ToolbarItem, ToolbarItemPlacement, lay_out, row,
+    ToolbarContent, ToolbarDefaultItemKind, ToolbarDisplayMode, ToolbarItem, ToolbarItemPlacement,
+    lay_out, row,
 };
 use ctappearance::window::{
     TitlebarAction, WindowBehavior, double_click_action, green_action, read_window_behavior,
@@ -26,8 +31,9 @@ use ctdesign::{
     TITLEBAR_TOOLBAR_START,
 };
 use ctdesign::{
-    SIDEBAR, SUBHEADLINE, TOOLBAR_SEARCH_MIN_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
-    TOOLBAR_SEARCH_SHARE, TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP,
+    SIDEBAR, SUBHEADLINE, TOOLBAR_ICON_AND_LABEL_HEIGHT, TOOLBAR_SEARCH_MIN_WIDTH,
+    TOOLBAR_SEARCH_OPEN_WIDTH, TOOLBAR_SEARCH_SHARE, TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED,
+    TOOLGROUP,
 };
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
@@ -61,6 +67,7 @@ pub struct Titlebar {
     toolbar_style: Option<WindowToolbarStyle>,
     left: Option<Element>,
     sidebar_toggle: bool,
+    toolbar_id: Option<&'static str>,
     toolbar: Vec<ToolbarContent>,
     probe: Option<&'static str>,
     close_only: bool,
@@ -91,6 +98,7 @@ impl Titlebar {
             toolbar_style: None,
             left: None,
             sidebar_toggle: true,
+            toolbar_id: None,
             toolbar: Vec::new(),
             probe: None,
             close_only: false,
@@ -147,6 +155,13 @@ impl Titlebar {
             sidebar_spacing: spacing,
             ..s
         })
+    }
+
+    /// SwiftUI's `toolbar(id:)`: the user can change this toolbar from its context menu, and the app keeps the choice
+    /// under `id` across launches, as AppKit's `NSToolbar(identifier:)` with `autosavesConfiguration`.
+    pub fn toolbar_id(mut self, id: &'static str) -> Self {
+        self.toolbar_id = Some(id);
+        self
     }
 
     /// SwiftUI's `toolbar(removing:)`: without the `SidebarToggle` the left slot holds only `.left` and the navigation items, as Finder's bar.
@@ -303,6 +318,19 @@ impl Component for Titlebar {
             .as_ref()
             .is_some_and(WindowControls::titlebar_overlaid);
         let style: TitlebarStyle = resolve(&self.style);
+        let mut toolbars = use_app_storage("toolbars", BTreeMap::<String, ToolbarConfig>::new());
+        let display_mode = self
+            .toolbar_id
+            .and_then(|id| toolbars.read().get(id).map(|config| config.display_mode))
+            .unwrap_or_default();
+        crate::environment::use_provide_environment(display_mode);
+        let style = match display_mode {
+            ToolbarDisplayMode::IconAndLabel => TitlebarStyle {
+                sidebar_height: TOOLBAR_ICON_AND_LABEL_HEIGHT,
+                ..style
+            },
+            _ => style,
+        };
         let control = crate::sidebar::sidebar_control();
         let sidebar = self.sidebar && control.is_none_or(|control| control.settled());
         let overhang = try_consume_context::<BarOverhang>();
@@ -386,6 +414,7 @@ impl Component for Titlebar {
                 room: search.room,
                 widths: search.widths,
             },
+            mode: display_mode,
             count,
             gap: style.item_gap,
             rendered: (*hidden.read()).min(count),
@@ -529,6 +558,23 @@ impl Component for Titlebar {
                 content_widths,
             )
         };
+        let bar = match self.toolbar_id.filter(|_| unified) {
+            Some(id) => rect()
+                .width(Size::fill())
+                .child(bar)
+                .context_menu(display_menu(display_mode), move |chosen: String| {
+                    if let Some(&(_, mode)) = DISPLAY_MODES.iter().find(|(item, _)| *item == chosen)
+                    {
+                        toolbars
+                            .write()
+                            .entry(id.to_string())
+                            .or_default()
+                            .display_mode = mode;
+                    }
+                })
+                .into_element(),
+            None => bar,
+        };
         let bar = match shield {
             Some(drag) => rect()
                 .width(Size::fill())
@@ -669,6 +715,7 @@ struct Overflow {
     // Each item with a collapsed form: its width expanded and collapsed, as last measured.
     forms: State<Vec<(f32, f32)>>,
     search: SearchRoomStates,
+    mode: ToolbarDisplayMode,
     count: usize,
     gap: f32,
     rendered: usize,
@@ -801,6 +848,91 @@ fn fit_bar(measured: Measured, widths: &[f32], count: usize, button: f32, gap: f
     }
 }
 
+// What the user chose for one toolbar, kept under its `toolbar_id` in the app's storage.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct ToolbarConfig {
+    display_mode: ToolbarDisplayMode,
+}
+
+const DISPLAY_MODES: [(&str, ToolbarDisplayMode); 3] = [
+    ("toolbar-icon-and-text", ToolbarDisplayMode::IconAndLabel),
+    ("toolbar-icon-only", ToolbarDisplayMode::IconOnly),
+    ("toolbar-text-only", ToolbarDisplayMode::LabelOnly),
+];
+
+// The bar's context menu, the same anywhere on it, as Finder's (macOS 27.2): the modes, then Customize Toolbar.
+fn display_menu(mode: ToolbarDisplayMode) -> Vec<MenuItem> {
+    let labels = [
+        text!("toolbar-icon-and-text"),
+        text!("toolbar-icon-only"),
+        text!("toolbar-text-only"),
+    ];
+    DISPLAY_MODES
+        .iter()
+        .zip(labels)
+        .map(|(&(id, shown), label)| {
+            MenuItem::action(id, label).with_check(CheckState::Checkbox(shown == mode))
+        })
+        .chain([
+            MenuItem::Separator,
+            MenuItem::action("toolbar-customize", text!("toolbar-customize")).with_enabled(false),
+        ])
+        .collect()
+}
+
+// An item as the display mode shows it (Finder, macOS 27.2): `IconAndLabel` puts its label under its own capsule,
+// `LabelOnly` turns its menu form into a text pill; an item with neither keeps its view and draws the mode itself.
+fn shown_as(item: ToolbarItem, mode: ToolbarDisplayMode) -> ToolbarItem {
+    let form = item.menu_form.as_ref().and_then(|(rows, _)| rows.first());
+    let (title, enabled) = match form {
+        Some(
+            MenuItem::Action { label, enabled, .. } | MenuItem::Submenu { label, enabled, .. },
+        ) => (Some(label.clone()), *enabled),
+        _ => (None, true),
+    };
+    match mode {
+        ToolbarDisplayMode::IconOnly => item,
+        ToolbarDisplayMode::IconAndLabel => {
+            let Some(text) = item.label.clone().or(title) else {
+                return item;
+            };
+            // A group of controls stays enabled while its parts vary, as an `NSToolbarItemGroup`: only a lone control dims its label.
+            let enabled = enabled || !item.bare_button;
+            let capsule = |view: &Element| match item.bare_button {
+                true => ToolGroup::new().child(view.clone()).into_element(),
+                false => view.clone(),
+            };
+            let collapsed = item
+                .collapsed
+                .as_ref()
+                .map(|view| crate::compact::toolbar_labeled(capsule(view), text.clone(), enabled));
+            let view = crate::compact::toolbar_labeled(capsule(&item.view), text, enabled);
+            ToolbarItem {
+                bare_button: false,
+                collapsed,
+                ..item.with_view(view)
+            }
+        }
+        ToolbarDisplayMode::LabelOnly => match (item.menu_form.clone(), title) {
+            (Some((rows, on_activate)), Some(title)) => ToolbarItem {
+                bare_button: false,
+                collapsed: None,
+                ..item.with_view(
+                    crate::compact::ToolbarPill {
+                        title,
+                        enabled,
+                        rows,
+                        on_activate,
+                    }
+                    .into_element(),
+                )
+            },
+            _ => item,
+        },
+    }
+}
+
 fn holds(item: &MenuItem, id: &str) -> bool {
     match item {
         MenuItem::Action { id: own, .. } => own == id,
@@ -838,6 +970,7 @@ fn overflow_item(
 impl Titlebar {
     // The last `overflow.hidden` items with a menu form leave; the «»» menu takes the place of the first of them.
     fn fitted_toolbar(&self, overflow: Overflow) -> Vec<ToolbarContent> {
+        let mode = overflow.mode;
         let shown = overflow.count.saturating_sub(*overflow.hidden.read());
         let menu_forms = |content: &ToolbarContent| match content {
             ToolbarContent::Item(item) => item.menu_form.clone(),
@@ -870,6 +1003,7 @@ impl Titlebar {
                 let ToolbarContent::Item(item) = content else {
                     return Some(content.clone());
                 };
+                let item = shown_as(item.clone(), mode);
                 let item = match &item.collapsed {
                     Some(folded) => {
                         let at = form;

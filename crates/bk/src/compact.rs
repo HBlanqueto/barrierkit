@@ -1,5 +1,6 @@
 use ctdesign::{
-    ControlSize, GLASS_CONTROL, TOOLBAR_SEARCH_COLLAPSE_BOUNCE, TOOLBAR_SEARCH_COLLAPSE_MS,
+    ControlSize, GLASS_CONTROL, TOOLBAR_LABEL_GAP, TOOLBAR_LABEL_SIZE, TOOLBAR_PILL_HEIGHT,
+    TOOLBAR_PILL_PADDING_X, TOOLBAR_SEARCH_COLLAPSE_BOUNCE, TOOLBAR_SEARCH_COLLAPSE_MS,
     TOOLBAR_SEARCH_EXPAND_BOUNCE, TOOLBAR_SEARCH_EXPAND_MS, TOOLBAR_SEARCH_GLYPH_BOUNCE,
     TOOLBAR_SEARCH_GLYPH_MS, TOOLBAR_SEARCH_INK_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
     TOOLBAR_SEARCH_RING_MS, TOOLGROUP,
@@ -20,11 +21,12 @@ use crate::layout::ambient;
 use crate::style::text_style;
 use crate::styles::Painted;
 use crate::styles::{
-    Animation, Axis, ControlState, IconButtonStyle, Paints, SearchFieldStyle, ShapeStyle,
+    Animation, Axis, ControlState, IconButtonStyle, Paints, Role, SearchFieldStyle, ShapeStyle,
     StateValue, StepperStyle, Theme, ToggleGroupStyle, ToolbarSearchStyle, resolve,
 };
 use crate::symbol::{Symbol, item_symbol, stroked_symbol};
 use crate::titlebar::WindowToolbarStyle;
+use crate::views::toolbar::ToolbarDisplayMode;
 
 #[derive(Clone, Copy, Default, PartialEq)]
 struct ToolbarItems(Option<WindowToolbarStyle>);
@@ -629,6 +631,27 @@ impl Component for ToolbarSearch {
                 }
             }
         }
+        let mode = use_environment::<ToolbarDisplayMode>();
+        if closed && mode == ToolbarDisplayMode::LabelOnly {
+            let pill = ToolbarPill {
+                title: self.placeholder.clone(),
+                enabled: true,
+                rows: vec![crate::menu::MenuItem::action(
+                    "search",
+                    self.placeholder.clone(),
+                )],
+                on_activate: Callback::new(move |_| opened.set(true)),
+            };
+            return self.overrides.apply(rect().child(pill)).into_element();
+        }
+        let with_label = |root: Rect| match mode {
+            ToolbarDisplayMode::IconAndLabel => rect().child(toolbar_labeled(
+                root.into_element(),
+                self.placeholder.clone(),
+                true,
+            )),
+            _ => root,
+        };
         if closed {
             let button = IconButton::new(Symbol::MagnifyingGlass, self.placeholder.clone())
                 .on_press(move |_| opened.set(true));
@@ -637,7 +660,7 @@ impl Component for ToolbarSearch {
             } else {
                 rect().child(button)
             };
-            return self.overrides.apply(root).into_element();
+            return self.overrides.apply(with_label(root)).into_element();
         }
         let height = GLASS_CONTROL.height;
         // SwiftUI's toolbar search field is its own glass capsule: the field draws only its ink over it.
@@ -701,7 +724,7 @@ impl Component for ToolbarSearch {
             )
             .maybe_child(self.collapsed.then_some(trailing));
         let focus = crate::theme::resolved().focus_ring;
-        let root = capsule.maybe(ring > 0.0, |el| {
+        let capsule = capsule.maybe(ring > 0.0, |el| {
             crate::interaction::ring(
                 el,
                 circle / 2.0,
@@ -711,7 +734,101 @@ impl Component for ToolbarSearch {
                 },
             )
         });
-        self.overrides.apply(root)
+        self.overrides.apply(with_label(capsule))
+    }
+}
+
+// The text of a toolbar item in `IconAndLabel` and `LabelOnly` modes: AppKit's 11 pt toolbar label (Finder, macOS 27.2).
+pub(crate) fn toolbar_label(text: Cow<'static, str>, enabled: bool) -> Element {
+    let ink = if enabled {
+        Role::SecondaryLabel
+    } else {
+        Role::TertiaryLabel
+    };
+    label()
+        .text(text)
+        .max_lines(1)
+        .with(|el| {
+            text_style(
+                el,
+                ctdesign::Font {
+                    size: TOOLBAR_LABEL_SIZE as u32,
+                    ..ctdesign::BODY
+                },
+            )
+        })
+        .color(
+            Paints::current(ControlState::default()).fill(&StateValue::new(ShapeStyle::Role(ink))),
+        )
+        .into_element()
+}
+
+// A toolbar item in `IconAndLabel` mode: its capsule with the label under it.
+pub(crate) fn toolbar_labeled(view: Element, text: Cow<'static, str>, enabled: bool) -> Element {
+    rect()
+        .direction(Direction::Vertical)
+        .cross_align(Alignment::Center)
+        .spacing(TOOLBAR_LABEL_GAP)
+        .child(view)
+        .child(toolbar_label(text, enabled))
+        .into_element()
+}
+
+// A toolbar item in `LabelOnly` mode: its menu form's title on a small glass capsule, as AppKit's text-only toolbar.
+// A single action row runs it; a submenu opens below the pill.
+#[derive(PartialEq)]
+pub(crate) struct ToolbarPill {
+    pub(crate) title: Cow<'static, str>,
+    pub(crate) enabled: bool,
+    pub(crate) rows: Vec<crate::menu::MenuItem>,
+    pub(crate) on_activate: Callback<String, ()>,
+}
+
+impl Component for ToolbarPill {
+    fn render(&self) -> impl IntoElement {
+        let interaction = use_interaction();
+        let mut area = use_state(torin::prelude::Area::default);
+        let paints = Paints::current(control_state(interaction, !self.enabled));
+        let height = TOOLBAR_PILL_HEIGHT;
+        let rows = self.rows.clone();
+        let on_activate = self.on_activate.clone();
+        let width = area.read().width();
+        interaction
+            .attach(rect(), self.enabled)
+            .a11y_role(AccessibilityRole::Button)
+            .a11y_alt(&*self.title)
+            .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+            .height(Size::px(height))
+            .padding(Gaps::new(
+                0.0,
+                TOOLBAR_PILL_PADDING_X,
+                0.0,
+                TOOLBAR_PILL_PADDING_X,
+            ))
+            .center()
+            .corner_radius(height / 2.0)
+            .painted(
+                &paints,
+                &StateValue::new(ShapeStyle::Clear).hovered(ShapeStyle::Role(Role::ControlHover)),
+            )
+            .maybe_child((toolbar_glass() && width > 0.0).then(|| {
+                crate::platform::backdrop::Declared::glass(
+                    height / 2.0,
+                    (width, height),
+                    (0.0, 0.0),
+                    crate::platform::backdrop::GlassLook::default(),
+                )
+            }))
+            .maybe(self.enabled, |el| {
+                el.on_press(move |_| match rows.as_slice() {
+                    [crate::menu::MenuItem::Action { id, .. }] => on_activate.call(id.clone()),
+                    [crate::menu::MenuItem::Submenu { items, .. }] => {
+                        open_menu_below(items.clone(), *area.peek(), Some(on_activate.clone()))
+                    }
+                    _ => open_menu_below(rows.clone(), *area.peek(), Some(on_activate.clone())),
+                })
+            })
+            .child(toolbar_label(self.title.clone(), self.enabled))
     }
 }
 

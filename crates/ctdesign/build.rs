@@ -128,6 +128,11 @@ TOOLBAR_SEARCH_WIDTH f32 components.toolbar-search-width
 TOOLBAR_SEARCH_MIN_WIDTH f32 components.toolbar-search-min-width
 TOOLBAR_SEARCH_OPEN_WIDTH f32 components.toolbar-search-open-width
 TOOLBAR_SEARCH_SHARE f32 components.toolbar-search-share
+TOOLBAR_ICON_AND_LABEL_HEIGHT f32 components.toolbar-display.icon-and-label-height
+TOOLBAR_LABEL_SIZE f32 components.toolbar-display.label-size
+TOOLBAR_LABEL_GAP f32 components.toolbar-display.label-gap
+TOOLBAR_PILL_HEIGHT f32 components.toolbar-display.pill-height
+TOOLBAR_PILL_PADDING_X f32 components.toolbar-display.pill-padding-x
 TOOLBAR_SEARCH_EXPAND_MS u32 components.toolbar-search-motion.expand-ms
 TOOLBAR_SEARCH_EXPAND_BOUNCE f32 components.toolbar-search-motion.expand-bounce
 TOOLBAR_SEARCH_COLLAPSE_MS u32 components.toolbar-search-motion.collapse-ms

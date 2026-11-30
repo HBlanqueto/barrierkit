@@ -58,5 +58,5 @@ pub use crate::views::list::List;
 pub use crate::views::split::SplitView;
 pub use crate::views::tabs::TabView;
 pub use crate::views::toolbar::{
-    ToolbarDefaultItemKind, ToolbarItem, ToolbarItemPlacement, ToolbarSpacer,
+    ToolbarDefaultItemKind, ToolbarDisplayMode, ToolbarItem, ToolbarItemPlacement, ToolbarSpacer,
 };

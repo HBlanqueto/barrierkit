@@ -1,5 +1,6 @@
 use freya_core::prelude::*;
 use std::any::TypeId;
+use std::borrow::Cow;
 use torin::prelude::{Alignment, Direction, Size};
 
 use crate::buttons::MenuButton;
@@ -16,6 +17,15 @@ pub enum ToolbarItemPlacement {
     Status,
 }
 
+/// `NSToolbar.DisplayMode`: what each toolbar item shows; the user picks it from the bar's context menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ToolbarDisplayMode {
+    IconAndLabel,
+    #[default]
+    IconOnly,
+    LabelOnly,
+}
+
 /// SwiftUI's `ToolbarDefaultItemKind`: an item the bar adds by itself, which `Titlebar::toolbar_removing` takes away.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolbarDefaultItemKind {
@@ -26,9 +36,10 @@ pub enum ToolbarDefaultItemKind {
 pub struct ToolbarItem {
     pub(crate) placement: ToolbarItemPlacement,
     pub(crate) view: Element,
-    bare_button: bool,
+    pub(crate) bare_button: bool,
     pub(crate) menu_form: Option<(Vec<MenuItem>, Callback<String, ()>)>,
     pub(crate) collapsed: Option<Element>,
+    pub(crate) label: Option<Cow<'static, str>>,
 }
 
 impl ToolbarItem {
@@ -40,7 +51,14 @@ impl ToolbarItem {
                 .contains(&TypeId::of::<V>()),
             menu_form: None,
             collapsed: None,
+            label: None,
         }
+    }
+
+    /// `NSToolbarItem.label`: the text under the item in `IconAndLabel` mode; without one the item shows its menu form's title.
+    pub fn label(mut self, label: impl Into<Cow<'static, str>>) -> Self {
+        self.label = Some(label.into());
+        self
     }
 
     /// `NSToolbarItemGroup`'s collapsed representation: the unified bar shows `view` instead while its title lacks room for the item's own view, as Finder's View control turns from segments into a pop-up.

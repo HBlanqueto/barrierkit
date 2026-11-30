@@ -278,6 +278,11 @@
   --bk-toolbar-search-min-width: 162;
   --bk-toolbar-search-open-width: 242;
   --bk-toolbar-search-share: 0.75;
+  --bk-toolbar-display-icon-and-label-height: 66;
+  --bk-toolbar-display-label-size: 11;
+  --bk-toolbar-display-label-gap: 2;
+  --bk-toolbar-display-pill-height: 16;
+  --bk-toolbar-display-pill-padding-x: 8;
   --bk-toolbar-search-motion-expand-ms: 268;
   --bk-toolbar-search-motion-expand-bounce: 0.19;
   --bk-toolbar-search-motion-collapse-ms: 255;

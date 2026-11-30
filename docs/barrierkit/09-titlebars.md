@@ -374,6 +374,27 @@ Titlebar::new().style(|s: TitlebarStyle| TitlebarStyle {
 })
 ```
 
+### Display modes and the context menu
+
+`Titlebar::toolbar_id(id)` (SwiftUI's `toolbar(id:)`) lets the user change the
+unified bar, as Finder's. A secondary click anywhere on it opens Finder's menu
+(macOS 27.2): Icon and Text, Icon Only and Text Only, a check on the current one,
+then Customize Toolbar…. The choice is a `ToolbarDisplayMode` (AppKit's
+`NSToolbar.DisplayMode`), kept in the app's storage under `id` across launches,
+as AppKit's `autosavesConfiguration`.
+
+| Mode | What each item shows |
+|---|---|
+| `IconOnly` (default) | Its view |
+| `IconAndLabel` | Its view on its own capsule (items that share a glass part), with its label under it in 11 pt (`TOOLBAR_LABEL_SIZE`, `TOOLBAR_LABEL_GAP`); the bar is `TOOLBAR_ICON_AND_LABEL_HEIGHT` (66) tall |
+| `LabelOnly` | Its menu form's title on a `TOOLBAR_PILL_HEIGHT` glass pill: an action row runs, a submenu opens under it, a disabled row draws disabled; the bar keeps its height |
+
+The label is `ToolbarItem::label(text)` (AppKit's `label`), else the menu form's
+title: Finder's Group reads «Grupo» under its icon and «Agrupar por» as text. A
+`ToolbarSearch` draws its placeholder as its label and, closed, as its pill. The
+bar fits the wider items as any others, so Finder's View segments become its
+pop-up sooner with labels.
+
 ## On macOS: window, full screen and top edge
 
 A `HiddenTitleBar` window keeps AppKit's frame, so AppKit gives it what it
