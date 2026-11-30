@@ -91,6 +91,8 @@ pub(crate) struct BarOverhang {
     pub(crate) trailing: State<f32>,
     // Whether the bar draws its veil and separator: the inspector's glass then starts below the bar, which runs over it as over the detail.
     pub(crate) band: State<bool>,
+    // Whether a top safe area bar covers the detail: its hard edge is Finder's toolbar band, so the divider starts below it.
+    pub(crate) hard_top: State<bool>,
 }
 
 #[derive(PartialEq)]
@@ -220,11 +222,13 @@ impl Component for SplitView {
         inspector_span.set_if_modified(self.inspector.as_ref().map_or(0.0, |_| inspector_width));
         let mut content_span = use_state(|| 0.0f32);
         let bar_band = use_state(|| false);
+        let hard_top = use_state(|| false);
         use_hook(|| {
             provide_context(BarOverhang {
                 leading: content_span,
                 trailing: inspector_span,
                 band: bar_band,
+                hard_top,
             })
         });
         let bar_height = try_consume_root_context::<WindowControls>()
@@ -355,6 +359,8 @@ impl Component for SplitView {
                 .height(Size::fill())
                 .background(paints.fill(&StateValue::new(style.inspector_line.0.clone())))
         };
+        let divided = *bar_band.read() || *hard_top.read();
+        let divider_top = if divided { bar_height } else { 0.0 };
         let root = rect()
             .expanded()
             .direction(Direction::Horizontal)
@@ -485,7 +491,13 @@ impl Component for SplitView {
                     .child(self.detail.clone()),
             )
             .maybe_child(
-                (!native_panes && self.inspector.is_some() && inspector_shown > 0.0).then(line),
+                (!native_panes && self.inspector.is_some() && inspector_shown > 0.0).then(|| {
+                    rect()
+                        .width(Size::px(style.inspector_line.1))
+                        .height(Size::fill())
+                        .padding(Gaps::new(divider_top, 0.0, 0.0, 0.0))
+                        .child(line())
+                }),
             )
             .maybe_child(
                 self.inspector
@@ -517,13 +529,12 @@ impl Component for SplitView {
                             )
                             .maybe_child(native_panes.then(|| {
                                 // SwiftUI's divider starts under the bar's veil, as the bar runs over the inspector.
-                                let top = if *bar_band.read() { bar_height } else { 0.0 };
                                 line()
                                     .height(Size::percent(100.0))
-                                    .position(Position::new_absolute().left(0.0).top(top))
+                                    .position(Position::new_absolute().left(0.0).top(divider_top))
                             }))
                             .maybe_child(
-                                (native_panes && *bar_band.read())
+                                (native_panes && divided)
                                     .then(|| inspector_bar_line(bar_height))
                                     .flatten(),
                             )

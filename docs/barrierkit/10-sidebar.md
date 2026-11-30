@@ -385,7 +385,10 @@ card, as over SwiftUI's inspector material. Over still detail content the bar's
 veil and separator run over the inspector too: AppKit's inspector glass then
 starts below the bar, so the bar covers the column in the same color as the
 detail, and the divider starts below it. The inspector's own scrolling does not
-count as content under the bar.
+count as content under the bar. A top `safe_area_bar` on the detail counts as
+such a band too: its hard edge is Finder's toolbar, where the divider starts at
+the bar's bottom and the bar's line runs over the inspector while content
+scrolls under the bar (measured 2026-11-30).
 
 Where the sidebar is AppKit's glass (macOS 26), the inspector is too: the
 kit publishes the pane's rect, AppKit draws that split item's glass over the

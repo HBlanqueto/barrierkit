@@ -309,6 +309,20 @@ impl Component for SafeAreaBar {
     fn render(&self) -> impl IntoElement {
         let mut height = use_state(|| 0.0f32);
         let measured = *height.read();
+        // A bar over the detail's top is Finder's toolbar band: the split view starts the inspector's divider below it.
+        let hard_top = try_consume_context::<crate::views::split::BarOverhang>()
+            .filter(|_| self.edge == VerticalEdge::Top)
+            .map(|overhang| overhang.hard_top);
+        use_side_effect(move || {
+            if let Some(mut hard_top) = hard_top {
+                hard_top.set_if_modified(true);
+            }
+        });
+        use_drop(move || {
+            if let Some(mut hard_top) = hard_top {
+                hard_top.set_if_modified(false);
+            }
+        });
         // Read the outer insets and give the content the sum through a scope of its own: providing them here would read them back.
         let outer = use_safe_area_insets();
         let insets = match self.edge {
