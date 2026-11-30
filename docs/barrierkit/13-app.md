@@ -184,7 +184,7 @@ keyboard layout.
 |---|---|---|---|
 | `ABOUT` | none | the kit: opens the About window | always |
 | `NEW_WINDOW` | Ctrl+N | the kit: opens another window of the first `WindowGroup` | always; the item exists only with a `WindowGroup` without a value, as in SwiftUI |
-| `CLOSE_WINDOW` | Ctrl+W | the kit: closes this window | always |
+| `CLOSE_WINDOW` | Ctrl+W | AppKit on macOS (`performClose:`, which asks the window's `Document` first and, with tabs, adds Close Tab on ⌘W and Close Other Tabs and moves Close Window to ⇧⌘W); the kit on Linux: closes this window | always; on macOS not while a sheet is open |
 | `SETTINGS` | Ctrl+, | the kit: opens the `Settings` scene | always; the item exists only with a `Settings` scene, as in SwiftUI |
 | `QUIT` | Ctrl+Q | the kit: closes every window, so the process ends | always |
 | `MINIMIZE` | Ctrl+M | the kit | always |

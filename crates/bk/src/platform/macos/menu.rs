@@ -15,9 +15,9 @@ use objc2_foundation::{NSBundle, NSData, NSObject, NSObjectProtocol, NSSize, NSS
 use super::symbol::symbol_image;
 use super::with_runtime;
 use crate::app::{
-    ABOUT, BRING_ALL_TO_FRONT, HELP, MERGE_ALL_WINDOWS, MINIMIZE, MOVE_TAB_TO_NEW_WINDOW,
-    NEW_WINDOW, QUIT, SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN,
-    TOGGLE_TAB_BAR, ZOOM,
+    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, HELP, MERGE_ALL_WINDOWS, MINIMIZE,
+    MOVE_TAB_TO_NEW_WINDOW, NEW_WINDOW, QUIT, SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB,
+    TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR, ZOOM,
 };
 use crate::main_menu::{Menu, MenuHandle, field_edit_key};
 use crate::menu::{CheckState, MenuIcon, MenuItem, normalize_separators, shortcut_keys};
@@ -458,6 +458,8 @@ fn native(
         _ if id == TOGGLE_FULL_SCREEN.id => {
             Some((sel!(toggleFullScreen:), "f", NSEventModifierFlags::Function))
         }
+        // With tabs AppKit adds Close Tab (⌘W) and Close Other Tabs, and moves Close Window to ⇧⌘W, as in Finder.
+        _ if id == CLOSE_WINDOW.id => Some((sel!(performClose:), "w", command)),
         _ if id == MINIMIZE.id => Some((sel!(performMiniaturize:), "m", command)),
         _ if id == ZOOM.id => Some((sel!(performZoom:), "", none)),
         _ if id == BRING_ALL_TO_FRONT.id => Some((sel!(arrangeInFront:), "", none)),
