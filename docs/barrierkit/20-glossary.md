@@ -509,6 +509,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `symbol::Image` | struct | `Image(systemName:)` | `NSImage(systemSymbolName:accessibilityDescription:)` | `UIImage` | A symbol as a view; `BODY` in SF points, the label color and the symbol's own SF frame by default | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::Image::data` | fn | `Image(nsImage:)` | `NSImage(data:)` | `UIImage` | An image view from SVG, PNG or JPEG bytes | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
 | `symbol::Image::content_transition` | method | `.contentTransition(_:)` | — | — | A system symbol that changes inside `with_animation` crossfades (`Opacity`, default) or swaps at once (`Identity`) | [14](14-animations.md#transitions) |
+| `symbol::pixel_size` | fn | — | `NSImageRep.pixelsWide`, `pixelsHigh` | — | The width and height in pixels of encoded picture bytes | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
 | `symbol::Image::rgba` | fn | `Image(nsImage:)` | ≈ `NSBitmapImageRep` | ≈ `UIImage` | An image view from straight-alpha RGBA pixels | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
 | `symbol::TemplateRenderingMode` | enum | `Image.TemplateRenderingMode` | ≈ `NSImage.isTemplate` | `UIImage.RenderingMode` | `Original` keeps the colors; `Template` paints the shape in the foreground color | [4](04-appearance-and-tokens.md#images-and-template-rendering) |
 | `symbol::IconStyle`, `ctappearance::icon_style::IconStyle` | enum | — | — | — | How an app icon is restyled: `Default`, `Dark`, `Clear` or `Tinted` (the icon color); `bk` re-exports the `ctappearance` type | [4](04-appearance-and-tokens.md#icon-styles) |
@@ -1738,6 +1739,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `portal::save_file` | fn | `.fileExporter(isPresented:document:contentType:defaultFilename:onCompletion:)` | `NSSavePanel` | `UIDocumentPickerViewController` | Async save chooser through the portal | [13](13-app.md#portals) |
 | `portal::activation_token` | fn | — | ≈ `NSWorkspace.OpenConfiguration.activates` | — | Async xdg-activation token from the latest key press or click, for an app this app launches; `None` on macOS and without xdg-activation | [13](13-app.md#portals) |
 | `portal::open_uri` | fn | `OpenURLAction` | `NSWorkspace.open(_:)` | `UIApplication.open(_:options:completionHandler:)` | Opens a URI in its default app through the portal | [13](13-app.md#portals) |
+| `portal::open_file` | fn | — | `NSWorkspace.open(_:)` | — | Opens a local file in its default app, or in the one the user picks from the desktop's chooser, through the portal | [13](13-app.md#portals) |
 | `portal::notify` | fn | — | ≈ `UNUserNotificationCenter` | ≈ `UNUserNotificationCenter` | Sends a notification through the notification portal | [13](13-app.md#portals) |
 | `portal::file_uri` | fn | — | ≈ `URL.init(fileURLWithPath:)` | — | `ctappearance::file_uri`: a path as a percent-encoded `file://` URI | [13](13-app.md#portals) |
 | `portal::file_path` | fn | — | — | — | `ctappearance::file_path`: a `file://` URI back into a path | [13](13-app.md#portals) |

@@ -44,6 +44,30 @@ pub async fn open_uri(uri: &str, ask: bool) {
     }
 }
 
+/// `OpenURI.OpenFile` with the file's descriptor, so a sandbox lets it through; `ask` shows the desktop's app chooser.
+pub async fn open_file(path: PathBuf, ask: bool) {
+    let result = async {
+        let file =
+            std::fs::File::open(&path).map_err(|error| zbus::Error::Failure(error.to_string()))?;
+        let connection = crate::platform::linux::session_bus::connection().await?;
+        let proxy = zbus::Proxy::new(
+            &connection,
+            PORTAL,
+            PORTAL_PATH,
+            "org.freedesktop.portal.OpenURI",
+        )
+        .await?;
+        let options = HashMap::from([("ask", Value::from(ask))]);
+        let fd = zbus::zvariant::Fd::from(&file);
+        let _: OwnedObjectPath = proxy.call("OpenFile", &("", fd, options)).await?;
+        zbus::Result::Ok(())
+    }
+    .await;
+    if let Err(error) = result {
+        tracing::warn!(%error, "BarrierKit: the open file portal failed");
+    }
+}
+
 pub async fn notify(id: &str, title: &str, body: &str) {
     let result = async {
         let connection = crate::platform::linux::session_bus::connection().await?;

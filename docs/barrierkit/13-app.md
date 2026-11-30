@@ -570,6 +570,7 @@ zeroed.
 | `open_files(title, multiple, directory)` | `FileChooser.OpenFile` | `Option<Vec<PathBuf>>`; `None` if cancelled |
 | `save_file(title, current_name)` | `FileChooser.SaveFile` | `Option<PathBuf>` |
 | `open_uri(uri, ask)` | `OpenURI`; `ask` lets the user pick the app | — |
+| `open_file(path, ask)` | `OpenURI.OpenFile` with the file's descriptor, which a sandbox lets through where `OpenURI` refuses `file://`; `ask` shows the desktop's app chooser. On macOS the file opens in its default app | — |
 | `notify(id, title, body)` | `Notification.AddNotification`; on macOS a banner with `id` as its identifier (see [Notifications](#notifications)) | — |
 
 For filters, a start folder and, on macOS, a sheet of its window, use `FileDialog` ([8](08-windows.md#documents-and-file-dialogs)); `open_files` and `save_file` keep the portal's arguments.

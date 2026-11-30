@@ -1747,6 +1747,12 @@ fn cached_image(source: &Source, size: f32, treatment: Treatment) -> Option<Imag
     })
 }
 
+/// The width and height in pixels of PNG, JPEG, WebP, GIF or BMP bytes; none for anything Skia cannot read.
+pub fn pixel_size(image: &[u8]) -> Option<(u32, u32)> {
+    let image = SkImage::from_encoded(SkData::new_copy(image))?;
+    Some((image.width() as u32, image.height() as u32))
+}
+
 fn raster(source: &Source, svg_side: u32) -> Option<SkImage> {
     match source {
         Source::Data(bytes) if is_svg(bytes) => rasterize_svg(bytes, svg_side.max(1)),
@@ -1876,4 +1882,20 @@ fn filtered(
             .draw_image_rect_with_sampling_options(raster, None, rect, sampling, &cut);
     }
     Some(ImageHandle::new(surface.image_snapshot(), Bytes::new()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pixel_size_reads_an_encoded_picture_and_refuses_other_bytes() {
+        let mut surface = raster_n32_premul((3, 2)).unwrap();
+        let png = surface
+            .image_snapshot()
+            .encode(None, EncodedImageFormat::PNG, None)
+            .unwrap();
+        assert_eq!(pixel_size(png.as_bytes()), Some((3, 2)));
+        assert_eq!(pixel_size(b"not a picture"), None);
+    }
 }

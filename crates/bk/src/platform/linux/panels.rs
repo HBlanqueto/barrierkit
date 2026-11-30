@@ -14,7 +14,7 @@ use crate::file_dialog::{ContentType, FileDialog};
 use crate::i18n::text;
 pub use crate::platform::linux::activation::activation_token;
 use crate::platform::linux::portal::choose;
-pub use crate::platform::linux::portal::{open_files, open_uri, save_file};
+pub use crate::platform::linux::portal::{open_file, open_files, open_uri, save_file};
 use crate::platform::{WindowControls, WindowOptions};
 use crate::styles::Theme;
 use crate::views::feedback::{Alert, sheet_window_root};

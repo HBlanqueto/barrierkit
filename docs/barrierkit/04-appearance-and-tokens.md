@@ -285,6 +285,9 @@ an SVG stays sharp at every scale and takes the theme's color.
 height, rgba)` draws straight-alpha pixels, such as a status item's `Pixmap`.
 Both draw the image's own colors by default.
 
+`symbol::pixel_size(bytes)` reads a picture's width and height in pixels, so a view
+can show it at its own size, as Quick Look does.
+
 `.frame(width, height)` gives an image that keeps its own colors a rectangle that
 is not a square, such as an illustration, like SwiftUI's `.frame(width:height:)`.
 A template image and a plate are square: they use `.size`.

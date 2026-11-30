@@ -207,3 +207,8 @@ pub async fn open_uri(uri: &str, _ask: bool) {
         }
     });
 }
+
+// macOS has no app chooser for a file: it opens in its default app.
+pub async fn open_file(path: PathBuf, ask: bool) {
+    open_uri(&crate::portal::file_uri(&path), ask).await;
+}
