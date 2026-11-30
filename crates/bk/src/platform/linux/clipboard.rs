@@ -2,6 +2,8 @@ use std::io::{Read, Write};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use freya_clipboard::copypasta::ClipboardProvider;
+use freya_engine::prelude::{AlphaType, ColorType, ImageInfo};
+use sctk::compositor::CompositorState;
 use sctk::data_device_manager::data_device::{DataDevice, DataDeviceHandler};
 use sctk::data_device_manager::data_offer::{DataOfferHandler, DragOffer, SelectionOffer};
 use sctk::data_device_manager::data_source::{CopyPasteSource, DataSourceHandler, DragSource};
@@ -10,8 +12,11 @@ use sctk::reexports::calloop::ping::Ping;
 use sctk::reexports::client::protocol::wl_data_device::WlDataDevice;
 use sctk::reexports::client::protocol::wl_data_device_manager::DndAction;
 use sctk::reexports::client::protocol::wl_data_source::WlDataSource;
+use sctk::reexports::client::protocol::wl_shm::Format;
 use sctk::reexports::client::protocol::wl_surface::WlSurface;
 use sctk::reexports::client::{Connection, QueueHandle};
+use sctk::shm::slot::{Buffer, SlotPool};
+use sctk::shm::{Shm, ShmHandler};
 
 use std::path::PathBuf;
 
@@ -22,7 +27,7 @@ use torin::prelude::CursorPoint;
 
 use super::runtime::Runtime;
 use super::surface::physical_point;
-use crate::drag::{DragPayload, URI_LIST};
+use crate::drag::{DragPayload, DragPicture, URI_LIST};
 use crate::portal::file_uri;
 
 const HTML: &str = "text/html";
@@ -78,23 +83,36 @@ impl Runtime {
         self.push_file(FileEventName::FileHover, None);
     }
 
-    pub(crate) fn start_drag(&mut self, surface: &ObjectId, payload: DragPayload) {
+    pub(crate) fn start_drag(
+        &mut self,
+        surface: &ObjectId,
+        payload: DragPayload,
+        picture: Option<DragPicture>,
+    ) {
         let Some(index) = self.surface_index_by_id(surface) else {
             return;
         };
         let serial = self.last_input_serial.get();
         let origin = self.surfaces[index].surface.clone();
+        let scale = self.surfaces[index].scale;
         let Some(data) = self.clipboard_device.as_mut() else {
             return;
         };
         let Some(device) = data.device.as_ref() else {
             return;
         };
+        let icon = picture
+            .zip(self.shm.as_ref())
+            .and_then(|(picture, shm)| drag_icon(&picture, scale, &self.compositor, shm, &self.qh));
         let source =
             data.manager
                 .create_drag_and_drop_source(&self.qh, payload.mimes(), DndAction::Copy);
-        source.start_drag(device, &origin, None, serial);
-        data.drag = Some((source, payload));
+        source.start_drag(device, &origin, icon.as_ref().map(|(icon, _)| icon), serial);
+        // The icon's buffer and offset are committed once it holds the drag icon role.
+        if let Some((icon, _)) = &icon {
+            icon.commit();
+        }
+        data.drag = Some((source, payload, icon));
     }
 
     fn end_drag(&mut self, source: &WlDataSource) {
@@ -102,9 +120,10 @@ impl Runtime {
             && data
                 .drag
                 .as_ref()
-                .is_some_and(|(drag, _)| drag.inner() == source)
+                .is_some_and(|(drag, ..)| drag.inner() == source)
+            && let Some((_, _, Some((icon, _)))) = data.drag.take()
         {
-            data.drag = None;
+            icon.destroy();
         }
     }
 
@@ -129,6 +148,52 @@ impl Runtime {
     }
 }
 
+// A drag icon surface and the buffer it shows.
+type DragIcon = (WlSurface, Buffer);
+
+// A surface whose pending state holds `picture` at whole `scale`, its top left at the picture's
+// offset from the pointer.
+fn drag_icon(
+    picture: &DragPicture,
+    scale: f64,
+    compositor: &CompositorState,
+    shm: &Shm,
+    qh: &QueueHandle<Runtime>,
+) -> Option<DragIcon> {
+    let scale = scale.ceil().max(1.0) as i32;
+    let icons = vec![None; picture.tiles.len()];
+    let (mut raster, (left, top, ..)) = picture.raster(&icons, scale as f32)?;
+    // wl_surface: a buffer's size is a multiple of its scale (invalid_size).
+    let whole = |side: i32| (side + scale - 1) / scale * scale;
+    let (width, height) = (whole(raster.width()), whole(raster.height()));
+    let stride = width * 4;
+    let mut pool = SlotPool::new((stride * height) as usize, shm).ok()?;
+    let (buffer, pixels) = pool
+        .create_buffer(width, height, stride, Format::Argb8888)
+        .ok()?;
+    let info = ImageInfo::new(
+        (raster.width(), raster.height()),
+        ColorType::BGRA8888,
+        AlphaType::Premul,
+        None,
+    );
+    raster
+        .read_pixels(&info, pixels, stride as usize, (0, 0))
+        .then_some(())?;
+    buffer.activate().ok()?;
+    let icon = compositor.create_surface(qh);
+    icon.set_buffer_scale(scale);
+    let offset = (left.round() as i32, top.round() as i32);
+    // wl_surface v5 moved the offset from attach to its own request (invalid_offset).
+    if icon.version() >= 5 {
+        icon.offset(offset.0, offset.1);
+        icon.attach(Some(buffer.wl_buffer()), 0, 0);
+    } else {
+        icon.attach(Some(buffer.wl_buffer()), offset.0, offset.1);
+    }
+    Some((icon, buffer))
+}
+
 #[derive(Default)]
 struct Shared {
     own: Option<DragPayload>,
@@ -147,7 +212,7 @@ pub(crate) struct ClipboardDevice {
     pub(crate) manager: DataDeviceManagerState,
     pub(crate) device: Option<DataDevice>,
     source: Option<CopyPasteSource>,
-    drag: Option<(DragSource, DragPayload)>,
+    drag: Option<(DragSource, DragPayload, Option<DragIcon>)>,
 }
 
 impl ClipboardDevice {
@@ -428,8 +493,8 @@ impl DataSourceHandler for Runtime {
             .clipboard_device
             .as_ref()
             .and_then(|data| data.drag.as_ref())
-            .filter(|(drag, _)| drag.inner() == source)
-            .map(|(_, payload)| payload.bytes(&mime));
+            .filter(|(drag, ..)| drag.inner() == source)
+            .map(|(_, payload, _)| payload.bytes(&mime));
         if let Some(bytes) = dragged {
             std::thread::spawn(move || {
                 if let Err(error) = pipe.write_all(&bytes) {
@@ -527,3 +592,13 @@ impl DragPayload {
 }
 
 sctk::delegate_data_device!(Runtime);
+
+impl ShmHandler for Runtime {
+    fn shm_state(&mut self) -> &mut Shm {
+        self.shm
+            .as_mut()
+            .expect("wl_shm sends events only once it is bound")
+    }
+}
+
+sctk::delegate_shm!(Runtime);

@@ -581,7 +581,7 @@ CollectionView::new("Documents")
 | `.rename_action(\|index\| ..)` | SwiftUI's `renameAction`: runs on Return with exactly one item selected and no name being edited |
 | `.context_menu(\|items: Vec<usize>\| menu, on_activate)` | SwiftUI's `contextMenu(forSelectionType:menu:)`: a secondary click builds the menu for the selection, for the clicked item alone when it is not selected, or for no items on empty space; `on_activate` gets the chosen id |
 | `.draggable(\|items: Vec<usize>\| payload)` | SwiftUI's `draggable(_:)`: a press on an item that moves past `DRAG.threshold` (8) starts a [system drag](05-controls.md#drag-source) of the [`DragPayload`](05-controls.md#drag-source) made from the selection, or from that item alone without `.selection` |
-| `.drag_preview(\|index\| png)` | SwiftUI's `draggable(_:preview:)`: the image a drag shows for an item, the one the view draws as its icon; without it, the system's icon for the file |
+| `.drag_preview(\|index\| png)` | SwiftUI's `draggable(_:preview:)`: the image a drag shows for an item, PNG or SVG bytes, the one the view draws as its icon; without it, the system's icon for the file on macOS and none on Linux |
 | `.drop_destination(\|index\| accepts, \|(paths, index)\| ..)` | SwiftUI's `dropDestination(for:action:)`: files dropped on the view reach the closure with the item under the pointer when `accepts` takes it, or `None` |
 | `.free_positions(positions, \|positions\| ..)` | Finder's free arrangement (Sort By None): each item's tile at its position in grid cells, `(column, row)` as `f32`; see below |
 | `.snaps_to_grid(true)` | In a free arrangement a moved item lands in the nearest free cell, as Finder's «Snap to Grid» |

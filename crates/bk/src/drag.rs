@@ -7,9 +7,9 @@ use freya_core::elements::image::SamplingMode;
 use freya_core::integration::default_fonts;
 use freya_core::prelude::*;
 use freya_engine::prelude::{
-    AlphaType, ColorType, EncodedImageFormat, FontStyle, ImageInfo, Paint, Paragraph,
-    ParagraphBuilder, ParagraphStyle, RRect, SkColor, SkData, SkImage, SkRect, Slant, TextStyle,
-    Width, raster_from_data, raster_n32_premul,
+    AlphaType, ColorType, FontStyle, ImageInfo, Paint, Paragraph, ParagraphBuilder, ParagraphStyle,
+    RRect, SkColor, SkData, SkImage, SkRect, Slant, Surface, TextStyle, Width, raster_from_data,
+    raster_n32_premul,
 };
 use torin::prelude::CursorPoint;
 
@@ -96,9 +96,10 @@ impl DragPicture {
         (left, top, right - left, bottom - top)
     }
 
-    /// The picture as a PNG at `scale` pixels a point, with `icons[i]` (a square's side in pixels
-    /// and its premultiplied RGBA) in tile `i`'s square, and its bounds from the pointer.
-    pub(crate) fn png(&self, icons: &[Option<Icon>], scale: f32) -> Option<(Vec<u8>, Area)> {
+    /// The picture drawn at `scale` pixels a point, with `icons[i]` (a square's side in pixels and
+    /// its premultiplied RGBA) in tile `i`'s square when the tile has no image, and its bounds from
+    /// the pointer.
+    pub(crate) fn raster(&self, icons: &[Option<Icon>], scale: f32) -> Option<(Surface, Area)> {
         let (left, top, width, height) = self.bounds();
         let size = (
             (width * scale).ceil() as i32,
@@ -113,10 +114,10 @@ impl DragPicture {
         let line = self.font.line_height as f32;
         for (tile, icon) in self.tiles.iter().zip(icons) {
             let (x, y, side) = tile.icon;
-            let previewed = tile
-                .image
-                .as_ref()
-                .and_then(|bytes| SkImage::from_encoded(SkData::new_copy(bytes)));
+            let previewed = tile.image.as_ref().and_then(|bytes| {
+                SkImage::from_encoded(SkData::new_copy(bytes))
+                    .or_else(|| crate::symbol::rasterize_svg(bytes, (side * scale).ceil() as u32))
+            });
             if let Some(image) = previewed.or_else(|| {
                 icon.as_ref().and_then(|(pixels, rgba)| {
                     let info = ImageInfo::new(
@@ -170,10 +171,7 @@ impl DragPicture {
             );
             paragraph(&count, face, self.ink).paint(canvas, at);
         }
-        let png = surface
-            .image_snapshot()
-            .encode(None, EncodedImageFormat::PNG, None)?;
-        Some((png.as_bytes().to_vec(), (left, top, width, height)))
+        Some((surface, (left, top, width, height)))
     }
 }
 

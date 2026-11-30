@@ -1013,7 +1013,8 @@ a [`CollectionView`](11-views.md#collectionview) shows Finder's picture instead.
 pasteboard as the legacy list of paths: with one pasteboard item a file the synchronous drag fails in CoreDrag
 (-1850), and AppKit still hands readers one file URL each. The source offers move, copy and link, and the kit's own
 drop answers as Finder: ⌥ copy, ⌘ move, both an alias, and a move for a drag of the app's own items.
-On Linux a drag shows no picture yet.
+On Linux a `CollectionView` or `Table` drag shows the same picture on a drag icon surface, in a shared-memory buffer at the
+window's scale rounded up; any other drag shows only the pointer.
 While a drag runs, `platform::modifier_flags()` holds the keys pressed, so a drop reads ⌥ and ⌘. Dropping typed data onto the app is not
 built: only files arrive ([13](13-app.md#drag-and-drop)).
 

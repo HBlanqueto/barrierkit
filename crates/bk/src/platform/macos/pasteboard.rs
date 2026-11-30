@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use freya_engine::prelude::EncodedImageFormat;
 use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -151,7 +152,10 @@ pub(crate) fn drag_picture(
         .zip(&picture.tiles)
         .map(|(path, tile)| icon_pixels(path, tile.icon.2, scale))
         .collect();
-    let (png, bounds) = picture.png(&icons, scale as f32)?;
+    let (mut raster, bounds) = picture.raster(&icons, scale as f32)?;
+    let png = raster
+        .image_snapshot()
+        .encode(None, EncodedImageFormat::PNG, None)?;
     let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png))?;
     image.setSize(NSSize::new(f64::from(bounds.2), f64::from(bounds.3)));
     Some((image, bounds))

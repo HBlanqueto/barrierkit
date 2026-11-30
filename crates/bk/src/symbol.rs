@@ -1767,7 +1767,7 @@ fn raster(source: &Source, svg_side: u32) -> Option<SkImage> {
     }
 }
 
-fn rasterize_svg(bytes: &[u8], side: u32) -> Option<SkImage> {
+pub(crate) fn rasterize_svg(bytes: &[u8], side: u32) -> Option<SkImage> {
     let mut dom = svg::Dom::from_bytes(bytes, FontMgr::empty()).ok()?;
     let side = side as i32;
     dom.set_container_size((side, side));

@@ -144,6 +144,7 @@ pub struct Runtime {
     pub activation: Option<XdgActivationV1>,
     pub(crate) defaults_revision: State<u64>,
     pub(crate) clipboard_device: Option<ClipboardDevice>,
+    pub(crate) shm: Option<sctk::shm::Shm>,
     pub(crate) drag_target: Option<(ObjectId, CursorPoint)>,
     pub(crate) pending_drop: Option<PendingDrop>,
 }
@@ -324,11 +325,8 @@ fn insert_ping(event_loop: &mut EventLoop<Runtime>, shell: &mut Runtime) -> Resu
                     }
                     Sent::Kit(event) if event.is::<crate::drag::StartDrag>() => {
                         if let Ok(drag) = event.downcast::<crate::drag::StartDrag>() {
-                            // shortcut: no drag icon surface yet, so a drag shows no picture; give
-                            // `start_drag` one from `DragPicture::png` to draw Finder's as macOS does.
                             let crate::drag::StartDrag(payload, picture) = *drag;
-                            drop(picture);
-                            shell.start_drag(&surface_id, payload);
+                            shell.start_drag(&surface_id, payload, picture);
                         }
                     }
                     Sent::Kit(event) if event.is::<TokenRequest>() => {
@@ -602,6 +600,7 @@ impl Runtime {
             clipboard_device: DataDeviceManagerState::bind(&globals, &qh)
                 .ok()
                 .map(ClipboardDevice::new),
+            shm: sctk::shm::Shm::bind(&globals, &qh).ok(),
             drag_target: None,
             pending_drop: None,
         };
