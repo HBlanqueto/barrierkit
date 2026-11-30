@@ -137,6 +137,7 @@ impl Component for GroupBox {
 pub struct DisclosureGroup {
     label: Cow<'static, str>,
     expanded: bool,
+    is_expanded: Option<State<bool>>,
     children: Vec<Element>,
     style: Theme,
     overrides: Overrides,
@@ -148,6 +149,7 @@ impl DisclosureGroup {
         Self {
             label: label.into(),
             expanded: false,
+            is_expanded: None,
             children: Vec::new(),
             style: Theme::tengen(),
             overrides: Overrides::default(),
@@ -168,6 +170,12 @@ impl DisclosureGroup {
         self
     }
 
+    /// The open state in the caller's hands, as SwiftUI's `DisclosureGroup(isExpanded:)`; it wins over `expanded`.
+    pub fn is_expanded(mut self, expanded: State<bool>) -> Self {
+        self.is_expanded = Some(expanded);
+        self
+    }
+
     pub fn child(mut self, child: impl IntoElement) -> Self {
         self.children.push(child.into_element());
         self
@@ -184,7 +192,8 @@ impl Component for DisclosureGroup {
     fn render(&self) -> impl IntoElement {
         let style: DisclosureGroupStyle = resolve(&self.style);
         let initial = self.expanded;
-        let mut expanded = use_state(|| initial);
+        let own = use_state(|| initial);
+        let mut expanded = self.is_expanded.unwrap_or(own);
         let interaction = use_interaction();
         let state = control_state(interaction, false);
         let paints = Paints::current(state);
