@@ -2,7 +2,7 @@ use ctdesign::{ControlSize, Rgba, TABLE};
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use std::path::PathBuf;
-use torin::prelude::{Position, Size};
+use torin::prelude::{Gaps, Position, Size};
 
 use crate::app::Shortcut;
 use crate::document::OpenedUrl;
@@ -310,9 +310,9 @@ impl Component for SafeAreaBar {
         let mut height = use_state(|| 0.0f32);
         let measured = *height.read();
         // A bar over the detail's top is Finder's toolbar band: the split view starts the inspector's divider below it.
-        let hard_top = try_consume_context::<crate::views::split::BarOverhang>()
-            .filter(|_| self.edge == VerticalEdge::Top)
-            .map(|overhang| overhang.hard_top);
+        let overhang = try_consume_context::<crate::views::split::BarOverhang>()
+            .filter(|_| self.edge == VerticalEdge::Top);
+        let hard_top = overhang.map(|overhang| overhang.hard_top);
         use_side_effect(move || {
             if let Some(mut hard_top) = hard_top {
                 hard_top.set_if_modified(true);
@@ -346,6 +346,14 @@ impl Component for SafeAreaBar {
         } else {
             bar_fill(measured)
         };
+        // The outermost top bar's band runs over the inspector to the window's edge, one color, as Finder's toolbar over its preview pane.
+        let trailing = overhang
+            .filter(|_| outer.top == 0.0)
+            .map_or(0.0, |overhang| *overhang.trailing.read());
+        let backdrop = rect()
+            .width(Size::fill())
+            .margin(Gaps::new(0.0, -trailing, 0.0, 0.0))
+            .child(backdrop);
         rect()
             .width(Size::fill())
             .height(Size::fill())

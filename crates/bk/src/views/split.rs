@@ -233,15 +233,17 @@ impl Component for SplitView {
         });
         let bar_height = try_consume_root_context::<WindowControls>()
             .map_or(0.0, |controls| *controls.titlebar_height.read());
+        // Under the bar's band the inspector's glass, divider and line start at the bar's bottom, as Finder's preview pane.
+        let divided = *bar_band.read() || *hard_top.read();
+        let divider_top = if divided { bar_height } else { 0.0 };
         let mut inspector_area = use_state(Area::default);
         let mut detail_area = use_state(Area::default);
         crate::glass_panel::use_publish_inspector(
             ((native_panes || drawn_panes) && self.inspector.is_some() && inspector_shown > 0.0)
                 .then(|| {
                     let mut area = *inspector_area.read();
-                    let below = if *bar_band.read() { bar_height } else { 0.0 };
-                    area.origin.y += below;
-                    area.size.height -= below;
+                    area.origin.y += divider_top;
+                    area.size.height -= divider_top;
                     area
                 }),
         );
@@ -359,8 +361,6 @@ impl Component for SplitView {
                 .height(Size::fill())
                 .background(paints.fill(&StateValue::new(style.inspector_line.0.clone())))
         };
-        let divided = *bar_band.read() || *hard_top.read();
-        let divider_top = if divided { bar_height } else { 0.0 };
         let root = rect()
             .expanded()
             .direction(Direction::Horizontal)
@@ -513,9 +513,12 @@ impl Component for SplitView {
                             })
                             .maybe_child(native_panes.then(Declared::pane))
                             .maybe_child(drawn_panes.then(|| {
-                                let top = if *bar_band.read() { bar_height } else { 0.0 };
-                                let height = inspector_area.read().size.height - top;
-                                crate::glass_panel::hole((0.0, top), (inspector_width, height), 0.0)
+                                let height = inspector_area.read().size.height - divider_top;
+                                crate::glass_panel::hole(
+                                    (0.0, divider_top),
+                                    (inspector_width, height),
+                                    0.0,
+                                )
                             }))
                             .child(
                                 rect()

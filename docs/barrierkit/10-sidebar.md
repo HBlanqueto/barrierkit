@@ -386,9 +386,10 @@ veil and separator run over the inspector too: AppKit's inspector glass then
 starts below the bar, so the bar covers the column in the same color as the
 detail, and the divider starts below it. The inspector's own scrolling does not
 count as content under the bar. A top `safe_area_bar` on the detail counts as
-such a band too: its hard edge is Finder's toolbar, where the divider starts at
-the bar's bottom and the bar's line runs over the inspector while content
-scrolls under the bar (measured 2026-11-30). Below, the divider runs unbroken to
+such a band too: its hard edge is Finder's toolbar, where the inspector's glass
+and divider start at the bar's bottom, and the band and its line run over the
+inspector in one color while content scrolls under the bar (measured
+2026-11-30). Below, the divider runs unbroken to
 the window's bottom, over any bar the inspector's view stands at its foot, as
 Finder's passes its Quick Actions band.
 

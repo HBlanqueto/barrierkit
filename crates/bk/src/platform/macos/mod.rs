@@ -1885,9 +1885,11 @@ impl Runtime {
             }
             if let Some(host) = &window.host {
                 let width = container.bounds().size.width;
+                // An inspector whose glass starts below the bar lets the toolbar's pocket run over it, as Finder's band over its preview pane.
                 host.set_trailing_inset(
                     panels
                         .inspector
+                        .filter(|&(_, top, ..)| top <= 0)
                         .map_or(0.0, |(x, ..)| (width - f64::from(x)).max(0.0)),
                 );
             }
