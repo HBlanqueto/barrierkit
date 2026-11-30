@@ -245,9 +245,129 @@ pub(crate) fn anchor_rect(area: torin::prelude::Area) -> (i32, i32, u32, u32) {
     )
 }
 
+/// The surface a popup sits on: a sheet's, a popover's, a tooltip's (a popup with no grab) or a menu's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PopupSurface {
+    Sheet,
+    Popover,
+    Tooltip,
+    Menu,
+}
+
+impl PopupSurface {
+    pub(crate) fn of(spec: &PopupSpec, popover: Option<PopoverShape>) -> Self {
+        match popover {
+            Some(PopoverShape::Popover) => Self::Popover,
+            Some(_) => Self::Menu,
+            None if spec.sheet => Self::Sheet,
+            None if !spec.grab => Self::Tooltip,
+            None => Self::Menu,
+        }
+    }
+}
+
+/// Whether the system draws each popup's surface: AppKit on macOS, Malaysia on Linux (it frames the popups of
+/// clients of `limitless_window_style_v1` version 2 or later). Elsewhere the kit draws it ([`PopupFrame`]).
+#[derive(Clone, Copy)]
+pub(crate) struct SystemPopupFrames(pub(crate) bool);
+
+impl SystemPopupFrames {
+    pub(crate) fn get() -> bool {
+        freya_core::prelude::try_consume_root_context::<Self>().is_none_or(|frames| frames.0)
+    }
+}
+
+/// The surface the kit draws under a popup the system does not frame: a corner, the frame lines and the shadow of a
+/// window that is not main, which is what AppKit gives a popup panel. A sheet paints its own panel and shadow.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PopupFrame(pub(crate) PopupSurface);
+
+impl PopupFrame {
+    pub(crate) fn new(system_frames: bool, surface: PopupSurface) -> Option<Self> {
+        (!system_frames).then_some(Self(surface))
+    }
+
+    pub(crate) fn corner(self) -> f32 {
+        match self.0 {
+            PopupSurface::Sheet => ctdesign::CORNER_SHEET.fitted,
+            PopupSurface::Popover => ctdesign::POPOVER.radius,
+            PopupSurface::Tooltip => ctdesign::CORNER_TOOLTIP.fitted,
+            PopupSurface::Menu => ctdesign::CORNER_MENU.fitted,
+        }
+    }
+
+    /// The clear band around the surface, in logical pixels, that holds its shadow in either scheme.
+    pub(crate) fn margin(self) -> u32 {
+        let reaches: Vec<u32> = match self.0 {
+            PopupSurface::Sheet => [ctdesign::SHADOW, ctdesign::SHADOW_DARK]
+                .into_iter()
+                .flat_map(|shadow| [shadow.ambient, shadow.contact])
+                .map(|layer| shadow_reach(layer.blur as f32, layer.y_offset as f32, 0.0))
+                .collect(),
+            _ => [ctdesign::WINDOW_SHADOW_LIGHT, ctdesign::WINDOW_SHADOW_DARK]
+                .into_iter()
+                .map(|shadow| {
+                    let box_shadow = shadow.inactive;
+                    shadow_reach(
+                        2.0 * box_shadow.sigma,
+                        box_shadow.y_offset,
+                        ctdesign::WINDOW_SHADOW_SPREAD,
+                    )
+                })
+                .collect(),
+        };
+        reaches.into_iter().max().unwrap_or_default()
+    }
+}
+
+// Freya blurs a shadow with σ = blur / 2, and a Gaussian has faded out 3σ past the box it blurs.
+fn shadow_reach(blur: f32, y_offset: f32, spread: f32) -> u32 {
+    (1.5 * blur + y_offset.abs() + spread).ceil() as u32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_kit_draws_a_popup_surface_only_when_the_system_does_not() {
+        let menu = PopupSpec {
+            grab: true,
+            ..PopupSpec::default()
+        };
+        assert_eq!(PopupFrame::new(true, PopupSurface::Menu), None);
+        let frame = PopupFrame::new(false, PopupSurface::of(&menu, None)).unwrap();
+        assert_eq!(frame, PopupFrame(PopupSurface::Menu));
+        assert_eq!(frame.corner(), ctdesign::CORNER_MENU.fitted);
+        let tooltip = PopupSurface::of(&PopupSpec::default(), None);
+        let sheet = PopupSurface::of(
+            &PopupSpec {
+                sheet: true,
+                ..menu.clone()
+            },
+            None,
+        );
+        assert_eq!(
+            (tooltip, sheet),
+            (PopupSurface::Tooltip, PopupSurface::Sheet)
+        );
+        assert_eq!(
+            PopupSurface::of(&menu, Some(PopoverShape::Popover)),
+            PopupSurface::Popover
+        );
+        assert_eq!(
+            PopupSurface::of(&menu, Some(PopoverShape::Menu)),
+            PopupSurface::Menu
+        );
+    }
+
+    #[test]
+    fn a_popup_margin_holds_its_whole_shadow() {
+        // WINDOW_SHADOW_DARK.inactive: σ 7.75, 7 down, grown by WINDOW_SHADOW_SPREAD 0.5.
+        assert_eq!(PopupFrame(PopupSurface::Menu).margin(), 31);
+        // SHADOW_DARK's ambient layer: blur 56, 22 down.
+        assert_eq!(PopupFrame(PopupSurface::Sheet).margin(), 106);
+    }
 
     #[test]
     fn a_second_menu_closes_the_first_and_a_submenu_closes_none() {

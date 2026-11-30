@@ -239,9 +239,11 @@ start at the first row.
 Text fields and `TextEditor` already have their own edit menu
 ([6. Text and editing](06-text-and-editing.md)).
 
-The menu is clear, `theme::over_glass`: the compositor draws the menu glass
-under it, so the menu takes its measured blur. The glass has one veil, lift
-and cap for the light scheme and one for the dark ones. The ink follows the
+The menu is clear, `theme::over_glass`: the system draws the menu glass
+under it, so the menu takes its measured blur. Where no system draws it, the
+menu is solid and the kit draws its surface
+([The popup surface on Linux](#the-popup-surface-on-linux)). The glass has one
+veil, lift and cap for the light scheme and one for the dark ones. The ink follows the
 panel, not the colour scheme ([Glass over a backdrop](04-appearance-and-tokens.md#glass-over-a-backdrop)).
 With Increase Contrast it keeps its solid fill and takes the contrast inks and
 the strong separator of the contrast palette. Reduce Transparency alone leaves
@@ -262,8 +264,10 @@ every render, never inside a condition. The tooltip works like this:
 It draws `SUBHEADLINE` text on a `TOOLTIP.padding_x` (6) by `padding_y` (3)
 padding, with a corner of `TOOLTIP.radius` and the fill and ink of the
 appearance (`bg_*`, `ink_*`, opaque with Increase Contrast). A text wider than
-`TOOLTIP.wrap_after` wraps at `wrap_width`. It draws no border: the compositor
-adds the edge and the shadow. The numbers are in
+`TOOLTIP.wrap_after` wraps at `wrap_width`. It draws no border: the system
+adds the edge and the shadow, or the kit does where no system draws them, with
+the fill made solid ([The popup surface on Linux](#the-popup-surface-on-linux)).
+The numbers are in
 [the metrics](../research/macos-control-metrics.md#tooltips).
 
 ### `.focus_ring`
@@ -315,7 +319,30 @@ centre of the anchor. The compositor clips, borders and shadows that shape
 ([Malaysia ADR 0059](https://github.com/HBlanqueto/malaysia/blob/main/docs/decisions.md)).
 The measurements come from the Flutter package
 [`popover`](https://pub.dev/packages/popover), taken from AppKit on macOS
-26.7. Without version 2, the popup is a plain rectangle.
+26.7. Without version 2, the kit draws a plain card with the popover corner and
+no arrow band ([The popup surface on Linux](#the-popup-surface-on-linux)).
+
+### The popup surface on Linux
+
+AppKit draws the surface of every popup on macOS, and Malaysia frames the
+popups of clients of `limitless_window_style_v1` version 2 or later. Elsewhere
+(GNOME, KDE Plasma, sway, a Malaysia below version 2) no compositor draws one,
+so the kit draws it, in light and in dark. `SystemPopupFrames` holds the
+decision; `theme::over_glass`, tooltips and popovers read it.
+
+1. The fill is solid: `over_glass` keeps the menu palette (`bg-raised`), a
+   tooltip takes its colour made opaque, a popover its `popover_style()` fill.
+2. The content is clipped to the corner of its kind: `CORNER_MENU` for menus,
+   `POPOVER.radius` for popovers, `CORNER_TOOLTIP` for tooltips. A sheet popup
+   paints its own panel.
+3. The window's frame lines (`FRAME_LINES_*`) draw the outline, as on a window
+   the kit frames.
+4. The shadow is AppKit's for a panel that is not main:
+   `WINDOW_SHADOW_*.inactive` and `WINDOW_SHADOW_SPREAD`. The popup surface
+   grows by a margin that holds it (`PopupFrame::margin`, 31 px). The window
+   geometry (`xdg_surface.set_window_geometry`) and the input region stay the
+   popup's own rectangle, so the positioner places it and clicks on the shadow
+   go through. A submenu's anchor moves into its parent's geometry.
 
 ### Other popover shapes
 

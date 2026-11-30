@@ -25,6 +25,7 @@ pub fn packed(rects: &[(i32, i32, i32, i32)]) -> Vec<u8> {
 }
 
 const KNOB_VERSION: u32 = 9;
+const POPUP_FRAMES_VERSION: u32 = 2;
 
 impl Runtime {
     pub(crate) fn knobs_style(&self) -> Option<LimitlessWindowStyleV1> {
@@ -39,6 +40,14 @@ impl Runtime {
 
     pub(crate) fn backdrop_supported(&self) -> bool {
         self.subcompositor.is_some() && self.effects.is_some()
+    }
+
+    // Malaysia frames the popups of clients of window_style version 2 (set_popover) and later; the local rewrite,
+    // at version 1, draws none.
+    pub(crate) fn popup_frames_supported(&self) -> bool {
+        self.window_style
+            .as_ref()
+            .is_some_and(|style| style.version() >= POPUP_FRAMES_VERSION)
     }
 
     pub(crate) fn knobs_supported(&self) -> bool {

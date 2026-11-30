@@ -19,6 +19,7 @@ impl Runtime {
             native_glass: false,
             native_sheets: false,
             native_popovers: false,
+            popup_frames: self.popup_frames_supported(),
             window_background: false,
             knobs: self.knobs_supported(),
         }

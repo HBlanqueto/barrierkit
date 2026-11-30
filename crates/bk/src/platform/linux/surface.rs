@@ -242,6 +242,20 @@ impl SurfaceWindow {
                 .xdg_surface()
                 .set_window_geometry(0, 0, size.0 as i32, size.1 as i32);
         }
+        if let (SurfaceRole::Popup(popup), Some(margin)) = (
+            &self.role,
+            self.popup
+                .as_ref()
+                .map(|info| info.margin)
+                .filter(|margin| *margin > 0),
+        ) {
+            popup.xdg_surface().set_window_geometry(
+                margin as i32,
+                margin as i32,
+                size.0.saturating_sub(2 * margin) as i32,
+                size.1.saturating_sub(2 * margin) as i32,
+            );
+        }
         self.needs_redraw = true;
     }
 

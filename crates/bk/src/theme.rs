@@ -34,9 +34,13 @@ pub fn surface_background(resolved: &Resolved, kind: SurfaceKind) -> Rgba {
     }
 }
 
-/// `palette` cleared for the compositor's glass, its ink following the glass under the popup; unchanged with Increase Contrast.
+/// `palette` cleared for the system's glass, its ink following the glass under the popup; unchanged, solid, with
+/// Increase Contrast or where the system draws no popup surface (Linux outside Malaysia), which the kit then draws.
 pub fn over_glass(palette: MenuPalette) -> MenuPalette {
-    if !menus_keep_glass(&resolved()) {
+    if !menus_keep_glass(
+        resolved().contrast,
+        crate::platform::SystemPopupFrames::get(),
+    ) {
         return palette;
     }
     let ink = try_consume_root_context::<Popups>()
@@ -60,8 +64,8 @@ pub fn over_glass(palette: MenuPalette) -> MenuPalette {
     }
 }
 
-fn menus_keep_glass(resolved: &Resolved) -> bool {
-    !resolved.contrast
+fn menus_keep_glass(contrast: bool, system_frames: bool) -> bool {
+    system_frames && !contrast
 }
 
 // The platform's window material shows where the kit paints none, unless the theme tints the window.
@@ -166,4 +170,17 @@ pub fn apply_popover_metrics(mut palette: MenuPalette) -> MenuPalette {
 
 pub fn popover_palette(resolved: &Resolved, kind: SurfaceKind) -> MenuPalette {
     apply_popover_metrics(menu_palette(resolved, kind))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_menu_is_clear_only_over_glass_the_system_draws() {
+        assert!(menus_keep_glass(false, true));
+        assert!(!menus_keep_glass(true, true));
+        assert!(!menus_keep_glass(false, false));
+        assert!(!menus_keep_glass(true, false));
+    }
 }

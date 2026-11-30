@@ -116,13 +116,18 @@ fn lines_of(text: &str) -> (f32, usize) {
     }
 }
 
+// Where the system draws no tooltip material, the kit's fill is the same color made solid.
 fn tooltip_colors() -> (Rgba, Rgba) {
     let resolved = resolved();
-    match (resolved.scheme.is_dark(), resolved.contrast) {
+    let (bg, ink) = match (resolved.scheme.is_dark(), resolved.contrast) {
         (false, false) => (TOOLTIP.bg_light, TOOLTIP.ink_light),
         (true, false) => (TOOLTIP.bg_dark, TOOLTIP.ink_dark),
         (false, true) => (TOOLTIP.bg_contrast_light, TOOLTIP.ink_contrast_light),
         (true, true) => (TOOLTIP.bg_contrast_dark, TOOLTIP.ink_contrast_dark),
+    };
+    match crate::platform::SystemPopupFrames::get() {
+        true => (bg, ink),
+        false => (Rgba { a: 1.0, ..bg }, ink),
     }
 }
 

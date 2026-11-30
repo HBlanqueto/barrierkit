@@ -978,6 +978,7 @@ impl Runtime {
             native_glass: blur::glass_available(),
             native_sheets: true,
             native_popovers: true,
+            popup_frames: true,
             window_background: false,
             knobs: blur::glass_available(),
         }

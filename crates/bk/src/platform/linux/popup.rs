@@ -19,7 +19,8 @@ use crate::platform::{
     app::{AppInstance, InstanceRole},
     linux::window_style::wire,
     popup::{
-        PopupAnchor, PopupCommand, PopupConstraintAdjustment, PopupGravity, PopupId, PopupSpec,
+        PopupAnchor, PopupCommand, PopupConstraintAdjustment, PopupFrame, PopupGravity, PopupId,
+        PopupSpec, PopupSurface,
     },
     runtime::Runtime,
     surface::{SurfaceRole, buffer_size},
@@ -33,6 +34,8 @@ pub(crate) struct PopupInfo {
     opens_left: Rc<Cell<bool>>,
     grabbed: bool,
     owner: ObjectId,
+    /// The clear band the kit's shadow takes around the popup's window geometry; 0 when the system frames it.
+    pub(crate) margin: u32,
 }
 
 fn anchor_to_sctk(anchor: PopupAnchor) -> SctkAnchorPos {
@@ -72,6 +75,16 @@ fn constraint_to_sctk(c: PopupConstraintAdjustment) -> SctkConstraint {
     .fold(SctkConstraint::empty(), |all, (_, flag)| all | flag)
 }
 
+// A child's anchor comes in its parent's surface coordinates; xdg_positioner wants the parent's window geometry.
+fn within_geometry(spec: PopupSpec, parent_margin: u32) -> PopupSpec {
+    let (x, y, width, height) = spec.anchor_rect;
+    let margin = parent_margin as i32;
+    PopupSpec {
+        anchor_rect: (x - margin, y - margin, width, height),
+        ..spec
+    }
+}
+
 fn positioner(xdg_shell: &XdgShell, spec: &PopupSpec) -> Option<XdgPositioner> {
     let positioner = XdgPositioner::new(xdg_shell)
         .inspect_err(|error| tracing::error!(%error, "BarrierKit: could not create xdg_positioner"))
@@ -101,7 +114,7 @@ impl Runtime {
                     serial,
                     popover,
                 } => {
-                    self.open_popup(owner, parent, id, spec, content, serial);
+                    self.open_popup(owner, parent, id, spec, content, serial, popover);
                     if let Some(shape) = popover {
                         self.mark_popover(id, shape);
                     }
@@ -115,6 +128,7 @@ impl Runtime {
             }
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn open_popup(
         &mut self,
         owner: ObjectId,
@@ -123,6 +137,7 @@ impl Runtime {
         spec: PopupSpec,
         content: AppComponent,
         serial: u32,
+        popover: Option<PopoverShape>,
     ) {
         let Some(owner_index) = self.surface_index_by_id(&owner) else {
             return;
@@ -137,13 +152,17 @@ impl Runtime {
                 .iter()
                 .find_map(|s| match (&s.role, &s.popup) {
                     (SurfaceRole::Popup(popup), Some(info)) if info.id == parent_id => {
-                        Some((popup.xdg_surface().clone(), info.grabbed))
+                        Some((popup.xdg_surface().clone(), info.grabbed, info.margin))
                     }
                     _ => None,
                 })
         });
-        let parent_grabbed = parent_popup.as_ref().is_none_or(|(_, grabbed)| *grabbed);
-        let parent_xdg_surface = parent_popup.map(|(surface, _)| surface).or_else(|| {
+        let parent_grabbed = parent_popup.as_ref().is_none_or(|(_, grabbed, _)| *grabbed);
+        let spec = within_geometry(
+            spec,
+            parent_popup.as_ref().map_or(0, |(.., margin)| *margin),
+        );
+        let parent_xdg_surface = parent_popup.map(|(surface, ..)| surface).or_else(|| {
             if parent.is_none()
                 && let SurfaceRole::Window(window) = &self.surfaces[owner_index].role
             {
@@ -203,6 +222,26 @@ impl Runtime {
         if grabbed && let Some(seat) = self.seat_handle.as_ref() {
             popup.xdg_popup().grab(seat, serial);
         }
+        let frame = PopupFrame::new(
+            self.popup_frames_supported(),
+            PopupSurface::of(&spec, popover),
+        );
+        let margin = frame.map_or(0, PopupFrame::margin);
+        let size = (spec.size.0 + 2 * margin, spec.size.1 + 2 * margin);
+        if margin > 0 {
+            // The positioner places the window geometry; the shadow around it takes no input.
+            let (x, y, width, height) = (
+                margin as i32,
+                margin as i32,
+                spec.size.0 as i32,
+                spec.size.1 as i32,
+            );
+            popup.xdg_surface().set_window_geometry(x, y, width, height);
+            if let Ok(region) = sctk::compositor::Region::new(&self.compositor) {
+                region.add(x, y, width, height);
+                wl_surface.set_input_region(Some(region.wl_region()));
+            }
+        }
         wl_surface.commit();
 
         let opens_left = Rc::new(Cell::new(false));
@@ -211,10 +250,11 @@ impl Runtime {
             wl_surface.id(),
             content,
             scale,
-            buffer_size(spec.size, scale),
+            buffer_size(size, scale),
             InstanceRole::Popup {
                 id,
                 opens_left: opens_left.clone(),
+                frame,
             },
             |runner| self.provide_extension_contexts(runner),
         );
@@ -228,8 +268,9 @@ impl Runtime {
             opens_left,
             grabbed,
             owner,
+            margin,
         });
-        window.logical_size = spec.size;
+        window.logical_size = size;
         window.scale = scale;
         window.output = output;
         window.glass_notice = self
@@ -269,6 +310,17 @@ impl Runtime {
         let Some(xdg_shell) = self.xdg_shell.as_ref() else {
             return;
         };
+        let parent_margin = self.surfaces[index]
+            .popup
+            .as_ref()
+            .and_then(|info| info.parent)
+            .and_then(|parent| {
+                self.surfaces
+                    .iter()
+                    .find_map(|s| s.popup.as_ref().filter(|info| info.id == parent))
+            })
+            .map_or(0, |info| info.margin);
+        let spec = within_geometry(spec, parent_margin);
         let popup = match &self.surfaces[index].role {
             SurfaceRole::Popup(popup) => popup,
             _ => return,
@@ -337,9 +389,10 @@ impl PopupHandler for Runtime {
             return;
         };
         let scale = self.surfaces[index].scale;
-        let size = (config.width.max(0) as u32, config.height.max(0) as u32);
+        let mut size = (config.width.max(0) as u32, config.height.max(0) as u32);
         if let Some(info) = self.surfaces[index].popup.as_ref() {
             info.opens_left.set(config.position.0 < 0);
+            size = (size.0 + 2 * info.margin, size.1 + 2 * info.margin);
         }
         self.surfaces[index].configure(size, scale);
         self.surfaces[index].draw_after_configure(&self.compositor, qh);

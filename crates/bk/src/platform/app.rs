@@ -80,6 +80,7 @@ pub struct Host {
     pub(crate) native_glass: bool,
     pub(crate) native_sheets: bool,
     pub(crate) native_popovers: bool,
+    pub(crate) popup_frames: bool,
     pub(crate) window_background: bool,
     pub(crate) knobs: bool,
 }
@@ -132,6 +133,7 @@ pub enum InstanceRole {
     Popup {
         id: PopupId,
         opens_left: Rc<Cell<bool>>,
+        frame: Option<super::popup::PopupFrame>,
     },
     #[cfg(feature = "shell")]
     #[allow(dead_code, reason = "only the Linux shell extension builds it")]
@@ -155,9 +157,13 @@ impl AppInstance {
                 theme,
                 resolved,
             } => (Some(*controls), None, menu, theme, resolved),
-            InstanceRole::Popup { id, opens_left } => (
+            InstanceRole::Popup {
+                id,
+                opens_left,
+                frame,
+            } => (
                 None,
-                Some((id, opens_left)),
+                Some((id, opens_left, frame)),
                 None,
                 Theme::tengen(),
                 host.resolved,
@@ -180,14 +186,15 @@ impl AppInstance {
             next_id: host.popup_next_id.clone(),
             last_serial: host.last_input_serial.clone(),
             owner,
-            current: popup.as_ref().map(|(id, _)| *id),
+            current: popup.as_ref().map(|(id, ..)| *id),
             opens_left: popup
                 .as_ref()
-                .map_or_else(Rc::default, |(_, left)| left.clone()),
+                .map_or_else(Rc::default, |(_, left, _)| left.clone()),
             scroll_shift: Rc::default(),
             glass_luma,
         };
-        let popup_handle = popup.map(|(id, _)| PopupHandle {
+        let frame = popup.as_ref().and_then(|(.., frame)| *frame);
+        let popup_handle = popup.map(|(id, ..)| PopupHandle {
             id,
             popups: popups.clone(),
         });
@@ -246,6 +253,10 @@ impl AppInstance {
         runner.provide_root_context(move || super::backdrop::NativeGlass(native_glass));
         runner.provide_root_context(move || super::backdrop::NativeSheets(host.native_sheets));
         runner.provide_root_context(move || super::backdrop::NativePopovers(host.native_popovers));
+        runner.provide_root_context(move || super::popup::SystemPopupFrames(host.popup_frames));
+        if let Some(frame) = frame {
+            runner.provide_root_context(move || frame);
+        }
         let window_background = window.is_some() && host.window_background;
         runner.provide_root_context(move || {
             super::backdrop::SystemWindowBackground(window_background)

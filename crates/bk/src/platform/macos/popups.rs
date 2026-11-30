@@ -23,7 +23,7 @@ use super::view::{ContentView, Panel, WindowDelegate};
 use super::{Runtime, Window, configure_metal_layer, with_runtime};
 use crate::platform::ObjectId;
 use crate::platform::app::{AppInstance, InstanceRole};
-use crate::platform::popup::{PopupCommand, PopupId, PopupSpec};
+use crate::platform::popup::{PopupCommand, PopupFrame, PopupId, PopupSpec, PopupSurface};
 use crate::platform::window_style::PopoverShape;
 
 pub(super) struct PopupState {
@@ -293,15 +293,17 @@ impl Runtime {
             panel.setBackgroundColor(Some(&NSColor::clearColor()));
             panel.setHasShadow(true);
             panel.setLevel(NSPopUpMenuWindowLevel);
-            let (material, corner) = match popover {
-                None if spec.sheet => {
+            let (material, corner) = match PopupSurface::of(&spec, popover) {
+                PopupSurface::Sheet => {
                     (NSVisualEffectMaterial::Sheet, ctdesign::CORNER_SHEET.radius)
                 }
-                None if !spec.grab => (
+                PopupSurface::Tooltip => (
                     NSVisualEffectMaterial::ToolTip,
                     ctdesign::CORNER_TOOLTIP.radius,
                 ),
-                _ => (NSVisualEffectMaterial::Menu, ctdesign::CORNER_MENU.radius),
+                PopupSurface::Popover | PopupSurface::Menu => {
+                    (NSVisualEffectMaterial::Menu, ctdesign::CORNER_MENU.radius)
+                }
             };
             let effect = NSVisualEffectView::new(self.mtm);
             effect.setFrame(bounds);
@@ -341,6 +343,7 @@ impl Runtime {
             InstanceRole::Popup {
                 id,
                 opens_left: opens_left_flag.clone(),
+                frame: PopupFrame::new(true, PopupSurface::of(&spec, popover)),
             },
             |_| {},
         );

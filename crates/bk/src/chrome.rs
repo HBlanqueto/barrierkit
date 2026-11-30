@@ -1,8 +1,8 @@
 use freya_core::prelude::*;
-use torin::prelude::{Position, Size};
+use torin::prelude::{Gaps, Position, Size};
 
 use crate::{
-    platform::WindowControls,
+    platform::{PopupFrame, PopupSurface, WindowControls},
     style::{concentric, continuous_corner},
     styles::{FullscreenBarStyle, Theme, resolve, use_provide_theme},
 };
@@ -29,6 +29,9 @@ pub(crate) fn window_root(theme: Theme, app: impl IntoElement) -> Rect {
             config.color_scheme = ctappearance::ColorScheme::Dark
         });
     }
+    if let Some(frame) = try_consume_root_context::<PopupFrame>() {
+        return popup_surface(frame, app);
+    }
     let lines = frame_lines();
     rect()
         .expanded()
@@ -44,20 +47,73 @@ pub(crate) fn window_root(theme: Theme, app: impl IntoElement) -> Rect {
         .maybe_child(lines)
 }
 
+// The surface under a popup the system does not frame: inside the shadow's margin, the content clipped to the
+// popup's corner, the window's frame lines and the shadow AppKit gives a panel that is not main. A sheet paints its own.
+fn popup_surface(frame: PopupFrame, app: impl IntoElement) -> Rect {
+    let root = rect()
+        .expanded()
+        .padding(Gaps::new_all(frame.margin() as f32));
+    if frame.0 == PopupSurface::Sheet {
+        return root.child(app);
+    }
+    let corner = continuous_corner(frame.corner());
+    let shadow = crate::theme::resolved()
+        .scheme
+        .pick([
+            ctdesign::WINDOW_SHADOW_LIGHT,
+            ctdesign::WINDOW_SHADOW_DARK,
+            ctdesign::WINDOW_SHADOW_DARK,
+        ])
+        .inactive;
+    let shadow_color = ctdesign::Rgba {
+        r: 0.0,
+        g: 0.0,
+        b: 0.0,
+        a: shadow.opacity,
+    };
+    root.child(
+        rect()
+            .expanded()
+            .corner_radius(corner)
+            .shadow(
+                Shadow::new()
+                    .y(shadow.y_offset)
+                    .blur(2.0 * shadow.sigma)
+                    .spread(ctdesign::WINDOW_SHADOW_SPREAD)
+                    .color(crate::theme::color(shadow_color)),
+            )
+            .child(
+                rect()
+                    .expanded()
+                    .corner_radius(corner)
+                    .overflow(Overflow::Clip)
+                    .child(app),
+            )
+            .child(lines(corner, true)),
+    )
+}
+
 fn frame_lines() -> Option<Rect> {
     let controls =
         try_consume_root_context::<WindowControls>().filter(WindowControls::draws_frame)?;
+    let activated = controls.status.read().activated;
+    Some(lines(
+        continuous_corner(ctdesign::CORNER_WINDOW.fitted),
+        activated,
+    ))
+}
+
+fn lines(corner: CornerRadius, activated: bool) -> Rect {
     let lines = crate::theme::resolved().scheme.pick([
         ctdesign::FRAME_LINES_LIGHT,
         ctdesign::FRAME_LINES_DARK,
         ctdesign::FRAME_LINES_DARK_TINT,
     ]);
-    let (outer, inner) = if controls.status.read().activated {
+    let (outer, inner) = if activated {
         (lines.outer, lines.inner)
     } else {
         (lines.outer_inactive, lines.inner_inactive)
     };
-    let corner = continuous_corner(ctdesign::CORNER_WINDOW.fitted);
     let scale = *Platform::get().current_window().scale_factor.read() as f32;
     let width = (ctdesign::FRAME_LINE_WIDTH * scale).round().max(1.0) / scale;
     let line = |fill| {
@@ -66,21 +122,19 @@ fn frame_lines() -> Option<Rect> {
             .width(width)
             .alignment(BorderAlignment::Inner)
     };
-    Some(
-        rect()
-            .position(Position::new_absolute().top(0.0).left(0.0))
-            .width(Size::percent(100.0))
-            .height(Size::percent(100.0))
-            .layer(Layer::OverlayLevel(16))
-            .interactive(Interactive::No)
-            .corner_radius(corner)
-            .border(line(outer))
-            .padding(width)
-            .child(
-                rect()
-                    .expanded()
-                    .corner_radius(concentric(corner, width))
-                    .border(line(inner)),
-            ),
-    )
+    rect()
+        .position(Position::new_absolute().top(0.0).left(0.0))
+        .width(Size::percent(100.0))
+        .height(Size::percent(100.0))
+        .layer(Layer::OverlayLevel(16))
+        .interactive(Interactive::No)
+        .corner_radius(corner)
+        .border(line(outer))
+        .padding(width)
+        .child(
+            rect()
+                .expanded()
+                .corner_radius(concentric(corner, width))
+                .border(line(inner)),
+        )
 }
