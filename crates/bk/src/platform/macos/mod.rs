@@ -2153,6 +2153,8 @@ pub(super) fn run_window(app: AppComponent, options: WindowOptions) -> Result<()
     ping.ping();
     application.activate();
     application.run();
+    drop_runtime();
+    LOOP.with(|slot| slot.borrow_mut().take());
     Ok(())
 }
 

@@ -190,6 +190,7 @@ keyboard layout.
 | `MINIMIZE` | Ctrl+M | the kit | always |
 | `ZOOM` | none | the kit: maximizes or restores | not for a fixed-size window |
 | `BRING_ALL_TO_FRONT` | none | the kit | always |
+| `CYCLE_THROUGH_WINDOWS` | Ctrl+\` (⌘\`, which AppKit shows for the user's layout, ⌘< in Spanish) | the kit: brings forward the window after this one in the Window menu's list | always; no standard group holds it, as in Finder an app adds it after Bring All to Front |
 | `NEW_TAB` | Ctrl+T | the kit: opens the new-window scene as a tab of this window ([8](08-windows.md#tabs)) | always; no standard group holds it, as in SwiftUI |
 | `TOGGLE_TAB_BAR`, `SHOW_ALL_TABS` | Ctrl+Shift+T, Ctrl+Shift+\\ | AppKit (`toggleTabBar:`, `toggleTabOverview:`); on Linux the kit shows and hides its bar, and has no overview | AppKit's validation on macOS; on Linux Show/Hide Tab Bar with one tab, Show All Tabs never; no standard group holds them |
 | `SHOW_PREVIOUS_TAB`, `SHOW_NEXT_TAB`, `MOVE_TAB_TO_NEW_WINDOW`, `MERGE_ALL_WINDOWS` | Ctrl+Shift+Tab, Ctrl+Tab (⌃⇧⇥, ⌃⇥ on macOS), none, none | AppKit (`selectPreviousTab:`, `selectNextTab:`, `moveTabToNewWindow:`, `mergeAllWindows:`); the kit on Linux ([8](08-windows.md#tabs)) | AppKit's validation on macOS; on Linux with two tabs or more, and Merge with another window of the same identifier; no standard group holds them |

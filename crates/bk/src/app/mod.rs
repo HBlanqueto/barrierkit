@@ -13,11 +13,11 @@ pub use action::{Action, Shortcut, ShortcutKey, use_menu_action};
 pub use application::{Instance, Launch, launch};
 pub(crate) use application::{Requests, present, request_quit, service_requests};
 pub use commands::{
-    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, COPY, CUT, CommandGroup, CommandGroupPlacement,
-    Commands, DELETE, FIND, FIND_AND_REPLACE, FIND_NEXT, FIND_PREVIOUS, HELP, JUMP_TO_SELECTION,
-    MERGE_ALL_WINDOWS, MINIMIZE, MOVE_TAB_TO_NEW_WINDOW, NEW_TAB, NEW_WINDOW, PASTE, QUIT,
-    SELECT_ALL, SETTINGS, SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN,
-    TOGGLE_TAB_BAR, USE_SELECTION_FOR_FIND, ZOOM,
+    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, COPY, CUT, CYCLE_THROUGH_WINDOWS, CommandGroup,
+    CommandGroupPlacement, Commands, DELETE, FIND, FIND_AND_REPLACE, FIND_NEXT, FIND_PREVIOUS,
+    HELP, JUMP_TO_SELECTION, MERGE_ALL_WINDOWS, MINIMIZE, MOVE_TAB_TO_NEW_WINDOW, NEW_TAB,
+    NEW_WINDOW, PASTE, QUIT, SELECT_ALL, SETTINGS, SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB,
+    TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR, USE_SELECTION_FOR_FIND, ZOOM,
 };
 pub(crate) use defaults::{
     DefaultsRevision, domain, record_app_id, try_read_toml, watched_folders,

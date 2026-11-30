@@ -657,10 +657,18 @@ pub(crate) fn input(
 ) -> Input {
     let (generation, mut typed) = use_input_generation(value);
     let color = |c: Rgba| Some(Preference::Specific(color(c)));
+    // AppKit centers its 2 pt caret on the text's origin; Freya's starts there and covers the first glyph, so the text
+    // moves 1 pt left and the placeholder keeps its place behind a hair space.
+    let inner_margin = Gaps::new(
+        inner_margin.top(),
+        inner_margin.right(),
+        inner_margin.bottom(),
+        inner_margin.left() - 1.0,
+    );
     Input::new(value)
         .key(generation)
         .on_validate(move |validator: InputValidator| typed.set(validator.text().clone()))
-        .placeholder(placeholder)
+        .placeholder(format!("\u{200A}{}", placeholder.into()))
         .width(Size::fill())
         .theme_colors(InputColorsThemePartial {
             background: color(background),

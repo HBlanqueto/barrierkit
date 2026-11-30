@@ -74,6 +74,9 @@ pub const MINIMIZE: Action = Action::new("minimize", || text!("window-minimize")
 pub const ZOOM: Action = Action::new("zoom", || text!("window-zoom"));
 pub const BRING_ALL_TO_FRONT: Action =
     Action::new("bring-all-to-front", || text!("bring-all-to-front"));
+pub const CYCLE_THROUGH_WINDOWS: Action =
+    Action::new("cycle-through-windows", || text!("cycle-through-windows"))
+        .shortcut(Shortcut::ctrl(ShortcutKey::Char('`')));
 pub const TOGGLE_FULL_SCREEN: Action =
     Action::new("toggle-full-screen", || text!("enter-full-screen")).shortcut(Shortcut::new(
         Modifiers::empty(),

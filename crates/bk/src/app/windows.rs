@@ -8,9 +8,10 @@ use freya_core::prelude::*;
 use torin::prelude::Gaps;
 
 use crate::app::commands::{
-    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, Commands, Layout, MERGE_ALL_WINDOWS, MINIMIZE,
-    MOVE_TAB_TO_NEW_WINDOW, NEW_TAB, NEW_WINDOW, QUIT, SETTINGS, SHOW_ALL_TABS, SHOW_NEXT_TAB,
-    SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR, WINDOW_ACTIVATE, WINDOW_OPEN, ZOOM,
+    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, CYCLE_THROUGH_WINDOWS, Commands, Layout,
+    MERGE_ALL_WINDOWS, MINIMIZE, MOVE_TAB_TO_NEW_WINDOW, NEW_TAB, NEW_WINDOW, QUIT, SETTINGS,
+    SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR,
+    WINDOW_ACTIVATE, WINDOW_OPEN, ZOOM,
 };
 use crate::app::use_menu_action;
 use crate::document::first_edited;
@@ -417,6 +418,18 @@ impl Scenes {
             // A tab that is not shown comes forward with its window and leaves the shown tab shown.
             for window in self.0.open.peek().iter() {
                 window.controls.present_without_token();
+            }
+        } else if action == CYCLE_THROUGH_WINDOWS.id {
+            let open = self.0.open.peek();
+            let listed: Vec<&Open> = open
+                .iter()
+                .filter(|window| self.0.scenes[window.scene].kind == Kind::Group)
+                .collect();
+            let at = listed
+                .iter()
+                .position(|window| window.controls.id() == own.id());
+            if let Some(next) = at.map(|at| listed[(at + 1) % listed.len()]) {
+                next.controls.make_key_and_order_front();
             }
         } else if action == SHOW_NEXT_TAB.id {
             own.select_next_tab();
