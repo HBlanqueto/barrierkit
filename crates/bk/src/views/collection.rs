@@ -29,8 +29,9 @@ use crate::theme::{color, resolved};
 use crate::views::text_view::{KeyPress, TextView};
 
 type ContextMenu = (Callback<Vec<usize>, Vec<MenuItem>>, Callback<String, ()>);
-// A drag that left this view: its items, where it started and the files it carries, sorted.
-type Flight = (Vec<usize>, CursorPoint, Vec<PathBuf>);
+// A drag that left this view: its items, where it started, the scroll offset then and the files it
+// carries, sorted.
+type Flight = (Vec<usize>, CursorPoint, i32, Vec<PathBuf>);
 
 type FreeArrangement = (Rc<Vec<Option<(f32, f32)>>>, Callback<Vec<(f32, f32)>, ()>);
 pub(crate) type DropDestination = (
@@ -610,20 +611,25 @@ fn nearest_free_cell(at: (f32, f32), taken: &HashSet<(i32, i32)>, pitch: (f32, f
     best.expect("an unbounded grid always has a free cell")
 }
 
-/// Finder's Clean Up of a free arrangement: in reading order, each position (in grid cells, as
-/// [`CollectionView::free_positions`] takes them) goes to its nearest whole cell no other item holds,
-/// distances weighed by the grid's `pitch` in points.
-pub fn clean_up(positions: &[(f32, f32)], pitch: (f32, f32)) -> Vec<(f32, f32)> {
-    let mut order: Vec<usize> = (0..positions.len()).collect();
+/// Finder's Clean Up of a free arrangement: in reading order, each `cleaned` item (an index into
+/// `positions`, in grid cells as [`CollectionView::free_positions`] takes them) goes to its nearest
+/// whole cell no other item holds, distances weighed by the grid's `pitch` in points; the rest stay.
+pub fn clean_up(positions: &[(f32, f32)], cleaned: &[usize], pitch: (f32, f32)) -> Vec<(f32, f32)> {
+    let moving: HashSet<usize> = cleaned.iter().copied().collect();
+    let mut taken = taken(
+        (0..positions.len())
+            .filter(|index| !moving.contains(index))
+            .map(|index| positions[index]),
+    );
+    let mut order = cleaned.to_vec();
     order.sort_by(|&a, &b| reading(positions[a]).total_cmp(&reading(positions[b])));
-    let mut cleaned = positions.to_vec();
-    let mut taken = HashSet::new();
+    let mut next = positions.to_vec();
     for index in order {
         let cell = nearest_free_cell(positions[index], &taken, pitch);
         taken.insert(cell);
-        cleaned[index] = (cell.0 as f32, cell.1 as f32);
+        next[index] = (cell.0 as f32, cell.1 as f32);
     }
-    cleaned
+    next
 }
 
 // The dragged items moved by `delta` cells, kept right of column 0, below row 0 and within the
@@ -650,24 +656,26 @@ fn moved(
         delta.1.max(-top),
     );
     let mut next = cells.to_vec();
-    let mut taken = taken(
-        (0..cells.len())
-            .filter(|index| !dragged.contains(index))
-            .map(|index| cells[index]),
-    );
-    let mut order = dragged.to_vec();
-    order.sort_by(|&a, &b| reading(cells[a]).total_cmp(&reading(cells[b])));
-    for index in order {
-        let to = (cells[index].0 + delta.0, cells[index].1 + delta.1);
-        next[index] = if snaps {
-            let cell = nearest_free_cell(to, &taken, pitch);
-            taken.insert(cell);
-            (cell.0 as f32, cell.1 as f32)
-        } else {
-            to
-        };
+    for &index in dragged {
+        next[index] = (cells[index].0 + delta.0, cells[index].1 + delta.1);
     }
-    next
+    match snaps {
+        true => clean_up(&next, dragged, pitch),
+        false => next,
+    }
+}
+
+// The scroll a drag over `y` asks for: toward the end within `edge` of the bottom of the band
+// `shown`, toward the start within `edge` of its top, more the nearer the edge; 0 elsewhere.
+fn autoscroll(y: f32, (top, bottom): (f32, f32), edge: f32) -> f32 {
+    if !(top..=bottom).contains(&y) {
+        return 0.0;
+    }
+    match (edge - (bottom - y), edge - (y - top)) {
+        (end, _) if end > 0.0 => end,
+        (_, start) if start > 0.0 => -start,
+        _ => 0.0,
+    }
 }
 
 // The tiles wrapped in rows, each section under its header; torin 0.5.3 adds a wrapping node's extra
@@ -975,7 +983,8 @@ impl Component for CollectionView {
                                 _ => Vec::new(),
                             };
                             paths.sort();
-                            *flight.borrow_mut() = Some((dragged, start, paths));
+                            let (_, scrolled): (i32, i32) = controller.into();
+                            *flight.borrow_mut() = Some((dragged, start, scrolled, paths));
                             kit.send(StartDrag(payload));
                         }
                     }
@@ -1150,6 +1159,14 @@ impl Component for CollectionView {
                     (in_flight.clone(), free.clone(), grid.clone());
                 let (springs, sprung) = (hovers.clone(), in_flight.clone());
                 root.on_global_file_hover(move |event: Event<FileEventData>| {
+                    // AppKit repeats the hover while the pointer rests, so each one steps the scroll.
+                    // shortcut: Linux sends hovers on motion only; add a timer if a resting drag must scroll there.
+                    let shown = (insets.top, *viewport.peek() - insets.bottom);
+                    let y = event.cursor.y as f32 - origin.peek().1;
+                    let step = autoscroll(y, shown, DRAG.autoscroll_edge);
+                    if step != 0.0 {
+                        controller.scroll_by_y(step);
+                    }
                     let target = over(event.cursor);
                     if target == *drop_target.peek() {
                         return;
@@ -1195,12 +1212,17 @@ impl Component for CollectionView {
                     // canvas; with ⌥ it copies them, as Finder's.
                     let option = crate::platform::modifier_flags().contains(Modifiers::ALT);
                     match (flight, &free_drop, &drop_grid.cells) {
-                        (Some((dragged, start, sent)), Some((_, on_move)), Some(cells))
-                            if target.is_none() && !option && sent == sorted =>
-                        {
+                        (
+                            Some((dragged, start, scrolled_from, sent)),
+                            Some((_, on_move)),
+                            Some(cells),
+                        ) if target.is_none() && !option && sent == sorted => {
+                            // A scroll under the drag moves the grid by as much as the pointer.
+                            let (_, scrolled): (i32, i32) = controller.into();
                             let delta = (
                                 (at.x - start.x) as f32 / drop_grid.tile.0,
-                                (at.y - start.y) as f32 / drop_grid.tile.1,
+                                ((at.y - start.y) as f32 - (scrolled - scrolled_from) as f32)
+                                    / drop_grid.tile.1,
                             );
                             let (columns, pitch) = (drop_grid.columns, drop_grid.tile);
                             on_move.call(moved(cells, &dragged, delta, snaps, columns, pitch));
@@ -1487,13 +1509,33 @@ mod tests {
     fn clean_up_moves_each_item_to_its_nearest_free_cell_in_reading_order() {
         let pitch = (126.0, 158.0);
         assert_eq!(
-            clean_up(&[(0.4, 0.2), (2.6, 0.1)], pitch),
+            clean_up(&[(0.4, 0.2), (2.6, 0.1)], &[0, 1], pitch),
             [(0.0, 0.0), (3.0, 0.0)]
         );
         assert_eq!(
-            clean_up(&[(1.0, 1.0), (1.0, 1.0)], pitch),
+            clean_up(&[(1.0, 1.0), (1.0, 1.0)], &[0, 1], pitch),
             [(1.0, 1.0), (0.0, 1.0)]
         );
+    }
+
+    #[test]
+    fn clean_up_of_a_selection_leaves_the_other_items_where_they_are() {
+        let pitch = (126.0, 158.0);
+        // The item left out keeps its place, half a cell over, and blocks both cells it touches.
+        assert_eq!(
+            clean_up(&[(0.5, 0.0), (1.2, 0.1)], &[1], pitch),
+            [(0.5, 0.0), (2.0, 0.0)]
+        );
+    }
+
+    #[test]
+    fn a_drag_near_an_edge_scrolls_more_the_nearer_it_is() {
+        let shown = (50.0, 450.0);
+        assert_eq!(autoscroll(250.0, shown, 20.0), 0.0);
+        assert_eq!(autoscroll(445.0, shown, 20.0), 15.0);
+        assert_eq!(autoscroll(55.0, shown, 20.0), -15.0);
+        // Over the bars, outside the band, nothing scrolls.
+        assert_eq!(autoscroll(460.0, shown, 20.0), 0.0);
     }
 
     #[test]

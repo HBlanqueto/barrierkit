@@ -136,6 +136,14 @@ impl ScrollController {
         self.inner
             .scroll_to_y(clamped(y, event.delta_y, viewport.1, content.1));
     }
+
+    // A positive `delta` shows more of the end, as a drag held near the bottom edge asks.
+    pub(crate) fn scroll_by_y(mut self, delta: f32) {
+        let (_, y): (i32, i32) = self.into();
+        let (viewport, content) = (self.viewport.peek().1, self.content.peek().1);
+        self.inner
+            .scroll_to_y(clamped(y, -f64::from(delta), viewport, content));
+    }
 }
 
 // A touchpad scroll past an edge stretches the content and a release glides (docs/barrierkit/05-controls.md#scrolling). The rest offset stays

@@ -619,6 +619,11 @@ CollectionView::new("Documents")
    Finder's spring-loaded folders. Each dropped file comes as its own Freya
    event; the view gathers them and calls the closure once when the hover
    ends. The closure reads `platform::modifier_flags()` for the keys held.
+   A drag within `DRAG.autoscroll_edge` (20) of the top or bottom of the
+   visible grid scrolls it, faster nearer the edge: Finder scrolled with the
+   pointer held 20 pt above its bottom edge and not at 23 (measured on macOS
+   27.2). AppKit repeats the hover while the pointer rests; Linux sends it on
+   motion only, so there a resting drag stops scrolling.
 9. With `.free_positions` the tiles stand where their positions put them, and
    may overlap; the topmost (the last) takes a click. An item without a
    position takes the next cell in reading order that no tile overlaps, as
@@ -632,8 +637,10 @@ CollectionView::new("Documents")
    Arrows step to the nearest tile that way. Positions are in cells because
    Finder keeps them so: at 56 pt icons its tiles keep their cells, gaps
    included, at the new pitch (measured on macOS 27.2).
-   `views::collection::clean_up(positions, pitch)` is Finder's Clean Up:
-   each position, in reading order, to its nearest free whole cell.
+   `views::collection::clean_up(positions, cleaned, pitch)` is Finder's Clean
+   Up: each cleaned item, in reading order, to its nearest free whole cell,
+   the others staying put (all items for Clean Up, the selection for Clean Up
+   Selection). A drop after the view scrolled under the drag counts the scroll.
    Sections are ignored. A move stops at the last column that fits: the view
    scrolls one way, where Finder's scrolls sideways too.
 
