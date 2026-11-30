@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use ctdesign::TABLE;
 use freya_core::prelude::*;
+use ragnarok::CursorPoint;
 use torin::prelude::{Alignment, Direction, Gaps, Size};
 
 use crate::animation::use_animated;
@@ -419,7 +420,10 @@ impl Component for OutlineView {
     }
 }
 
-type ContextMenu = (Callback<Vec<usize>, Vec<MenuItem>>, Callback<String, ()>);
+type ContextMenu = (
+    Callback<(Vec<usize>, Option<usize>), Vec<MenuItem>>,
+    Callback<String, ()>,
+);
 
 #[derive(PartialEq)]
 pub struct Browser {
@@ -483,13 +487,17 @@ impl Browser {
         self
     }
 
-    /// A secondary click on a node builds its menu from its path; an empty menu opens nothing.
+    /// A secondary click chooses the node under it and builds its menu from the path of the column's
+    /// node and the clicked row, as `NSBrowser.clickedColumn` and `clickedRow`: no row on the column's
+    /// empty space, which chooses the column's node; the preview column is its node's row. An empty
+    /// menu opens nothing.
     pub fn context_menu(
         mut self,
-        menu: impl Fn(Vec<usize>) -> Vec<MenuItem> + 'static,
+        menu: impl Fn(Vec<usize>, Option<usize>) -> Vec<MenuItem> + 'static,
         on_activate: impl Into<Callback<String, ()>>,
     ) -> Self {
-        self.context_menu = Some((Callback::new(menu), on_activate.into()));
+        let menu = Callback::new(move |(column, row)| menu(column, row));
+        self.context_menu = Some((menu, on_activate.into()));
         self
     }
 
@@ -537,9 +545,18 @@ impl Component for Browser {
             .as_ref()
             .filter(|_| node_at(&self.nodes, &current).is_some_and(|node| !node.has_children()))
             .map(|preview| {
+                let (menu, chosen) = (self.context_menu.clone(), current.clone());
                 rect()
                     .width(Size::px(style.column_width))
                     .height(Size::fill())
+                    .on_secondary_down(move |event: Event<PressEventData>| {
+                        event.stop_propagation();
+                        if let (Some((&row, column)), PressEventData::Mouse(mouse)) =
+                            (chosen.split_last(), event.data())
+                        {
+                            open_menu(&menu, (column.to_vec(), Some(row)), mouse.global_location);
+                        }
+                    })
                     .child(preview.call(current.clone()))
             });
         let (separator, separator_width) = &style.column_separator;
@@ -614,36 +631,40 @@ impl Component for Browser {
                     move |_| path.set(target.clone())
                 })
                 .on_mouse_down({
-                    let (primary, menu) = (primary.clone(), menu.clone());
-                    move |event: Event<MouseEventData>| match event.button {
-                        Some(MouseButton::Left)
-                            if EventsCombos::<()>::pressed(event.global_location).is_double() =>
+                    let (primary, target) = (primary.clone(), target.clone());
+                    move |event: Event<MouseEventData>| {
+                        if event.button == Some(MouseButton::Left)
+                            && EventsCombos::<()>::pressed(event.global_location).is_double()
+                            && let Some(primary) = &primary
                         {
-                            if let Some(primary) = &primary {
-                                primary.call(target.clone());
-                            }
+                            primary.call(target.clone());
                         }
-                        Some(MouseButton::Right) => {
-                            if let Some((menu, on_activate)) = &menu {
-                                let items = menu.call(target.clone());
-                                if !items.is_empty() {
-                                    open_context_menu(
-                                        items,
-                                        event.global_location,
-                                        on_activate.clone(),
-                                    );
-                                }
-                            }
+                    }
+                })
+                .on_secondary_down({
+                    let (menu, column) = (menu.clone(), prefix.clone());
+                    move |event: Event<PressEventData>| {
+                        event.stop_propagation();
+                        path.set(target.clone());
+                        if let PressEventData::Mouse(mouse) = event.data() {
+                            open_menu(&menu, (column.clone(), Some(index)), mouse.global_location);
                         }
-                        _ => {}
                     }
                 })
                 .into_element()
             });
+            let (menu, column) = (menu.clone(), prefix.clone());
             rect()
                 .width(Size::px(style.column_width))
                 .height(Size::fill())
                 .direction(Direction::Horizontal)
+                .on_secondary_down(move |event: Event<PressEventData>| {
+                    event.stop_propagation();
+                    path.set(column.clone());
+                    if let PressEventData::Mouse(mouse) = event.data() {
+                        open_menu(&menu, (column.clone(), None), mouse.global_location);
+                    }
+                })
                 .child(
                     ScrollView::new()
                         .width(Size::flex(1.0))
@@ -726,6 +747,15 @@ impl Component for Browser {
                     ),
             );
         self.overrides.apply(root)
+    }
+}
+
+fn open_menu(menu: &Option<ContextMenu>, target: (Vec<usize>, Option<usize>), at: CursorPoint) {
+    if let Some((menu, on_activate)) = menu {
+        let items = menu.call(target);
+        if !items.is_empty() {
+            open_context_menu(items, at, on_activate.clone());
+        }
     }
 }
 

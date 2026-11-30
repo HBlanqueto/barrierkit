@@ -726,8 +726,12 @@ not fit are shortened in the middle, as in Finder's columns, and
 `.editing(path, FieldEditor)` draws a field over the node's title.
 
 `.primary_action(|path| ..)` runs on a node's double click or ⌘↓, as
-`NSBrowser.doubleAction`, and `.context_menu(|path| menu, on_activate)` on
-its secondary click; an empty menu opens nothing. The arrow keys move within a
+`NSBrowser.doubleAction`. `.context_menu(|column, row| menu, on_activate)`
+builds the menu of a secondary click from the path of the column's node and
+the clicked row, as `NSBrowser.clickedColumn` and `clickedRow`, and chooses
+that row first, as Finder does. A column's empty space gives no row and
+chooses the column's node, for Finder's menu of that folder; the preview
+column is its node's row. An empty menu opens nothing. The arrow keys move within a
 column and between columns ([`column_step`](#tree-helpers)), typed letters
 pick a node among its siblings, and `.prefers_default_focus(true)` takes the
 focus when the window opens with nothing focused.

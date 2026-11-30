@@ -1547,7 +1547,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::tree::open_paths` | fn | — | — | — | The paths of the nodes marked expanded | [11](11-views.md#tree-helpers) |
 | `views::tree::Browser` | struct | — | `NSBrowser` | — | A tree as Finder-style columns | [11](11-views.md#browser) |
 | `views::tree::Browser::preview` | method | — | Finder's preview column | — | The last column when the selection ends on a node without children | [11](11-views.md#browser) |
-| `views::tree::Browser::primary_action`, `context_menu` | method | `contextMenu(forSelectionType:menu:primaryAction:)` | `NSBrowser.doubleAction`, `NSView.menu` | — | Runs with a node's path on its double click or ⌘↓; builds the menu of its secondary click | [11](11-views.md#browser) |
+| `views::tree::Browser::primary_action`, `context_menu` | method | `contextMenu(forSelectionType:menu:primaryAction:)` | `NSBrowser.doubleAction`, `clickedColumn`, `clickedRow`, `NSView.menu` | — | Runs with a node's path on its double click or ⌘↓; builds a secondary click's menu from the column's node and the clicked row, none on empty space | [11](11-views.md#browser) |
 | `views::tree::Browser::prefers_default_focus`, `views::table::Table::prefers_default_focus` | method | `prefersDefaultFocus(_:in:)` | `NSWindow.initialFirstResponder` | — | Takes the focus when the window opens with nothing focused | [11](11-views.md#browser) |
 | `views::tree::column_step` | fn | — | `NSBrowser.moveUp(_:)`, `moveRight(_:)` | — | The path an arrow key reaches in a browser | [11](11-views.md#tree-helpers) |
 | `views::tree::visible_rows` | fn | — | — | — | Path and depth of each row shown for a set of open paths | [11](11-views.md#tree-helpers) |
