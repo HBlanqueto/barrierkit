@@ -298,6 +298,14 @@
   --bk-drag-threshold: 8;
   --bk-drag-spring-delay-ms: 500;
   --bk-drag-autoscroll-edge: 20;
+  --bk-drag-picture-opacity: 0.85;
+  --bk-drag-badge-size: 19;
+  --bk-drag-badge-x: 14;
+  --bk-drag-badge-y: 20;
+  --bk-drag-badge-font-family: sans;
+  --bk-drag-badge-font-size: 12;
+  --bk-drag-badge-font-line-height: 14;
+  --bk-drag-badge-font-weight: 700;
   --bk-image-well-size: 64;
   --bk-image-well-radius: 8;
   --bk-image-well-inset: 4;

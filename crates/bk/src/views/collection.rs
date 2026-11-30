@@ -14,7 +14,7 @@ pub use ctdesign::COLLECTION;
 use ctdesign::{DRAG, FOCUS_RING, Font, HAIRLINE};
 
 use crate::context_menu::open_context_menu;
-use crate::drag::{DragPayload, StartDrag};
+use crate::drag::{DragPayload, DragPicture, DragTile, StartDrag};
 use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{Interaction, track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
@@ -23,7 +23,7 @@ use crate::scroll::{ScrollController, ScrollView, use_scroll_controller};
 use crate::style::text;
 use crate::styles::{
     CollectionViewStyle, ControlState, LayoutDirection, Painted, Paints, Role, ShapeStyle,
-    StateValue, Theme, resolve,
+    StateValue, SystemColor, Theme, resolve,
 };
 use crate::theme::{color, resolved};
 use crate::views::text_view::{KeyPress, TextView};
@@ -49,6 +49,7 @@ pub struct CollectionView {
     editing: Option<(usize, FieldEditor)>,
     rename_action: Option<Callback<usize, ()>>,
     draggable: Option<Callback<Vec<usize>, DragPayload>>,
+    drag_preview: Option<Callback<usize, Option<Bytes>>>,
     free: Option<FreeArrangement>,
     snaps_to_grid: bool,
     drop_destination: Option<DropDestination>,
@@ -68,6 +69,7 @@ impl CollectionView {
             editing: None,
             rename_action: None,
             draggable: None,
+            drag_preview: None,
             free: None,
             snaps_to_grid: false,
             drop_destination: None,
@@ -135,6 +137,13 @@ impl CollectionView {
     /// makes of the selection, or of that item alone without `.selection`.
     pub fn draggable(mut self, payload: impl Fn(Vec<usize>) -> DragPayload + 'static) -> Self {
         self.draggable = Some(Callback::new(payload));
+        self
+    }
+
+    /// The encoded image (PNG) a drag shows for an item, the one the view draws as its icon; without
+    /// it a drag of files shows the system's icon for each.
+    pub fn drag_preview(mut self, preview: impl Fn(usize) -> Option<Bytes> + 'static) -> Self {
+        self.drag_preview = Some(Callback::new(preview));
         self
     }
 
@@ -536,6 +545,57 @@ impl Grid {
     }
 }
 
+// The dragged `items` as the grid draws them selected, from the pointer `at` in grid points: each
+// icon's square with its preview, and its name's lines on one backing under it.
+fn drag_tiles(
+    grid: &Grid,
+    style: &CollectionViewStyle,
+    names: &[Cow<'static, str>],
+    preview: Option<&Callback<usize, Option<Bytes>>>,
+    items: &[usize],
+    at: (f32, f32),
+) -> Vec<DragTile> {
+    let line = style.font.line_height as f32;
+    let icon_box = style.icon_size + 2.0 * style.icon_padding;
+    let measure = |text: &str| measure_face(text, style.font);
+    items
+        .iter()
+        .filter_map(|&index| {
+            let name = names.get(index)?;
+            let (left, top) = grid.slot(index);
+            let width = style.tile_width - 2.0 * style.label_padding_x;
+            let lines: Vec<(String, f32)> =
+                name_lines(name, width, COLLECTION.label_lines as usize, measure)
+                    .into_iter()
+                    .map(|text| {
+                        let text_width = measure(&text);
+                        (text, text_width)
+                    })
+                    .collect();
+            let widest = lines.iter().map(|(_, width)| *width).fold(0.0, f32::max);
+            let backing = (
+                widest + 2.0 * style.label_padding_x,
+                lines.len() as f32 * line + 2.0 * style.label_padding_y,
+            );
+            Some(DragTile {
+                icon: (
+                    left + (style.tile_width - style.icon_size) / 2.0 - at.0,
+                    top + style.icon_padding - at.1,
+                    style.icon_size,
+                ),
+                image: preview.and_then(|preview| preview.call(index)),
+                backing: (
+                    left + (style.tile_width - backing.0) / 2.0 - at.0,
+                    top + icon_box + style.label_spacing - at.1,
+                    backing.0,
+                    backing.1,
+                ),
+                lines,
+            })
+        })
+        .collect()
+}
+
 // Rows first, then columns: the order Finder reads a free arrangement in.
 fn reading(cell: (f32, f32)) -> f32 {
     cell.1 * 1e4 + cell.0
@@ -927,6 +987,29 @@ impl Component for CollectionView {
         });
         let names: Vec<Cow<'static, str>> =
             self.items.iter().map(|(_, name)| name.clone()).collect();
+        // Finder drags the items as it draws them selected in the active window.
+        let look = {
+            let focused = ControlState {
+                focused: true,
+                ..ControlState::default()
+            };
+            let paints = Paints::current(focused);
+            let line = style.font.line_height as f32;
+            let radius = style
+                .label_shape
+                .corner_radius(line, line, LayoutDirection::LeftToRight);
+            DragPicture {
+                tiles: Vec::new(),
+                font: style.font,
+                backing: paints.color(style.selected_label_background.resolve(focused)),
+                ink: paints.color(style.selected_label.resolve(focused)),
+                radius: radius.top_left(),
+                badge: paints.color(&ShapeStyle::System(SystemColor::Red)),
+            }
+        };
+        let (picture_grid, picture_style, picture_names) =
+            (grid.clone(), style.clone(), names.clone());
+        let preview = self.drag_preview.clone();
         let band_area = band.read().as_ref().map(Band::area);
         let paints = Paints::current(ControlState::default());
         let grid_view = track_modifiers(interaction.attach(rect(), true), held)
@@ -984,8 +1067,24 @@ impl Component for CollectionView {
                             };
                             paths.sort();
                             let (_, scrolled): (i32, i32) = controller.into();
+                            let (left, top) = *origin.peek();
+                            let at = (
+                                start.x as f32 - left,
+                                start.y as f32 - top - scrolled as f32 - insets.top,
+                            );
+                            let picture = DragPicture {
+                                tiles: drag_tiles(
+                                    &picture_grid,
+                                    &picture_style,
+                                    &picture_names,
+                                    preview.as_ref(),
+                                    &dragged,
+                                    at,
+                                ),
+                                ..look.clone()
+                            };
                             *flight.borrow_mut() = Some((dragged, start, scrolled, paths));
-                            kit.send(StartDrag(payload));
+                            kit.send(StartDrag(payload, Some(picture)));
                         }
                     }
                     return;

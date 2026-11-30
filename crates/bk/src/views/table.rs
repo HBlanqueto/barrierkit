@@ -1111,7 +1111,7 @@ impl Component for Table {
                     if (event.global_location() - start).length() as f32 > DRAG.threshold {
                         drag_start.set(None);
                         if let Some(payload) = draggable.as_ref() {
-                            kit.send(StartDrag(payload.call(dragged)));
+                            kit.send(StartDrag(payload.call(dragged), None));
                         }
                     }
                     return;

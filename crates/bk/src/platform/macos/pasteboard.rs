@@ -1,16 +1,20 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{
-    NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSPasteboard, NSPasteboardItem,
-    NSPasteboardNameDrag, NSPasteboardTypeFileURL, NSPasteboardTypeHTML, NSPasteboardTypePNG,
-    NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting, NSWorkspace,
+    NSBitmapImageFileType, NSBitmapImageRep, NSGraphicsContext, NSImage, NSPasteboard,
+    NSPasteboardItem, NSPasteboardNameDrag, NSPasteboardTypeFileURL, NSPasteboardTypeHTML,
+    NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting,
+    NSWorkspace,
 };
-use objc2_foundation::{NSArray, NSData, NSDictionary, NSString, NSURL};
+use objc2_core_graphics::{
+    CGBitmapContextCreate, CGColorSpace, CGContext, CGImageAlphaInfo, kCGColorSpaceSRGB,
+};
+use objc2_foundation::{NSArray, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString, NSURL};
 
-use crate::drag::DragPayload;
+use crate::drag::{Area, DragPayload, DragPicture, Icon};
 use crate::portal::file_uri;
 
 fn board(name: Option<&str>) -> Retained<NSPasteboard> {
@@ -104,13 +108,83 @@ fn drag_image(payload: &DragPayload, index: usize) -> Option<Retained<NSImage>> 
     }
 }
 
+// The icon AppKit shows for `path`, the one Finder draws, `side` points square at `scale` pixels a point.
+fn icon_pixels(path: &Path, side: f32, scale: f64) -> Option<Icon> {
+    let image = NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(path.to_str()?));
+    let pixels = (f64::from(side) * scale).ceil().max(1.0) as usize;
+    let mut rgba = vec![0u8; pixels * pixels * 4];
+    // SAFETY: the name is CoreGraphics' own constant.
+    let srgb = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }))?;
+    // SAFETY: `rgba` holds `pixels` × `pixels` premultiplied RGBA pixels and outlives the context.
+    let context = unsafe {
+        CGBitmapContextCreate(
+            rgba.as_mut_ptr().cast(),
+            pixels,
+            pixels,
+            8,
+            pixels * 4,
+            Some(&srgb),
+            CGImageAlphaInfo::PremultipliedLast.0,
+        )
+    }?;
+    CGContext::scale_ctm(Some(&context), scale, scale);
+    let previous = NSGraphicsContext::currentContext();
+    NSGraphicsContext::setCurrentContext(Some(
+        &NSGraphicsContext::graphicsContextWithCGContext_flipped(&context, false),
+    ));
+    let square = NSSize::new(f64::from(side), f64::from(side));
+    image.drawInRect(NSRect::new(NSPoint::new(0.0, 0.0), square));
+    NSGraphicsContext::setCurrentContext(previous.as_deref());
+    drop(context);
+    Some((pixels as i32, rgba))
+}
+
+/// Finder's picture of a drag of `paths`, the tiles of `picture` in order, and its bounds from the
+/// pointer.
+pub(crate) fn drag_picture(
+    paths: &[PathBuf],
+    picture: &DragPicture,
+    scale: f64,
+) -> Option<(Retained<NSImage>, Area)> {
+    let icons: Vec<Option<Icon>> = paths
+        .iter()
+        .zip(&picture.tiles)
+        .map(|(path, tile)| icon_pixels(path, tile.icon.2, scale))
+        .collect();
+    let (png, bounds) = picture.png(&icons, scale as f32)?;
+    let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png))?;
+    image.setSize(NSSize::new(f64::from(bounds.2), f64::from(bounds.3)));
+    Some((image, bounds))
+}
+
 /// The drag pasteboard holding the payload, and the image a drag shows: the first item's.
 pub(crate) fn drag_board(
     payload: &DragPayload,
 ) -> (Retained<NSPasteboard>, Option<Retained<NSImage>>) {
     // SAFETY: an AppKit constant string, valid for the life of the process.
     let name = unsafe { NSPasteboardNameDrag }.to_string();
-    write(Some(&name), payload);
+    match payload {
+        // The synchronous drag fails in CoreDrag (-1850) with one pasteboard item a file; the legacy list
+        // of paths drags them all, and AppKit hands readers one file URL item each.
+        DragPayload::Files(paths) if paths.len() > 1 => {
+            let board = board(Some(&name));
+            let names: Vec<Retained<NSString>> = paths
+                .iter()
+                .map(|path| NSString::from_str(&path.to_string_lossy()))
+                .collect();
+            // SAFETY: an AppKit constant string, valid for the life of the process; the board has no
+            // owner, and its property list is an array of strings, as the type asks.
+            #[allow(deprecated)]
+            unsafe {
+                let filenames = objc2_app_kit::NSFilenamesPboardType;
+                board.declareTypes_owner(&NSArray::from_slice(&[filenames]), None);
+                board.setPropertyList_forType(&NSArray::from_retained_slice(&names), filenames);
+            }
+        }
+        _ => {
+            write(Some(&name), payload);
+        }
+    }
     (board(Some(&name)), drag_image(payload, 0))
 }
 

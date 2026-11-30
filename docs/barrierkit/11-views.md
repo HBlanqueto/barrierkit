@@ -581,6 +581,7 @@ CollectionView::new("Documents")
 | `.rename_action(\|index\| ..)` | SwiftUI's `renameAction`: runs on Return with exactly one item selected and no name being edited |
 | `.context_menu(\|items: Vec<usize>\| menu, on_activate)` | SwiftUI's `contextMenu(forSelectionType:menu:)`: a secondary click builds the menu for the selection, for the clicked item alone when it is not selected, or for no items on empty space; `on_activate` gets the chosen id |
 | `.draggable(\|items: Vec<usize>\| payload)` | SwiftUI's `draggable(_:)`: a press on an item that moves past `DRAG.threshold` (8) starts a [system drag](05-controls.md#drag-source) of the [`DragPayload`](05-controls.md#drag-source) made from the selection, or from that item alone without `.selection` |
+| `.drag_preview(\|index\| png)` | SwiftUI's `draggable(_:preview:)`: the image a drag shows for an item, the one the view draws as its icon; without it, the system's icon for the file |
 | `.drop_destination(\|index\| accepts, \|(paths, index)\| ..)` | SwiftUI's `dropDestination(for:action:)`: files dropped on the view reach the closure with the item under the pointer when `accepts` takes it, or `None` |
 | `.free_positions(positions, \|positions\| ..)` | Finder's free arrangement (Sort By None): each item's tile at its position in grid cells, `(column, row)` as `f32`; see below |
 | `.snaps_to_grid(true)` | In a free arrangement a moved item lands in the nearest free cell, as Finder's «Snap to Grid» |
@@ -624,6 +625,14 @@ CollectionView::new("Documents")
    pointer held 20 pt above its bottom edge and not at 23 (measured on macOS
    27.2). AppKit repeats the hover while the pointer rests; Linux sends it on
    motion only, so there a resting drag stops scrolling.
+   The drag shows Finder's picture: each dragged item's icon and name where
+   the view draws them, the name on the active selection's backing, at
+   `DRAG.picture_opacity` (0.85; Finder's measured 0.85 to 0.87), at the grab
+   offset, with a red count badge `DRAG.badge_size` (19) across, centered
+   `DRAG.badge_x`, `DRAG.badge_y` (14, 20) from the pointer, for several
+   items. The items stay in place while dragged; nothing lifts at the start
+   or settles at the drop, and a refused drop slides back (AppKit's), as
+   Finder's (measured on macOS 27.2).
 9. With `.free_positions` the tiles stand where their positions put them, and
    may overlap; the topmost (the last) takes a click. An item without a
    position takes the next cell in reading order that no tile overlaps, as

@@ -1981,7 +1981,7 @@ impl Runtime {
                     if let Ok(drag) = event.downcast::<crate::drag::StartDrag>()
                         && let Some(window) = self.window(owner.raw())
                     {
-                        window.view.begin_drag(&drag.0);
+                        window.view.begin_drag(&drag);
                     }
                     continue;
                 }

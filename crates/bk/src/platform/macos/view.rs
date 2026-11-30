@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use dispatch2::{DispatchQueue, MainThreadBound};
 use freya_core::integration::{FileEventName, KeyboardEventName, MouseEventName, PlatformEvent};
-use freya_core::prelude::CursorIcon;
+use freya_core::prelude::{CursorIcon, Modifiers};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::runtime::{AnyObject, Bool};
@@ -48,7 +48,7 @@ pub(super) struct ViewIvars {
     marked: RefCell<String>,
     routed: RefCell<Vec<u16>>,
     grab: Cell<Option<NSPoint>>,
-    drag: RefCell<Option<crate::drag::DragPayload>>,
+    drag: RefCell<Option<(crate::drag::DragPayload, Option<crate::drag::DragPicture>)>>,
 }
 
 define_class!(
@@ -180,8 +180,8 @@ define_class!(
                 window.setFrameOrigin(NSPoint::new(at.x - grab.x, at.y - grab.y));
                 return;
             }
-            if let Some(payload) = self.ivars().drag.take() {
-                self.start_drag(&payload, event);
+            if let Some((payload, picture)) = self.ivars().drag.take() {
+                self.start_drag(&payload, picture.as_ref(), event);
             }
             self.motion(event);
         }
@@ -278,7 +278,11 @@ define_class!(
     unsafe impl NSDraggingSource for ContentView {
         #[unsafe(method(draggingSession:sourceOperationMaskForDraggingContext:))]
         fn source_operation_mask(&self, _: &NSDraggingSession, _: NSDraggingContext) -> NSDragOperation {
+            // As Finder's: the place a drop lands on chooses to move, copy or link.
             NSDragOperation::Copy
+                | NSDragOperation::Move
+                | NSDragOperation::Link
+                | NSDragOperation::Generic
         }
     }
 
@@ -404,22 +408,45 @@ fn text_of(string: &AnyObject) -> String {
 impl ContentView {
     // AppKit starts a session only inside the mouse event that makes it, and the kit asks for one
     // after that event, so the next mouseDragged: starts it.
-    pub(super) fn begin_drag(&self, payload: &crate::drag::DragPayload) {
-        self.ivars().drag.replace(Some(payload.clone()));
+    pub(super) fn begin_drag(&self, drag: &crate::drag::StartDrag) {
+        self.ivars()
+            .drag
+            .replace(Some((drag.0.clone(), drag.1.clone())));
     }
 
     // AppKit begins a beginDraggingSessionWithItems:event:source: session on a later run-loop turn,
     // which never came in this loop; the synchronous drag runs inside the event
     // (https://lists.apple.com/archives/cocoa-dev/2012/Mar/msg00403.html).
     #[allow(deprecated)]
-    fn start_drag(&self, payload: &crate::drag::DragPayload, event: &NSEvent) {
-        use crate::platform::pasteboard::{DRAG_IMAGE, drag_board};
-        let (board, image) = drag_board(payload);
-        let Some(image) = image else {
-            return;
-        };
+    fn start_drag(
+        &self,
+        payload: &crate::drag::DragPayload,
+        picture: Option<&crate::drag::DragPicture>,
+        event: &NSEvent,
+    ) {
+        use crate::drag::DragPayload;
+        use crate::platform::pasteboard::{DRAG_IMAGE, drag_board, drag_picture};
+        let (board, icon) = drag_board(payload);
         let at = self.convertPoint_fromView(event.locationInWindow(), None);
-        let corner = NSPoint::new(at.x - DRAG_IMAGE / 2.0, at.y + DRAG_IMAGE / 2.0);
+        let scale = self
+            .window()
+            .map_or(1.0, |window| window.backingScaleFactor());
+        let pictured = match (payload, picture) {
+            (DragPayload::Files(paths), Some(picture)) => drag_picture(paths, picture, scale),
+            _ => None,
+        };
+        // The image's corner is its bottom left in the view's flipped points.
+        let (image, corner) = match (pictured, icon) {
+            (Some((image, (left, top, _, height))), _) => (
+                image,
+                NSPoint::new(at.x + f64::from(left), at.y + f64::from(top + height)),
+            ),
+            (None, Some(icon)) => (
+                icon,
+                NSPoint::new(at.x - DRAG_IMAGE / 2.0, at.y + DRAG_IMAGE / 2.0),
+            ),
+            (None, None) => return,
+        };
         // SAFETY: the image, the event and the pasteboard outlive the call, and the view is the drag's source.
         unsafe {
             self.dragImage_at_offset_event_pasteboard_source_slideBack(
@@ -480,7 +507,18 @@ impl ContentView {
         store_drag_modifiers();
         self.file(FileEventName::FileHover, self.drag_position(sender), None);
         pump();
-        NSDragOperation::Copy
+        // Finder's keys: ⌥ copies, ⌘ moves, both make an alias; a drag of the app's own items moves.
+        let held = input::modifiers(NSEvent::modifierFlags_class());
+        match (
+            held.contains(Modifiers::ALT),
+            held.contains(Modifiers::META),
+        ) {
+            (true, true) => NSDragOperation::Link,
+            (true, false) => NSDragOperation::Copy,
+            (false, true) => NSDragOperation::Move,
+            (false, false) if sender.draggingSource().is_some() => NSDragOperation::Move,
+            (false, false) => NSDragOperation::Copy,
+        }
     }
 
     // Keys that make text go to the input method: while it composes, and for the characters of a focused text field.

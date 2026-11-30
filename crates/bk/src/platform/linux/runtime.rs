@@ -324,7 +324,11 @@ fn insert_ping(event_loop: &mut EventLoop<Runtime>, shell: &mut Runtime) -> Resu
                     }
                     Sent::Kit(event) if event.is::<crate::drag::StartDrag>() => {
                         if let Ok(drag) = event.downcast::<crate::drag::StartDrag>() {
-                            shell.start_drag(&surface_id, drag.0);
+                            // shortcut: no drag icon surface yet, so a drag shows no picture; give
+                            // `start_drag` one from `DragPicture::png` to draw Finder's as macOS does.
+                            let crate::drag::StartDrag(payload, picture) = *drag;
+                            drop(picture);
+                            shell.start_drag(&surface_id, payload);
                         }
                     }
                     Sent::Kit(event) if event.is::<TokenRequest>() => {

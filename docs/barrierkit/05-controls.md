@@ -1008,7 +1008,12 @@ drag.attach(rect(), || DragPayload::Files(paths.clone()))
 A type of the app joins in through `Transferable` ([13](13-app.md#clipboard)): `drag.attach(rect(), move || note.payload())`.
 On macOS the drag runs inside the next `mouseDragged:` with AppKit's synchronous
 `dragImage:at:offset:event:pasteboard:source:slideBack:`: an `NSDraggingSession` begins on a later run-loop turn,
-which never came in the kit's loop. It shows the image, the first file's icon or a document symbol under the pointer.
+which never came in the kit's loop. It shows the image, the first file's icon or a document symbol under the pointer;
+a [`CollectionView`](11-views.md#collectionview) shows Finder's picture instead. Several files go on the drag
+pasteboard as the legacy list of paths: with one pasteboard item a file the synchronous drag fails in CoreDrag
+(-1850), and AppKit still hands readers one file URL each. The source offers move, copy and link, and the kit's own
+drop answers as Finder: ⌥ copy, ⌘ move, both an alias, and a move for a drag of the app's own items.
+On Linux a drag shows no picture yet.
 While a drag runs, `platform::modifier_flags()` holds the keys pressed, so a drop reads ⌥ and ⌘. Dropping typed data onto the app is not
 built: only files arrive ([13](13-app.md#drag-and-drop)).
 
