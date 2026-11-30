@@ -128,6 +128,17 @@ TOOLBAR_SEARCH_WIDTH f32 components.toolbar-search-width
 TOOLBAR_SEARCH_MIN_WIDTH f32 components.toolbar-search-min-width
 TOOLBAR_SEARCH_OPEN_WIDTH f32 components.toolbar-search-open-width
 TOOLBAR_SEARCH_SHARE f32 components.toolbar-search-share
+TOOLBAR_PALETTE_CELL_WIDTH f32 components.toolbar-palette.cell-width
+TOOLBAR_PALETTE_CELL_HEIGHT f32 components.toolbar-palette.cell-height
+TOOLBAR_PALETTE_ROW_GAP f32 components.toolbar-palette.row-gap
+TOOLBAR_PALETTE_PADDING_X f32 components.toolbar-palette.padding-x
+TOOLBAR_PALETTE_PADDING_TOP f32 components.toolbar-palette.padding-top
+TOOLBAR_PALETTE_HEIGHT f32 components.toolbar-palette.height
+TOOLBAR_PALETTE_SHEET_WIDTH f32 components.toolbar-palette.sheet-width
+TOOLBAR_PALETTE_SHEET_HEIGHT f32 components.toolbar-palette.sheet-height
+TOOLBAR_PALETTE_SPACE f32 components.toolbar-palette.space
+TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH f32 components.toolbar-palette.flexible-space-width
+TOOLBAR_PALETTE_IN_BAR_OPACITY f32 components.toolbar-palette.in-bar-opacity
 TOOLBAR_ICON_AND_LABEL_HEIGHT f32 components.toolbar-display.icon-and-label-height
 TOOLBAR_LABEL_SIZE f32 components.toolbar-display.label-size
 TOOLBAR_LABEL_GAP f32 components.toolbar-display.label-gap

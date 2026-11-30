@@ -19,7 +19,7 @@ use crate::views::split::{BarOverhang, SidebarToggle};
 use crate::views::table::Visibility;
 use crate::views::toolbar::{
     ToolbarContent, ToolbarDefaultItemKind, ToolbarDisplayMode, ToolbarItem, ToolbarItemPlacement,
-    lay_out, row,
+    ToolbarSpacer, lay_out, row,
 };
 use ctappearance::window::{
     TitlebarAction, WindowBehavior, double_click_action, green_action, read_window_behavior,
@@ -31,9 +31,12 @@ use ctdesign::{
     TITLEBAR_TOOLBAR_START,
 };
 use ctdesign::{
-    SIDEBAR, SUBHEADLINE, TOOLBAR_ICON_AND_LABEL_HEIGHT, TOOLBAR_SEARCH_MIN_WIDTH,
-    TOOLBAR_SEARCH_OPEN_WIDTH, TOOLBAR_SEARCH_SHARE, TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED,
-    TOOLGROUP,
+    HAIRLINE, HEADLINE, SIDEBAR, SUBHEADLINE, TOOLBAR_ICON_AND_LABEL_HEIGHT, TOOLBAR_LABEL_GAP,
+    TOOLBAR_PALETTE_CELL_HEIGHT, TOOLBAR_PALETTE_CELL_WIDTH, TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH,
+    TOOLBAR_PALETTE_HEIGHT, TOOLBAR_PALETTE_IN_BAR_OPACITY, TOOLBAR_PALETTE_PADDING_TOP,
+    TOOLBAR_PALETTE_PADDING_X, TOOLBAR_PALETTE_ROW_GAP, TOOLBAR_PALETTE_SHEET_WIDTH,
+    TOOLBAR_PALETTE_SPACE, TOOLBAR_SEARCH_MIN_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
+    TOOLBAR_SEARCH_SHARE, TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP,
 };
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
@@ -335,8 +338,19 @@ impl Component for Titlebar {
             try_consume_root_context::<State<Option<ToolbarHost>>>()
                 .unwrap_or_else(|| provide_root_context(State::create_global(None)))
         });
-        let host = self.toolbar_id.map(|id| ToolbarHost { id, toolbars });
+        let customizing = use_state(|| false);
+        let mut defaults = use_state(Vec::new);
+        defaults.set_if_modified(default_ids(&self.toolbar));
+        let host = self.toolbar_id.map(|id| ToolbarHost {
+            id,
+            toolbars,
+            customizing,
+            defaults,
+        });
         host_slot.set_if_modified(host);
+        if let Some(host) = host.filter(|_| status.activated) {
+            ACTIVE_TOOLBAR.set(Some(host.customizing));
+        }
         let display_mode = host.map(ToolbarHost::mode).unwrap_or_default();
         crate::environment::use_provide_environment(display_mode);
         let style = match display_mode {
@@ -411,8 +425,8 @@ impl Component for Titlebar {
         };
 
         let (hidden, widths, button, title_width) = overflow_states;
-        let count = self
-            .toolbar
+        let toolbar = configured(&self.toolbar, host.and_then(|host| host.items()).as_deref());
+        let count = toolbar
             .iter()
             .filter(
                 |content| matches!(content, ToolbarContent::Item(item) if item.menu_form.is_some()),
@@ -436,7 +450,7 @@ impl Component for Titlebar {
             rendered_collapsed: *collapsed.read(),
         };
         latest.set(Some(overflow));
-        let slots = self.toolbar_slots(&style, overflow);
+        let slots = self.toolbar_slots(&toolbar, &style, overflow);
         let title_font = if unified {
             style.sidebar_title_font
         } else {
@@ -581,9 +595,20 @@ impl Component for Titlebar {
             )
         };
         let bar = match host.filter(|_| unified) {
-            Some(host) => host
-                .attach(rect().width(Size::fill()).child(bar))
-                .into_element(),
+            Some(host) => {
+                let toolbar = self.toolbar.clone();
+                let title = self.title.clone().unwrap_or_default();
+                host.attach(rect().width(Size::fill()).child(bar))
+                    .sheet(host.customizing, move || {
+                        CustomizationPalette {
+                            toolbar: toolbar.clone(),
+                            title: title.clone(),
+                            host,
+                        }
+                        .into_element()
+                    })
+                    .into_element()
+            }
             None => bar,
         };
         let bar = match shield {
@@ -864,6 +889,288 @@ fn fit_bar(measured: Measured, widths: &[f32], count: usize, button: f32, gap: f
 #[serde(default)]
 struct ToolbarConfig {
     display_mode: ToolbarDisplayMode,
+    // The ids the user arranged, spaces included; `None` is the default set.
+    items: Option<Vec<String>>,
+}
+
+const SPACE: &str = "space";
+const FLEXIBLE_SPACE: &str = "flexible-space";
+
+// The bar the user arranged: items without an id first, as declared, then each id in the user's order (unknown ids
+// dropped); without an arrangement, every declared item that shows by default.
+fn configured(toolbar: &[ToolbarContent], items: Option<&[String]>) -> Vec<ToolbarContent> {
+    let Some(items) = items else {
+        return toolbar
+            .iter()
+            .filter(
+                |content| !matches!(content, ToolbarContent::Item(item) if !item.shows_by_default),
+            )
+            .cloned()
+            .collect();
+    };
+    let fixed = toolbar
+        .iter()
+        .filter(|content| matches!(content, ToolbarContent::Item(item) if item.id.is_none()))
+        .cloned();
+    let arranged = items.iter().filter_map(|id| match id.as_str() {
+        SPACE => Some(ToolbarContent::Spacer(ToolbarSpacer::fixed())),
+        FLEXIBLE_SPACE => Some(ToolbarContent::Spacer(ToolbarSpacer::flexible())),
+        id => toolbar
+            .iter()
+            .find(|content| matches!(content, ToolbarContent::Item(item) if item.id == Some(id)))
+            .cloned(),
+    });
+    fixed.chain(arranged).collect()
+}
+
+// The ids of the default set, as the palette's default box and a reset write them.
+fn default_ids(toolbar: &[ToolbarContent]) -> Vec<String> {
+    toolbar
+        .iter()
+        .filter_map(|content| match content {
+            ToolbarContent::Item(item) if item.shows_by_default => item.id.map(str::to_string),
+            ToolbarContent::Spacer(spacer) if spacer.flexible => Some(FLEXIBLE_SPACE.to_string()),
+            ToolbarContent::Spacer(_) => Some(SPACE.to_string()),
+            ToolbarContent::Item(_) => None,
+        })
+        .collect()
+}
+
+// The arrangement after one of AppKit's item actions, or `None` when the action changes nothing.
+fn edited(mut items: Vec<String>, id: &str, action: &str) -> Option<Vec<String>> {
+    let at = items.iter().position(|item| item == id)?;
+    match action {
+        "toolbar-move-previous" if at > 0 => items.swap(at, at - 1),
+        "toolbar-move-next" if at + 1 < items.len() => items.swap(at, at + 1),
+        "toolbar-remove" => {
+            items.remove(at);
+        }
+        _ => return None,
+    }
+    Some(items)
+}
+
+fn edit_menu() -> Vec<MenuItem> {
+    vec![
+        MenuItem::action("toolbar-move-previous", text!("toolbar-move-previous")),
+        MenuItem::action("toolbar-move-next", text!("toolbar-move-next")),
+        MenuItem::Separator,
+        MenuItem::action("toolbar-remove", text!("toolbar-remove")),
+    ]
+}
+
+// AppKit's customization palette (Finder, macOS 27.2): the items to add, the default set, the display mode and Done.
+// A click on an item adds it at the bar's end, as its "Insert at end of toolbar" action; a click on the default set
+// restores it; a secondary click on an item already in the bar moves or removes it.
+#[derive(PartialEq)]
+struct CustomizationPalette {
+    toolbar: Vec<ToolbarContent>,
+    title: Cow<'static, str>,
+    host: ToolbarHost,
+}
+
+impl Component for CustomizationPalette {
+    fn render(&self) -> impl IntoElement {
+        let host = self.host;
+        let index = |mode: ToolbarDisplayMode| {
+            DISPLAY_MODES
+                .iter()
+                .position(|(_, shown)| *shown == mode)
+                .unwrap_or(1)
+        };
+        let shown_mode = use_reactive(&index(host.mode()));
+        let selection = use_state(|| *shown_mode.peek());
+        use_side_effect(move || {
+            let chosen = *selection.read();
+            if chosen != *shown_mode.peek() {
+                host.set_mode(DISPLAY_MODES[chosen].1);
+            }
+        });
+        let paints = Paints::current(ControlState::default());
+        let arranged = host.arranged();
+        let cell = |view: Element, label: Cow<'static, str>, in_bar: bool, id: &'static str| {
+            rect()
+                .min_width(Size::px(TOOLBAR_PALETTE_CELL_WIDTH))
+                .height(Size::px(TOOLBAR_PALETTE_CELL_HEIGHT))
+                .direction(Direction::Vertical)
+                .cross_align(Alignment::Center)
+                .main_align(Alignment::Center)
+                .spacing(TOOLBAR_LABEL_GAP)
+                .opacity(if in_bar {
+                    TOOLBAR_PALETTE_IN_BAR_OPACITY
+                } else {
+                    1.0
+                })
+                // A palette item is a picture of the item: a click adds it, never runs its action.
+                .child(rect().interactive(false).child(view))
+                .child(crate::compact::toolbar_label(label, true))
+                .maybe(!in_bar, |el| {
+                    el.on_press(move |_| {
+                        let mut items = host.arranged();
+                        items.push(id.to_string());
+                        host.set_items(items);
+                    })
+                })
+                // Finder edits its bar under the palette; a kit sheet blocks its window, so the cell offers the edits.
+                .maybe(in_bar, |el| {
+                    el.context_menu(edit_menu(), move |chosen: String| host.edit(id, &chosen))
+                })
+                .into_element()
+        };
+        let separator = paints.color(&ShapeStyle::Role(Role::Separator));
+        let space = |flexible: bool| {
+            rect()
+                .width(Size::px(if flexible {
+                    TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH
+                } else {
+                    TOOLBAR_PALETTE_SPACE
+                }))
+                .height(Size::px(TOOLBAR_PALETTE_SPACE))
+                .border(Border::new().width(HAIRLINE).fill(theme::color(separator)))
+                .into_element()
+        };
+        let capsule = |item: &ToolbarItem| match item.bare_button {
+            true => ToolGroup::new().child(item.view.clone()).into_element(),
+            false => item.view.clone(),
+        };
+        let items = self.toolbar.iter().filter_map(|content| match content {
+            ToolbarContent::Item(item) => {
+                let id = item.id?;
+                let label = item.label.clone().or(form_title(item).0)?;
+                let in_bar = arranged.iter().any(|shown| shown == id);
+                Some(cell(capsule(item), label, in_bar, id))
+            }
+            ToolbarContent::Spacer(_) => None,
+        });
+        let spaces = [
+            cell(space(false), text!("toolbar-space").into(), false, SPACE),
+            cell(
+                space(true),
+                text!("toolbar-flexible-space").into(),
+                false,
+                FLEXIBLE_SPACE,
+            ),
+        ];
+        let defaults = self.toolbar.iter().filter_map(|content| match content {
+            ToolbarContent::Item(item) if item.shows_by_default => {
+                let label = item.label.clone().or(form_title(item).0)?;
+                let view = rect()
+                    .interactive(false)
+                    .child(capsule(item))
+                    .into_element();
+                Some(crate::compact::toolbar_labeled(view, label, true))
+            }
+            _ => None,
+        });
+        let mut customizing = host.customizing;
+        // Finder's sheet keeps its size on any window, hanging past a narrower one; the sheet window adds its padding.
+        let sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
+        let inset = |finder: f32| (finder - sheet.padding).max(0.0);
+        rect()
+            .width(Size::px(TOOLBAR_PALETTE_SHEET_WIDTH - 2.0 * sheet.padding))
+            .padding(Gaps::new(
+                inset(TOOLBAR_PALETTE_PADDING_TOP),
+                inset(TOOLBAR_PALETTE_PADDING_X),
+                0.0,
+                inset(TOOLBAR_PALETTE_PADDING_X),
+            ))
+            .spacing(TOOLBAR_PALETTE_PADDING_TOP)
+            .child(crate::prelude::Text::new(text!("toolbar-palette-drag")))
+            .child(
+                // A wrapping row grows by each line it wraps, so the fixed height is on a frame around it.
+                rect()
+                    .width(Size::fill())
+                    .height(Size::px(TOOLBAR_PALETTE_HEIGHT))
+                    .child(ToolbarLook(
+                        rect()
+                            .width(Size::fill())
+                            .direction(Direction::Horizontal)
+                            .content(Content::wrap_spacing(TOOLBAR_PALETTE_ROW_GAP))
+                            .spacing(TOOLBAR_PALETTE_ROW_GAP)
+                            // One chrome holds every item's glass, as the bar's does: a window keeps only a few.
+                            .child(crate::platform::backdrop::Declared::layer())
+                            .children(items.chain(spaces))
+                            .into_element(),
+                    )),
+            )
+            .child(crate::prelude::Text::new(text!("toolbar-palette-default")))
+            .child(ToolbarLook(
+                rect()
+                    .width(Size::fill())
+                    .padding(Gaps::new_all(TOOLBAR_PALETTE_ROW_GAP))
+                    .corner_radius(TOOLBAR_PALETTE_ROW_GAP)
+                    .background(theme::color(
+                        paints.color(&ShapeStyle::Role(Role::ControlBackground)),
+                    ))
+                    .direction(Direction::Horizontal)
+                    .content(Content::flex())
+                    .cross_align(Alignment::Center)
+                    .spacing(TOOLBAR_PALETTE_ROW_GAP)
+                    .on_press(move |_| host.set_items(host.defaults.peek().clone()))
+                    .child(crate::platform::backdrop::Declared::layer())
+                    .child(with_font(label(), HEADLINE).text(self.title.clone()))
+                    .child(rect().width(Size::flex(1.0)))
+                    .children(defaults)
+                    .into_element(),
+            ))
+            .child(
+                rect()
+                    .width(Size::fill())
+                    .height(Size::px(HAIRLINE))
+                    .background(theme::color(separator)),
+            )
+            .child(
+                rect()
+                    .width(Size::fill())
+                    .direction(Direction::Horizontal)
+                    .cross_align(Alignment::Center)
+                    .content(Content::flex())
+                    .spacing(TOOLBAR_PALETTE_ROW_GAP)
+                    .child(crate::prelude::Text::new(text!("toolbar-palette-show")))
+                    .child(
+                        crate::popup_button::PopUpButton::new(
+                            text!("toolbar-palette-show"),
+                            selection,
+                        )
+                        .item(text!("toolbar-icon-and-text"))
+                        .item(text!("toolbar-icon-only"))
+                        .item(text!("toolbar-text-only")),
+                    )
+                    .child(rect().width(Size::flex(1.0)))
+                    .child(
+                        crate::controls::Button::new(text!("toolbar-palette-done"))
+                            .style(crate::styles::ButtonStyle::bordered_prominent)
+                            .keyboard_shortcut(crate::app::Shortcut::DEFAULT_ACTION)
+                            .on_press(move |_| customizing.set(false)),
+                    ),
+            )
+    }
+}
+
+// The palette's cells and default set draw as the bar does (glass capsules, toolbar metrics); Show and OK do not.
+#[derive(PartialEq)]
+struct ToolbarLook(Element);
+
+impl Component for ToolbarLook {
+    fn render(&self) -> impl IntoElement {
+        crate::compact::use_toolbar_items(Some(WindowToolbarStyle::Unified));
+        self.0.clone()
+    }
+}
+
+/// AppKit's `NSToolbar.runCustomizationPalette(_:)`: opens the Customize Toolbar palette of the window's
+/// `Titlebar::toolbar_id` bar, as View ▸ Customize Toolbar… does.
+pub fn run_customization_palette() {
+    if let Some(mut customizing) = ACTIVE_TOOLBAR.get()
+        && let Some(mut presented) = customizing.try_write()
+    {
+        *presented = true;
+    }
+}
+
+thread_local! {
+    // The active window's customizable bar: a menu command runs outside any window's context.
+    static ACTIVE_TOOLBAR: Cell<Option<State<bool>>> = const { Cell::new(None) };
 }
 
 // The window's customizable toolbar, for the parts of the bar other views draw: the sidebar's strip opens its menu
@@ -872,6 +1179,8 @@ struct ToolbarConfig {
 pub(crate) struct ToolbarHost {
     id: &'static str,
     toolbars: State<BTreeMap<String, ToolbarConfig>>,
+    customizing: State<bool>,
+    defaults: State<Vec<String>>,
 }
 
 impl ToolbarHost {
@@ -883,15 +1192,45 @@ impl ToolbarHost {
             .unwrap_or_default()
     }
 
+    fn items(self) -> Option<Vec<String>> {
+        self.toolbars.read().get(self.id)?.items.clone()
+    }
+
+    fn set_items(mut self, items: Vec<String>) {
+        self.toolbars
+            .write()
+            .entry(self.id.to_string())
+            .or_default()
+            .items = Some(items);
+    }
+
+    fn set_mode(mut self, mode: ToolbarDisplayMode) {
+        self.toolbars
+            .write()
+            .entry(self.id.to_string())
+            .or_default()
+            .display_mode = mode;
+    }
+
+    // The user's arrangement, or the default set the bar shows until the first change.
+    fn arranged(self) -> Vec<String> {
+        self.items().unwrap_or_else(|| self.defaults.peek().clone())
+    }
+
+    fn edit(self, id: &str, action: &str) {
+        if let Some(items) = edited(self.arranged(), id, action) {
+            self.set_items(items);
+        }
+    }
+
     pub(crate) fn attach(self, element: Rect) -> Rect {
-        let Self { id, mut toolbars } = self;
+        let mut customizing = self.customizing;
         element.context_menu(display_menu(self.mode()), move |chosen: String| {
-            if let Some(&(_, mode)) = DISPLAY_MODES.iter().find(|(item, _)| *item == chosen) {
-                toolbars
-                    .write()
-                    .entry(id.to_string())
-                    .or_default()
-                    .display_mode = mode;
+            if chosen == "toolbar-customize" {
+                customizing.set(true);
+            } else if let Some(&(_, mode)) = DISPLAY_MODES.iter().find(|(item, _)| *item == chosen)
+            {
+                self.set_mode(mode);
             }
         })
     }
@@ -922,21 +1261,25 @@ fn display_menu(mode: ToolbarDisplayMode) -> Vec<MenuItem> {
         })
         .chain([
             MenuItem::Separator,
-            MenuItem::action("toolbar-customize", text!("toolbar-customize")).with_enabled(false),
+            MenuItem::action("toolbar-customize", text!("toolbar-customize")),
         ])
         .collect()
 }
 
 // An item as the display mode shows it (Finder, macOS 27.2): `IconAndLabel` puts its label under its own capsule,
 // `LabelOnly` turns its menu form into a text pill; an item with neither keeps its view and draws the mode itself.
-fn shown_as(item: ToolbarItem, mode: ToolbarDisplayMode) -> ToolbarItem {
-    let form = item.menu_form.as_ref().and_then(|(rows, _)| rows.first());
-    let (title, enabled) = match form {
+// The title of an item's menu form, and whether that row is enabled.
+fn form_title(item: &ToolbarItem) -> (Option<Cow<'static, str>>, bool) {
+    match item.menu_form.as_ref().and_then(|(rows, _)| rows.first()) {
         Some(
             MenuItem::Action { label, enabled, .. } | MenuItem::Submenu { label, enabled, .. },
         ) => (Some(label.clone()), *enabled),
         _ => (None, true),
-    };
+    }
+}
+
+fn shown_as(item: ToolbarItem, mode: ToolbarDisplayMode) -> ToolbarItem {
+    let (title, enabled) = form_title(&item);
     match mode {
         ToolbarDisplayMode::IconOnly => item,
         ToolbarDisplayMode::IconAndLabel => {
@@ -1015,22 +1358,20 @@ fn overflow_item(
 
 impl Titlebar {
     // The last `overflow.hidden` items with a menu form leave; the «»» menu takes the place of the first of them.
-    fn fitted_toolbar(&self, overflow: Overflow) -> Vec<ToolbarContent> {
+    fn fitted_toolbar(
+        &self,
+        toolbar: &[ToolbarContent],
+        overflow: Overflow,
+    ) -> Vec<ToolbarContent> {
         let mode = overflow.mode;
         let shown = overflow.count.saturating_sub(*overflow.hidden.read());
         let menu_forms = |content: &ToolbarContent| match content {
             ToolbarContent::Item(item) => item.menu_form.clone(),
             ToolbarContent::Spacer(_) => None,
         };
-        let hidden_rows: Vec<_> = self
-            .toolbar
-            .iter()
-            .filter_map(menu_forms)
-            .skip(shown)
-            .collect();
+        let hidden_rows: Vec<_> = toolbar.iter().filter_map(menu_forms).skip(shown).collect();
         // Navigation items leave last, as Finder's Back/Forward, and «»» stays with the trailing items.
-        let placements: Vec<_> = self
-            .toolbar
+        let placements: Vec<_> = toolbar
             .iter()
             .filter_map(|content| match content {
                 ToolbarContent::Item(item) if item.menu_form.is_some() => Some(item.placement),
@@ -1043,7 +1384,7 @@ impl Titlebar {
         let mut index = 0;
         let mut form = 0;
         let collapsed = *overflow.collapsed.read();
-        self.toolbar
+        toolbar
             .iter()
             .filter_map(|content| {
                 let ToolbarContent::Item(item) = content else {
@@ -1090,9 +1431,14 @@ impl Titlebar {
             .collect()
     }
 
-    fn toolbar_slots(&self, style: &TitlebarStyle, overflow: Overflow) -> ToolbarSlots {
+    fn toolbar_slots(
+        &self,
+        toolbar: &[ToolbarContent],
+        style: &TitlebarStyle,
+        overflow: Overflow,
+    ) -> ToolbarSlots {
         let gap = style.item_gap;
-        let toolbar = self.fitted_toolbar(overflow);
+        let toolbar = self.fitted_toolbar(toolbar, overflow);
         let sections = lay_out(&toolbar, gap);
         if self.shows_title {
             ToolbarSlots {
@@ -1731,6 +2077,70 @@ mod tests {
             .sum();
         let button = if fitted.hidden > 0 { BUTTON } else { 0.0 };
         width - 307.0 - 7.0 - GAP - shown - items - button
+    }
+
+    fn ids(toolbar: &[ToolbarContent]) -> Vec<String> {
+        toolbar
+            .iter()
+            .map(|content| match content {
+                ToolbarContent::Item(item) => item.id.unwrap_or("fixed").to_string(),
+                ToolbarContent::Spacer(spacer) if spacer.flexible => FLEXIBLE_SPACE.to_string(),
+                ToolbarContent::Spacer(_) => SPACE.to_string(),
+            })
+            .collect()
+    }
+
+    fn declared() -> Vec<ToolbarContent> {
+        let item = |id: Option<&'static str>, shown: bool| {
+            let item = ToolbarItem::new(ToolbarItemPlacement::PrimaryAction, rect())
+                .shows_by_default(shown);
+            ToolbarContent::Item(match id {
+                Some(id) => item.id(id),
+                None => item,
+            })
+        };
+        vec![
+            item(Some("back"), true),
+            item(None, true),
+            item(Some("view"), true),
+            item(Some("new-folder"), false),
+            item(Some("search"), true),
+        ]
+    }
+
+    #[test]
+    fn the_default_set_leaves_out_items_that_do_not_show_by_default() {
+        assert_eq!(
+            ids(&configured(&declared(), None)),
+            ["back", "fixed", "view", "search"]
+        );
+        assert_eq!(default_ids(&declared()), ["back", "view", "search"]);
+    }
+
+    #[test]
+    fn an_arrangement_keeps_fixed_items_first_then_the_users_order() {
+        let arranged = ["search", "space", "new-folder", "gone", "back"].map(String::from);
+        assert_eq!(
+            ids(&configured(&declared(), Some(&arranged))),
+            ["fixed", "search", "space", "new-folder", "back"]
+        );
+    }
+
+    #[test]
+    fn item_actions_move_and_remove_within_the_bar() {
+        let items = || ["a", "b", "c"].map(String::from).to_vec();
+        assert_eq!(
+            edited(items(), "b", "toolbar-move-previous").unwrap(),
+            ["b", "a", "c"]
+        );
+        assert_eq!(
+            edited(items(), "b", "toolbar-move-next").unwrap(),
+            ["a", "c", "b"]
+        );
+        assert_eq!(edited(items(), "b", "toolbar-remove").unwrap(), ["a", "c"]);
+        assert_eq!(edited(items(), "a", "toolbar-move-previous"), None);
+        assert_eq!(edited(items(), "c", "toolbar-move-next"), None);
+        assert_eq!(edited(items(), "x", "toolbar-remove"), None);
     }
 
     #[test]

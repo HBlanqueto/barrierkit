@@ -278,6 +278,17 @@
   --bk-toolbar-search-min-width: 162;
   --bk-toolbar-search-open-width: 242;
   --bk-toolbar-search-share: 0.75;
+  --bk-toolbar-palette-cell-width: 100;
+  --bk-toolbar-palette-cell-height: 68;
+  --bk-toolbar-palette-row-gap: 10;
+  --bk-toolbar-palette-padding-x: 27;
+  --bk-toolbar-palette-padding-top: 16;
+  --bk-toolbar-palette-height: 248;
+  --bk-toolbar-palette-sheet-width: 1069;
+  --bk-toolbar-palette-sheet-height: 500;
+  --bk-toolbar-palette-space: 32;
+  --bk-toolbar-palette-flexible-space-width: 40;
+  --bk-toolbar-palette-in-bar-opacity: 0.4;
   --bk-toolbar-display-icon-and-label-height: 66;
   --bk-toolbar-display-label-size: 11;
   --bk-toolbar-display-label-gap: 2;

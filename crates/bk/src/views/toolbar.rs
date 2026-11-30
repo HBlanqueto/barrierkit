@@ -40,6 +40,8 @@ pub struct ToolbarItem {
     pub(crate) menu_form: Option<(Vec<MenuItem>, Callback<String, ()>)>,
     pub(crate) collapsed: Option<Element>,
     pub(crate) label: Option<Cow<'static, str>>,
+    pub(crate) id: Option<&'static str>,
+    pub(crate) shows_by_default: bool,
 }
 
 impl ToolbarItem {
@@ -52,7 +54,22 @@ impl ToolbarItem {
             menu_form: None,
             collapsed: None,
             label: None,
+            id: None,
+            shows_by_default: true,
         }
+    }
+
+    /// SwiftUI's `ToolbarItem(id:)`: in a `Titlebar::toolbar_id` bar the user can move, remove and add the item back
+    /// from the Customize Toolbar palette.
+    pub fn id(mut self, id: &'static str) -> Self {
+        self.id = Some(id);
+        self
+    }
+
+    /// SwiftUI's `showsByDefault`: `false` leaves the item out of the default set, so it shows only once the user adds it.
+    pub fn shows_by_default(mut self, shows: bool) -> Self {
+        self.shows_by_default = shows;
+        self
     }
 
     /// `NSToolbarItem.label`: the text under the item in `IconAndLabel` mode; without one the item shows its menu form's title.
@@ -84,7 +101,7 @@ impl ToolbarItem {
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct ToolbarSpacer {
-    flexible: bool,
+    pub(crate) flexible: bool,
 }
 
 impl ToolbarSpacer {

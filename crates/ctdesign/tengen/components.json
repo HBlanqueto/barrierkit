@@ -105,6 +105,7 @@
     "toolbar-search-min-width": 162,
     "toolbar-search-open-width": 242,
     "toolbar-search-share": 0.75,
+    "toolbar-palette": {"cell-width": 100, "cell-height": 68, "row-gap": 10, "padding-x": 27, "padding-top": 16, "height": 248, "sheet-width": 1069, "sheet-height": 500, "space": 32, "flexible-space-width": 40, "in-bar-opacity": 0.4},
     "toolbar-display": {"icon-and-label-height": 66, "label-size": 11, "label-gap": 2, "pill-height": 16, "pill-padding-x": 8},
     "toolbar-search-motion": {"expand-ms": 268, "expand-bounce": 0.19, "collapse-ms": 255, "collapse-bounce": 0.15, "ink-width": 100, "glyph-ms": 204, "glyph-bounce": 0.07, "ring-ms": 193},
     "gauge": {

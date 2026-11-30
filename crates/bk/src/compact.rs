@@ -644,14 +644,6 @@ impl Component for ToolbarSearch {
             };
             return self.overrides.apply(rect().child(pill)).into_element();
         }
-        let with_label = |root: Rect| match mode {
-            ToolbarDisplayMode::IconAndLabel => rect().child(toolbar_labeled(
-                root.into_element(),
-                self.placeholder.clone(),
-                true,
-            )),
-            _ => root,
-        };
         if closed {
             let button = IconButton::new(Symbol::MagnifyingGlass, self.placeholder.clone())
                 .on_press(move |_| opened.set(true));
@@ -660,7 +652,7 @@ impl Component for ToolbarSearch {
             } else {
                 rect().child(button)
             };
-            return self.overrides.apply(with_label(root)).into_element();
+            return self.overrides.apply(root).into_element();
         }
         let height = GLASS_CONTROL.height;
         // SwiftUI's toolbar search field is its own glass capsule: the field draws only its ink over it.
@@ -734,7 +726,7 @@ impl Component for ToolbarSearch {
                 },
             )
         });
-        self.overrides.apply(with_label(capsule))
+        self.overrides.apply(capsule)
     }
 }
 
