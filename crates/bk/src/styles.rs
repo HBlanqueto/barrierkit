@@ -6,7 +6,8 @@ pub use collection_view::CollectionViewStyle;
 pub use content_unavailable_view::ContentUnavailableViewStyle;
 use ctappearance::backdrop::Backdrop as Tinted;
 pub use ctdesign::{
-    ACCENT_SWATCHES, Rgba, SYSTEM_COLORS, SYSTEM_COLORS_DARK, TAG_COLORS, TAG_COLORS_DARK,
+    ACCENT_SWATCHES, FolderColors, FolderPalette, Rgba, SYSTEM_COLORS, SYSTEM_COLORS_DARK,
+    TAG_COLORS, TAG_COLORS_DARK,
 };
 use ctdesign::{
     BEZEL_CONTRAST_DARK, BEZEL_CONTRAST_DARK_TINT, BEZEL_CONTRAST_LIGHT, BEZEL_DARK,
@@ -52,6 +53,7 @@ mod gradient;
 mod group_box;
 mod help_link;
 mod icon_button;
+mod icon_picker;
 mod image;
 mod image_well;
 mod level_slider;
@@ -128,6 +130,7 @@ pub use gradient::{Gradient, GradientColorSpace};
 pub use group_box::GroupBoxStyle;
 pub use help_link::HelpLinkStyle;
 pub use icon_button::IconButtonStyle;
+pub use icon_picker::IconPickerStyle;
 pub use image::ImageStyle;
 pub use image_well::ImageWellStyle;
 pub use level_slider::LevelSliderStyle;

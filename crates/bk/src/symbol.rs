@@ -12,8 +12,9 @@ use freya_components::svg_viewer::SvgViewer;
 use freya_core::elements::image::{ImageHandle, SamplingMode};
 use freya_core::prelude::*;
 use freya_engine::prelude::{
-    AlphaType, BlendMode, ColorType, FontMgr, ImageInfo, Paint, SkColor, SkData, SkImage, SkRect,
-    color_filters, raster_from_data, raster_n32_premul, svg,
+    AlphaType, BlendMode, ColorType, EncodedImageFormat, FontMgr, ImageInfo, Paint,
+    ParagraphBuilder, ParagraphStyle, SkColor, SkData, SkImage, SkRect, TextStyle, color_filters,
+    raster_from_data, raster_n32_premul, svg,
 };
 use torin::prelude::Size;
 
@@ -1765,6 +1766,45 @@ fn raster(source: &Source, svg_side: u32) -> Option<SkImage> {
         }
         Source::System(_) => None,
     }
+}
+
+/// `image` (SVG, PNG or JPEG) as a PNG `side` pixels square with `text` over it, centred at `center` (fractions of
+/// the side) and `size` × the side tall. The system fonts draw the text, so an emoji keeps its colors.
+pub fn overlay_text(
+    image: &[u8],
+    side: u32,
+    text: &str,
+    center: (f32, f32),
+    size: f32,
+) -> Option<Vec<u8>> {
+    let base = raster(&Source::Data(Bytes::copy_from_slice(image)), side)?;
+    let edge = side as f32;
+    let mut surface = raster_n32_premul((side as i32, side as i32))?;
+    let canvas = surface.canvas();
+    canvas.draw_image_rect_with_sampling_options(
+        &base,
+        None,
+        SkRect::from_wh(edge, edge),
+        SamplingMode::Mitchell.sampling_options(),
+        &Paint::default(),
+    );
+    let mut style = TextStyle::new();
+    style.set_font_size(size * edge);
+    let mut paragraph_style = ParagraphStyle::default();
+    paragraph_style.set_text_style(&style);
+    let mut builder = ParagraphBuilder::new(&paragraph_style, crate::fonts::collection());
+    builder.add_text(text);
+    let mut paragraph = builder.build();
+    paragraph.layout(f32::MAX);
+    let origin = (
+        center.0 * edge - paragraph.max_intrinsic_width() / 2.0,
+        center.1 * edge - paragraph.height() / 2.0,
+    );
+    paragraph.paint(canvas, origin);
+    let png = surface
+        .image_snapshot()
+        .encode(None, EncodedImageFormat::PNG, None)?;
+    Some(png.as_bytes().to_vec())
 }
 
 pub(crate) fn rasterize_svg(bytes: &[u8], side: u32) -> Option<SkImage> {

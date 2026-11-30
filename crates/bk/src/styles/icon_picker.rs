@@ -1,0 +1,53 @@
+use ctdesign::{Font, HEADLINE, ICON_PICKER, SWITCH};
+
+use crate::styles::{ControlStyle, Role, ShapeStyle, StateValue};
+
+/// The images are content: no paint changes them.
+///
+/// States: each cell is hovered, pressed, focused and disabled on its own.
+#[derive(Clone, Debug)]
+pub struct IconPickerStyle {
+    /// Tengen: `ICON_PICKER.columns`.
+    pub columns: usize,
+    /// Tengen: `ICON_PICKER.cell`, the square each image takes.
+    pub cell: f32,
+    /// Tengen: `ICON_PICKER.image`.
+    pub image_size: f32,
+    /// Tengen: `ICON_PICKER.selection`, the circle behind the chosen image.
+    pub selection_size: f32,
+    /// Tengen: `ICON_PICKER.ring_gap`, between that circle and its ring.
+    pub ring_gap: f32,
+    /// Tengen: `ICON_PICKER.inset`, on each side of the grid.
+    pub inset: f32,
+    /// Tengen: `ICON_PICKER.heading`, the height of a group's heading.
+    pub heading_height: f32,
+    /// Tengen: `ICON_PICKER.group_gap`, after a group's last row.
+    pub group_gap: f32,
+    /// Tengen: `Accent`, the circle and ring of the chosen image, as Finder's Customize Folder.
+    pub selection: StateValue<ShapeStyle>,
+    /// Tengen: `Role(Label)`.
+    pub heading: StateValue<ShapeStyle>,
+    /// Tengen: `HEADLINE`.
+    pub heading_font: Font,
+    /// Tengen: `SWITCH.disabled_opacity`.
+    pub disabled_opacity: f32,
+}
+
+impl ControlStyle for IconPickerStyle {
+    fn tengen() -> Self {
+        Self {
+            columns: ICON_PICKER.columns as usize,
+            cell: ICON_PICKER.cell,
+            image_size: ICON_PICKER.image,
+            selection_size: ICON_PICKER.selection,
+            ring_gap: ICON_PICKER.ring_gap,
+            inset: ICON_PICKER.inset,
+            heading_height: ICON_PICKER.heading,
+            group_gap: ICON_PICKER.group_gap,
+            selection: StateValue::new(ShapeStyle::Accent),
+            heading: StateValue::new(ShapeStyle::Role(Role::Label)),
+            heading_font: HEADLINE,
+            disabled_opacity: SWITCH.disabled_opacity,
+        }
+    }
+}

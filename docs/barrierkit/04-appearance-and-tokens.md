@@ -310,6 +310,23 @@ Image::data(include_bytes!("wifi-symbolic.svg").as_slice())
 A template image rasterizes at the window's scale and is cached by bytes,
 size and color.
 
+`symbol::overlay_text(image, side, text, center, size)` returns a PNG of the image `side`
+pixels square with `text` over it, centred at `center` (fractions of the side) and `size` × the
+side tall. The system fonts draw it, so an emoji keeps its colors; an SVG cannot hold it, as the
+SVG renderer has no fonts. A file manager stamps a folder's emoji this way, at 0.32 of the
+edge, as Finder does.
+
+`FolderPalette` (in `ctdesign`, re-exported by `styles`) holds the folder colors of the Malaysia
+icon theme's `folder-palette.json`. `.tint(svg, tint)` gives a light folder of the theme in a
+color, keeping its shading: each light color becomes the tint's hue at the file's lightness and
+share of the saturation. It deserializes with serde; `bk` turns on `ctdesign`'s `serde` feature.
+
+```rust
+let palette: FolderPalette = serde_json::from_str(&json)?;
+let red = palette.tint(&folder_svg, Rgba::rgb8(255, 56, 60));
+Image::data(red.into_bytes())
+```
+
 ### Icon styles
 
 `.icon_style(IconStyle)` restyles an app icon the way macOS does: `Tinted`
@@ -1145,6 +1162,7 @@ are the colors measured with Reduce Transparency. `resolve` picks them for
 | `SPELLING` | `SpellingMetrics` | `spelling` |
 | `COMBO_BOX` | `ComboBoxMetrics` | `styles` |
 | `PATH_CONTROL` | `PathControlMetrics` | `styles` |
+| `ICON_PICKER` | `IconPickerMetrics` | `styles` |
 | `DATE_PICKER` | `DatePickerMetrics` | `styles` |
 | `IMAGE_WELL` | `ImageWellMetrics` | `styles` |
 | `LEVEL_INDICATOR`, `GAUGE` | `LevelIndicatorMetrics`, `GaugeMetrics` | `styles`; `indicator` reads the number of stars |

@@ -218,6 +218,16 @@
       "fade": 10,
       "hover-ms": 200
     },
+    "icon-picker": {
+      "columns": 6,
+      "cell": 44,
+      "image": 32,
+      "selection": 38,
+      "ring-gap": 2,
+      "inset": 20,
+      "heading": 16,
+      "group-gap": 10
+    },
     "circular-slider": {
       "size": 24,
       "dash-from": 3,

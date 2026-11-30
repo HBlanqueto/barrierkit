@@ -958,7 +958,7 @@ The recipe is [`presentations.rs`](../../crates/bk/examples/presentations.rs).
 
 ### `Alert`
 
-A [`Sheet`](#sheet) with a title, a message and two buttons, like `NSAlert`. With three or more buttons they stack, like `NSAlert` and SwiftUI's `.confirmationDialog`, which has no layout of its own.
+A [`Sheet`](#sheet) with a title, a message and two buttons, like `NSAlert`. With three or more buttons they stack, like `NSAlert` and SwiftUI's `.confirmationDialog`, which has no layout of its own; two stack too when a title does not fit half the row, as `NSAlert` stacks Finder's «Eliminar y personalizar».
 
 ```rust
 Alert::new("Forget this network?", "You will have to type the password again.")

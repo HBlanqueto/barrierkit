@@ -5,7 +5,7 @@ use std::borrow::Cow;
 
 use ctdesign::{ACCENT_SWATCHES, ACCENTS, ControlSize, MULTICOLOR, Rgba};
 use freya_core::prelude::*;
-use torin::prelude::{Alignment, Content, Direction, Position, Size};
+use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
 use crate::backdrop::Tint;
 use crate::controlled::commit;
@@ -15,8 +15,10 @@ use crate::layout::ambient;
 use crate::style::with_font;
 use crate::styles::Painted;
 use crate::styles::{
-    Axis, ChoiceCardsStyle, ColorWellStyle, Paints, RadioGroupStyle, StateValue, Theme, resolve,
+    Axis, ChoiceCardsStyle, ColorWellStyle, ControlState, IconPickerStyle, Paints, RadioGroupStyle,
+    ShapeStyle, StateValue, Theme, resolve,
 };
+use crate::symbol::Image;
 use crate::theme::color;
 
 #[derive(Clone, Copy)]
@@ -620,5 +622,187 @@ impl Component for Card {
                     .color(paints.fill(ink)),
             );
         dimmed_when(column, disabled, style.opacity, style.disabled_opacity)
+    }
+}
+
+type IconGroup = (Cow<'static, str>, Vec<(Cow<'static, str>, Image)>);
+
+/// Images under group headings, one of which may be chosen; indices run on from one group to the next.
+#[derive(PartialEq)]
+pub struct IconPicker {
+    label: Cow<'static, str>,
+    groups: Vec<IconGroup>,
+    selected: State<Option<usize>>,
+    disabled: bool,
+    style: Theme,
+    key: DiffKey,
+    overrides: Overrides,
+}
+
+impl IconPicker {
+    pub fn new(label: impl Into<Cow<'static, str>>, selection: State<Option<usize>>) -> Self {
+        Self {
+            label: label.into(),
+            groups: Vec::new(),
+            selected: selection,
+            disabled: false,
+            style: Theme::tengen(),
+            key: DiffKey::None,
+            overrides: Overrides::default(),
+        }
+    }
+
+    pub fn style(mut self, restyle: impl Fn(IconPickerStyle) -> IconPickerStyle + 'static) -> Self {
+        self.style = self.style.style(restyle);
+        self
+    }
+
+    /// A heading and its images, each with the name a screen reader says.
+    pub fn group<S: Into<Cow<'static, str>>>(
+        mut self,
+        title: impl Into<Cow<'static, str>>,
+        icons: impl IntoIterator<Item = (S, Image)>,
+    ) -> Self {
+        let icons = icons.into_iter().map(|(name, image)| (name.into(), image));
+        self.groups.push((title.into(), icons.collect()));
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+}
+
+forward_key!(IconPicker);
+
+forward_overrides!(IconPicker);
+
+impl Component for IconPicker {
+    forward_key!();
+
+    fn render(&self) -> impl IntoElement {
+        let style: IconPickerStyle = resolve(&self.style);
+        let heading = paints_color(&style.heading);
+        let choice = Choice(self.selected);
+        let starts = self.groups.iter().scan(0, |next, (_, icons)| {
+            let start = *next;
+            *next += icons.len();
+            Some(start)
+        });
+        let groups = self
+            .groups
+            .iter()
+            .zip(starts)
+            .map(|((title, icons), start)| {
+                let rows = icons.chunks(style.columns).enumerate().map(|(row, chunk)| {
+                    let cells = chunk.iter().enumerate().map(|(column, (name, image))| {
+                        let index = start + row * style.columns + column;
+                        IconCell {
+                            name: name.clone(),
+                            image: image.clone(),
+                            selected: choice.is(index),
+                            disabled: self.disabled,
+                            on_select: choice.select(index),
+                            style: self.style.clone(),
+                        }
+                        .into_element()
+                    });
+                    let room = (0..style.columns - chunk.len()).map(|_| {
+                        rect()
+                            .width(Size::px(style.cell))
+                            .height(Size::px(style.cell))
+                            .into_element()
+                    });
+                    rect()
+                        .width(Size::fill())
+                        .direction(Direction::Horizontal)
+                        .main_align(Alignment::SpaceBetween)
+                        .children(cells.chain(room))
+                        .into_element()
+                });
+                rect()
+                    .width(Size::fill())
+                    .padding(Gaps::new(0.0, 0.0, style.group_gap, 0.0))
+                    .child(
+                        rect()
+                            .height(Size::px(style.heading_height))
+                            .padding(Gaps::new(0.0, 0.0, 0.0, style.inset))
+                            .child(
+                                with_font(label().text(title.clone()), style.heading_font)
+                                    .max_lines(1)
+                                    .color(color(heading)),
+                            ),
+                    )
+                    .child(
+                        rect()
+                            .width(Size::fill())
+                            .padding(Gaps::new(0.0, style.inset, 0.0, style.inset))
+                            .children(rows),
+                    )
+                    .into_element()
+            });
+        let root = rect()
+            .width(Size::fill())
+            .a11y_role(AccessibilityRole::RadioGroup)
+            .a11y_alt(&*self.label)
+            .children(groups);
+        self.overrides.apply(root)
+    }
+}
+
+fn paints_color(style: &StateValue<ShapeStyle>) -> Rgba {
+    Paints::current(ControlState::default()).color(style.resolve(ControlState::default()))
+}
+
+#[derive(PartialEq)]
+struct IconCell {
+    name: Cow<'static, str>,
+    image: Image,
+    selected: bool,
+    disabled: bool,
+    on_select: Callback<(), ()>,
+    style: Theme,
+}
+
+impl Component for IconCell {
+    fn render(&self) -> impl IntoElement {
+        let style: IconPickerStyle = resolve(&self.style);
+        let interaction = use_interaction();
+        let disabled = use_disabled(self.disabled);
+        let state = control_state(interaction, disabled);
+        let accent = Paints::current(state).color(style.selection.resolve(state));
+        let size = style.selection_size;
+        let gap = style.ring_gap;
+        let selected = self.selected;
+        let enabled = !disabled;
+        let on_select = self.on_select.clone();
+        let circle = rect()
+            .width(Size::px(size))
+            .height(Size::px(size))
+            .corner_radius(size / 2.0)
+            .center()
+            .maybe(selected, |el| {
+                el.background(color(accent)).child(ring(
+                    rect()
+                        .position(Position::new_absolute().left(-gap).top(-gap))
+                        .width(Size::px(size + 2.0 * gap))
+                        .height(Size::px(size + 2.0 * gap)),
+                    size / 2.0 + gap,
+                    accent,
+                ))
+            })
+            .child(self.image.clone().size(style.image_size));
+        let cell = interaction
+            .attach(rect(), enabled)
+            .a11y_role(AccessibilityRole::RadioButton)
+            .a11y_alt(&*self.name)
+            .a11y_builder(move |node| node.set_toggled(selected.into()))
+            .width(Size::px(style.cell))
+            .height(Size::px(style.cell))
+            .center()
+            .maybe(enabled, |el| el.on_press(move |_| on_select.call(())))
+            .child(interaction.focus_ring(circle, size / 2.0));
+        dimmed(cell, opacity_when(disabled, 1.0, style.disabled_opacity))
     }
 }

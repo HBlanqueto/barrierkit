@@ -1,12 +1,14 @@
 #![forbid(unsafe_code)]
 
 mod ease;
+mod folder;
 mod rgba;
 
 pub use ease::{
     cubic_bezier, ease_default, ease_in_ease_out, ease_in_out, ease_out, ease_out_appkit, progress,
     slider_press, smoothstep,
 };
+pub use folder::{FolderColors, FolderPalette};
 pub use rgba::Rgba;
 
 /// The window protocol's fixed point: a fraction travels as thousandths in a `u32`.
@@ -963,6 +965,18 @@ pub struct PathControlMetrics {
     pub name_padding: f32,
     pub fade: f32,
     pub hover_ms: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IconPickerMetrics {
+    pub columns: u32,
+    pub cell: f32,
+    pub image: f32,
+    pub selection: f32,
+    pub ring_gap: f32,
+    pub inset: f32,
+    pub heading: f32,
+    pub group_gap: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

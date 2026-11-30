@@ -464,6 +464,7 @@ Each takes in `new` the `State` of the chosen index and writes it when the user 
 | `PopUpButton` | `popup_button` | `PopUpButton::new(label, State<usize>)`, `.pulls_down(bool)` (the first item is the title and the chevron points down; the chosen item is still written to the `State`; for actions use [`MenuButton`](#menu-buttons)), `.item(text)`, `.icon_item(text, MenuIcon)`, `.section_header(title)` (a separator and a title before the next item), `.separator()` (a line before the next item), `.disabled(bool)`, `.style(\|s\| ..)` |
 | `ColorWell` | `choices` | `ColorWell::new(label, swatches, State<Option<usize>>)` (`None`: no swatch chosen), `.multicolor(name)`, `.disabled(bool)`, `.style(\|s\| ..)` |
 | `ChoiceCards` | `choices` | `ChoiceCards::new(label, State<usize>)`, `.option(caption, preview)`, `.disabled(bool)`, `.style(\|s\| ..)` |
+| `IconPicker` | `choices` | `IconPicker::new(label, State<Option<usize>>)` (`None`: no image chosen), `.group(title, [(name, Image)])`, `.disabled(bool)`, `.style(\|s\| ..)` |
 
 - `RadioGroup` stacks its options in a column; its style's `axis` puts them in a row. The
   arrow keys move the choice and wrap at the ends.
@@ -491,6 +492,10 @@ Each takes in `new` the `State` of the chosen index and writes it when the user 
 - `ChoiceCards` shows 66 × 44 previews with a caption below; the chosen card gets an accent
   ring, `selection_gap` away (0 by default). System Settings draws its icon styles on
   `SETTINGS.icon_card_size` cards with the ring `icon_card_ring_gap` away, like macOS.
+- `IconPicker` is Finder's symbol grid in Customize Folder: each group is a 16 tall heading
+  over rows of six 44 × 44 cells, 20 in from each side, with 10 before the next heading. The
+  chosen image sits on a 38 accent circle with a ring 2 away. Indices run on from one group to
+  the next. The images are the app's, drawn as they are: a template image stays a template.
 
 ```rust
 let (tint, period, lights) = (use_state(|| 0), use_state(|| 1), use_state(|| 1));
@@ -519,6 +524,7 @@ are in [Styles and themes](../../crates/bk/src/styles/segmented_control.rs).
 options and the `label_position` of each label; `.tint(Tint)` sets its `fill`.
 `ColorWell` draws from a `ColorWellStyle` and `ChoiceCards` from a
 `ChoiceCardsStyle`, each with an `axis` and `wraps` for its swatches or cards.
+`IconPicker` draws from an [`IconPickerStyle`](../../crates/bk/src/styles/icon_picker.rs): columns, cells, headings and the chosen circle.
 The fields are in [Styles and themes](../../crates/bk/src/styles/radio_group.rs).
 `PopUpButton` draws from a [`PopUpButtonStyle`](../../crates/bk/src/styles/popup_button.rs):
 background, label, round indicator and chevron.

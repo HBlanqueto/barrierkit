@@ -19,11 +19,12 @@ use crate::ProbeExt;
 use crate::buttons::HelpLink;
 use crate::controls::{Button, Checkbox, ControlSize};
 use crate::i18n::text;
+use crate::menu::measure_face;
 use crate::style::text;
 use crate::styles::Painted;
 use crate::styles::{
-    AlertStyle, ButtonStyle, ContentUnavailableViewStyle, ControlState, HelpLinkStyle,
-    LayoutDirection, Paints, SheetStyle, Theme, resolve,
+    AlertStyle, ButtonStyle, ContentUnavailableViewStyle, ControlState, ControlStyle,
+    HelpLinkStyle, LayoutDirection, Paints, SheetStyle, Theme, resolve,
 };
 use crate::symbol::{Symbol, symbol};
 use crate::theme::color;
@@ -576,7 +577,12 @@ impl Component for Alert {
         let inset = sheet_style.padding - style.padding;
         let padding = style.padding;
         let gap = style.buttons_margin_top;
-        let stacked = !self.extra_buttons.is_empty();
+        // NSAlert stacks two buttons too when a title does not fit half the row.
+        let large = ButtonStyle::tengen().sized(ControlSize::Large);
+        let half = (style.width - 2.0 * padding - style.buttons_spacing) / 2.0;
+        let fits = |title: &str| measure_face(title, large.font) + 2.0 * large.padding_x <= half;
+        let stacked =
+            !self.extra_buttons.is_empty() || !(fits(&self.cancel) && fits(&self.confirm));
         let button_width = if stacked {
             Size::fill()
         } else {

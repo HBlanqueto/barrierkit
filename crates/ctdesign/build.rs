@@ -117,6 +117,7 @@ CIRCULAR_SLIDER CircularSliderMetrics components.circular-slider
 TOKEN_FIELD TokenFieldMetrics components.token-field
 DATE_PICKER DatePickerMetrics components.date-picker
 PATH_CONTROL PathControlMetrics components.path-control
+ICON_PICKER IconPickerMetrics components.icon-picker
 DISCLOSURE DisclosureMetrics components.disclosure
 FONT_PANEL FontPanelMetrics components.font-panel
 SPELLING SpellingMetrics components.spelling
