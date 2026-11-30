@@ -313,6 +313,11 @@ MATERIAL_SIDEBAR_EDGE_NEAR_DARK f32 components.material-sidebar.edge-near-dark
 MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_DARK f32 components.material-sidebar.edge-near-length-dark
 MATERIAL_SIDEBAR_EDGE_FAR_DARK f32 components.material-sidebar.edge-far-dark
 MATERIAL_SIDEBAR_EDGE_FAR_REACH f32 components.material-sidebar.edge-far-reach
+MATERIAL_SIDEBAR_BLEED_NEAR f32 components.material-sidebar.bleed-near
+MATERIAL_SIDEBAR_BLEED_FAR f32 components.material-sidebar.bleed-far
+MATERIAL_SIDEBAR_BLEED_REACH f32 components.material-sidebar.bleed-reach
+MATERIAL_SIDEBAR_BLEED_SATURATION_LIGHT f32 components.material-sidebar.bleed-saturation-light
+MATERIAL_SIDEBAR_BLEED_SATURATION_DARK f32 components.material-sidebar.bleed-saturation-dark
 SPACES_STRIP_HEIGHT i32 components.spaces-strip.height
 SPACES_STRIP_EXPANDED_HEIGHT i32 components.spaces-strip.expanded-height
 SPACES_STRIP_TINT Rgba components.spaces-strip.tint

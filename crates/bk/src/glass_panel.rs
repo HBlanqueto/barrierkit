@@ -3,12 +3,20 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use ctappearance::SidebarGlass;
-use ctdesign::CORNER_WINDOW;
+use ctdesign::{
+    CORNER_WINDOW, MATERIAL_SIDEBAR_BLEED_FAR, MATERIAL_SIDEBAR_BLEED_NEAR,
+    MATERIAL_SIDEBAR_BLEED_REACH, MATERIAL_SIDEBAR_BLEED_SATURATION_DARK,
+    MATERIAL_SIDEBAR_BLEED_SATURATION_LIGHT, MATERIAL_SIDEBAR_BLUR,
+    MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_DARK, MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_LIGHT, Rgba,
+};
 use freya_core::data::LayoutData;
 use freya_core::element::{ElementExt, RenderContext};
 use freya_core::prelude::*;
 use freya_core::tree::DiffModifies;
-use freya_engine::prelude::{BlendMode, Paint, RRect, Rect as SkRect};
+use freya_engine::prelude::{
+    BlendMode, ClipOp, Paint, RRect, Rect as SkRect, SaveLayerRec, TileMode, blur, color_filters,
+    image_filters,
+};
 use torin::prelude::{Area, Position, Size};
 
 use crate::elements::{Overrides, forward_overrides};
@@ -16,6 +24,8 @@ use crate::theme::{SurfaceKind, color, surface_background};
 
 use crate::glass::{layout, leaf};
 use crate::platform::{GlassOutbox, GlassPanels, GlassSupport};
+
+const BLEED_STOPS: usize = 12;
 
 pub(crate) fn sidebar_glass() -> Option<SidebarGlass> {
     let supported = try_consume_root_context::<GlassSupport>().is_some_and(|support| support.0);
@@ -172,5 +182,141 @@ impl Component for WindowGlass {
             }))
             .child(self.content.clone());
         self.overrides.apply(root)
+    }
+}
+
+#[derive(PartialEq)]
+struct Bleed {
+    content_after: bool,
+    dark: bool,
+    layout: LayoutData,
+}
+
+// macOS lets the content a view draws beside a pane into the pane's glass, stronger towards the divider.
+pub(crate) fn bleed(size: (f32, f32), position: Position, content_after: bool) -> Element {
+    // Freya paints deeper nodes later: the layer puts this after the pane's hole and the content it reads.
+    rect()
+        .position(position)
+        .width(Size::px(size.0))
+        .height(Size::px(size.1))
+        .layer(crate::titlebar::TITLEBAR_OVERLAY_LAYER - 1)
+        .interactive(false)
+        .child(leaf(Bleed {
+            content_after,
+            dark: crate::theme::resolved().scheme.is_dark(),
+            layout: layout(Size::px(size.0), Size::px(size.1), Position::default()),
+        }))
+        .into_element()
+}
+
+fn saturated(amount: f32) -> [f32; 20] {
+    let [red, green, blue] = [0.2126, 0.7152, 0.0722].map(|luma: f32| luma * (1.0 - amount));
+    #[rustfmt::skip]
+    let matrix = [
+        red + amount, green, blue, 0.0, 0.0,
+        red, green + amount, blue, 0.0, 0.0,
+        red, green, blue + amount, 0.0, 0.0,
+        0.0, 0.0, 0.0, 1.0, 0.0,
+    ];
+    matrix
+}
+
+impl ElementExt for Bleed {
+    fn changed(&self, other: &Rc<dyn ElementExt>) -> bool {
+        !crate::style_diff(self, other).is_empty()
+    }
+
+    fn diff(&self, other: &Rc<dyn ElementExt>) -> DiffModifies {
+        let modifies = crate::style_diff(self, other);
+        if modifies.is_empty() {
+            modifies
+        } else {
+            modifies | DiffModifies::LAYOUT
+        }
+    }
+
+    fn layout(&'_ self) -> Cow<'_, LayoutData> {
+        Cow::Borrowed(&self.layout)
+    }
+
+    fn render(&self, context: RenderContext) {
+        let area = context.layout_node.visible_area();
+        let pane = SkRect::new(area.min_x(), area.min_y(), area.max_x(), area.max_y());
+        let (width, scale) = (pane.width(), context.scale_factor as f32);
+        // The strip of content beside the divider and past its line, its edge repeated into the pane.
+        let (divider, inward, strip) = if self.content_after {
+            (pane.right, -1.0, pane.with_offset((width + scale, 0.0)))
+        } else {
+            (pane.left, 1.0, pane.with_offset((-width - scale, 0.0)))
+        };
+        let (saturation, near_length) = if self.dark {
+            (
+                MATERIAL_SIDEBAR_BLEED_SATURATION_DARK,
+                MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_DARK,
+            )
+        } else {
+            (
+                MATERIAL_SIDEBAR_BLEED_SATURATION_LIGHT,
+                MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_LIGHT,
+            )
+        };
+        let sigma = MATERIAL_SIDEBAR_BLUR * scale;
+        let Some(filter) = image_filters::color_filter(
+            color_filters::matrix_row_major(&saturated(saturation), color_filters::Clamp::Yes),
+            blur(
+                (sigma, sigma),
+                TileMode::Clamp,
+                image_filters::crop(strip, TileMode::Clamp, None),
+                None,
+            ),
+            None,
+        ) else {
+            return;
+        };
+        let stops: Vec<(f32, Rgba)> = (0..=BLEED_STOPS)
+            .map(|stop| {
+                let offset = stop as f32 / BLEED_STOPS as f32;
+                let distance = offset * width;
+                let through = MATERIAL_SIDEBAR_BLEED_NEAR
+                    * (-distance / (near_length * scale)).exp()
+                    + MATERIAL_SIDEBAR_BLEED_FAR
+                        * (-distance / (MATERIAL_SIDEBAR_BLEED_REACH * width)).exp();
+                (
+                    offset,
+                    Rgba {
+                        a: through,
+                        ..Rgba::TRANSPARENT
+                    },
+                )
+            })
+            .collect();
+        let mut mask = Paint::default();
+        mask.set_blend_mode(BlendMode::DstIn);
+        mask.set_shader(crate::style::linear(
+            (divider, pane.top),
+            (divider + inward * width, pane.top),
+            &stops,
+        ));
+        // Under what the pane already holds, so its rows stay as they are.
+        let mut under = Paint::default();
+        under.set_blend_mode(BlendMode::DstOver);
+        let canvas = context.canvas;
+        let outer = canvas.save();
+        // The layer spans the strip too, so the filter can read it; over the content it changes nothing.
+        let both = SkRect::new(
+            pane.left.min(strip.left),
+            pane.top,
+            pane.right.max(strip.right),
+            pane.bottom,
+        );
+        canvas.clip_rect(both, ClipOp::Intersect, false);
+        canvas.save_layer(
+            &SaveLayerRec::default()
+                .bounds(&both)
+                .backdrop(&filter)
+                .paint(&under),
+        );
+        canvas.draw_rect(pane, &mask);
+        canvas.restore_to_count(outer);
     }
 }

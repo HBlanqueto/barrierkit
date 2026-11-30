@@ -58,8 +58,9 @@ impl SurfaceWindow {
             sidebar.set_blending_mode(BlendingMode::BehindWindow);
             sidebar
         });
-        sidebar.set_shape(panels.radius, packed(&panels.rects));
-        self.glass_holes = panels.rects;
+        let rects: Vec<_> = panels.rects.into_iter().chain(panels.inspector).collect();
+        sidebar.set_shape(panels.radius, packed(&rects));
+        self.glass_holes = rects;
     }
 
     pub(crate) fn flush_knobs(&mut self) {

@@ -1368,6 +1368,11 @@
   --bk-material-sidebar-edge-near-length-dark: 5.0;
   --bk-material-sidebar-edge-far-dark: 0.105;
   --bk-material-sidebar-edge-far-reach: 0.21;
+  --bk-material-sidebar-bleed-near: 0.06;
+  --bk-material-sidebar-bleed-far: 0.158;
+  --bk-material-sidebar-bleed-reach: 0.155;
+  --bk-material-sidebar-bleed-saturation-light: 3.4;
+  --bk-material-sidebar-bleed-saturation-dark: 2.2;
   --bk-spaces-strip-height: 40;
   --bk-spaces-strip-expanded-height: 146;
   --bk-spaces-strip-tint: #2e2e2e66;

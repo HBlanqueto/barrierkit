@@ -214,6 +214,7 @@ impl Component for SplitView {
         let inspector_shown =
             crate::animation::use_animated(f32::from(u8::from(*presented.read())), style.animation);
         let native_panes = crate::glass_panel::native_pane_glass();
+        let drawn_panes = !native_panes && crate::glass_panel::sidebar_glass().is_some();
         let mut inspector_span = use_state(|| 0.0f32);
         let inspector_width = pixel_aligned(style.inspector_width * inspector_shown);
         inspector_span.set_if_modified(self.inspector.as_ref().map_or(0.0, |_| inspector_width));
@@ -231,13 +232,14 @@ impl Component for SplitView {
         let mut inspector_area = use_state(Area::default);
         let mut detail_area = use_state(Area::default);
         crate::glass_panel::use_publish_inspector(
-            (native_panes && self.inspector.is_some() && inspector_shown > 0.0).then(|| {
-                let mut area = *inspector_area.read();
-                let below = if *bar_band.read() { bar_height } else { 0.0 };
-                area.origin.y += below;
-                area.size.height -= below;
-                area
-            }),
+            ((native_panes || drawn_panes) && self.inspector.is_some() && inspector_shown > 0.0)
+                .then(|| {
+                    let mut area = *inspector_area.read();
+                    let below = if *bar_band.read() { bar_height } else { 0.0 };
+                    area.origin.y += below;
+                    area.size.height -= below;
+                    area
+                }),
         );
         let (min_width, max_width) = self.sidebar_range;
         let initial_width = self
@@ -498,6 +500,11 @@ impl Component for SplitView {
                                 inspector_area.set_if_modified(event.area)
                             })
                             .maybe_child(native_panes.then(Declared::pane))
+                            .maybe_child(drawn_panes.then(|| {
+                                let top = if *bar_band.read() { bar_height } else { 0.0 };
+                                let height = inspector_area.read().size.height - top;
+                                crate::glass_panel::hole((0.0, top), (inspector_width, height), 0.0)
+                            }))
                             .child(
                                 rect()
                                     .width(Size::px(style.inspector_width))
@@ -541,6 +548,25 @@ impl Component for SplitView {
                     )
                     .layer(Layer::Overlay)
             }));
+        let bleeds = drawn_panes && crate::platform::window_activated();
+        let height = detail_area.read().size.height;
+        let root = root
+            .maybe_child((bleeds && lead > 0.0).then(|| {
+                crate::glass_panel::bleed(
+                    (lead, height),
+                    Position::new_absolute().left(0.0).top(0.0),
+                    true,
+                )
+            }))
+            .maybe_child(
+                (bleeds && self.inspector.is_some() && inspector_width > 0.0).then(|| {
+                    crate::glass_panel::bleed(
+                        (inspector_width, height),
+                        Position::new_absolute().right(0.0).top(0.0),
+                        false,
+                    )
+                }),
+            );
         self.overrides.apply(root.content(Content::flex()))
     }
 }
