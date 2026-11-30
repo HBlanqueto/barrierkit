@@ -939,8 +939,11 @@ toplevel marked modal with `xdg-dialog-v1`, sized to its content (it starts at
 on the window that opened it and moves it with that window. It is not a
 panel: it takes the keyboard, so the window behind deactivates and dims under
 the veil. On macOS it is an AppKit sheet (`beginSheet`): AppKit places it and
-veils the window, so the kit draws no veil. Without a window, or in a panel
-(tests, shell layers), it draws inside the surface over the veil.
+veils the window, so the kit draws no veil. Without a window, in a panel
+(tests, shell layers), or on Linux where the kit frames the window (no
+`limitless_window_style_v1`), it draws inside the surface over the veil: a
+window of its own would have no shadow there, as no compositor draws one. The
+veil then takes the window's corner (`CORNER_WINDOW.fitted`).
 
 While a sheet or an [`Alert`](#alert) shows, the window that opened it is modal
 as in AppKit: its content takes no clicks, minimize and zoom still work, and the

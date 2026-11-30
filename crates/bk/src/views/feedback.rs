@@ -180,8 +180,11 @@ impl Sheet {
 
 impl Component for Sheet {
     fn render(&self) -> impl IntoElement {
+        // A sheet window has no shadow where the kit frames windows (no compositor does), so there the sheet
+        // draws in its parent with its own.
         let window = use_hook(|| {
-            try_consume_root_context::<WindowControls>().filter(|controls| !controls.panel)
+            try_consume_root_context::<WindowControls>()
+                .filter(|controls| !controls.panel && !controls.kit_framed)
         });
         match window {
             Some(parent) => SheetWindow {
@@ -298,11 +301,19 @@ pub(crate) fn sheet_window_root(
 
 fn sheet(content: impl IntoElement, style: &SheetStyle) -> Rect {
     let paints = Paints::current(ControlState::default());
+    // An overlay escapes the window root's clip, so a window the kit frames rounds its scrim itself.
+    let framed =
+        try_consume_root_context::<WindowControls>().is_some_and(|controls| controls.draws_frame());
     rect()
         .position(Position::new_absolute().left(0.0).top(0.0))
         .width(Size::fill())
         .height(Size::percent(100.0))
         .layer(Layer::Overlay)
+        .maybe(framed, |scrim| {
+            scrim.corner_radius(crate::style::continuous_corner(
+                ctdesign::CORNER_WINDOW.fitted,
+            ))
+        })
         .painted(&paints, &style.scrim)
         .main_align(Alignment::Center)
         .cross_align(Alignment::Center)
