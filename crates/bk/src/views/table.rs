@@ -441,6 +441,11 @@ fn cells(
         }))
 }
 
+// The icon's box holds a larger icon than Finder's 16-point one, as list view's large icons, and moves the names past it.
+fn icon_box(icon_size: f32) -> f32 {
+    TABLE.icon_box.max(icon_size)
+}
+
 pub fn shown_columns(hidden: &[usize], count: usize) -> Vec<usize> {
     (0..count)
         .filter(|column| !hidden.contains(column))
@@ -561,7 +566,7 @@ impl Component for Table {
 
         // Finder's Name title starts past the disclosure chevron and the icon, over the names.
         let title_lead = if self.disclosure.is_some() && !self.icons.is_empty() {
-            TABLE.disclosure_width + TABLE.icon_box + style.icon_spacing
+            TABLE.disclosure_width + icon_box(style.icon_size) + style.icon_spacing
         } else {
             0.0
         };
@@ -943,7 +948,7 @@ impl Component for Table {
                                 let (
                                     symbols,
                                     _,
-                                    _,
+                                    size,
                                     gap,
                                     _,
                                     (middle, measured, disclosure, _, _),
@@ -952,7 +957,7 @@ impl Component for Table {
                                 let iconed = column == 0 && symbols.get(index).is_some();
                                 let fixed = 2.0 * padding_x
                                     + if position > 0 { *column_shift } else { 0.0 }
-                                    + if iconed { TABLE.icon_box + gap } else { 0.0 }
+                                    + if iconed { icon_box(*size) + gap } else { 0.0 }
                                     + dots_room(&icons.6, index, column, padding_x)
                                     + (disclosure_lead(disclosure, index, column) - padding_x)
                                         .max(0.0);
@@ -988,7 +993,7 @@ impl Component for Table {
                                 .spacing(*gap)
                                 .child(
                                     rect()
-                                        .width(Size::px(TABLE.icon_box))
+                                        .width(Size::px(icon_box(*size)))
                                         .main_align(Alignment::Center)
                                         .direction(Direction::Horizontal)
                                         .map(
@@ -1755,11 +1760,11 @@ impl RowLayout {
         let top = self.body_inset + row as f32 * self.row_height - at.1;
         let line = self.font.line_height as f32;
         let icon_left = self.inset + lead.max(self.padding_x) - at.0;
-        let text_left = icon_left + TABLE.icon_box + self.gap;
+        let text_left = icon_left + icon_box(self.icon_size) + self.gap;
         let width = measure_face(name, self.font);
         DragTile {
             icon: (
-                icon_left + (TABLE.icon_box - self.icon_size) / 2.0,
+                icon_left + (icon_box(self.icon_size) - self.icon_size) / 2.0,
                 top + (self.row_height - self.icon_size) / 2.0,
                 self.icon_size,
             ),

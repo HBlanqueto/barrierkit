@@ -363,7 +363,7 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.cell(column, \|row\| view)` | Draws `column` as a view in every row: [views in rows and cells](#views-in-rows-and-cells) |
 | `.sort_order(State<Option<SortOrder>>)` | Shows the arrow on the sorted column; a click on a header writes the [`SortOrder`](#sortorder) the user asks for |
 | `.selection(State<Vec<usize>>)` | The selected rows; a click writes them. Without it rows do not select |
-| `.icons(Vec<Image>)` | One image per row, drawn before the title of the first column at the style's `icon_size`: an icon cell. A symbol takes the row's ink; a file's icon (`Image::data`) keeps its colors |
+| `.icons(Vec<Image>)` | One image per row, drawn before the title of the first column at the style's `icon_size`: an icon cell. An `icon_size` above `TABLE.icon_box` widens the cell, so the titles move past a large icon (Finder's 32-point list icons). A symbol takes the row's ink; a file's icon (`Image::data`) keeps its colors |
 | `.tag_dots(dots)` | Each row's [`TagDots`](05-controls.md#adornments), by row, at the end of the first column, `TAG_DOTS.trailing_inset` (8) from its edge, as Finder's list view; the title truncates before them |
 | `.column_width(column, width)` | The width `column` starts with, like `TableColumn.width(ideal:)`; the user may drag it. Columns without one share the rest |
 | `.column_min_width(column, width)` | The narrowest a column without a width gets, like `TableColumn.width(min:)`: below the columns' sum the table keeps their widths and scrolls sideways, as Finder's list view keeps its Name column at 192 (measured 2026-11-30) |
