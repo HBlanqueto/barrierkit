@@ -182,6 +182,7 @@ impl Component for PopUpButton {
             .painted(&paints, &style.background)
             .direction(Direction::Horizontal)
             .cross_align(Alignment::Center)
+            .main_align(Alignment::SpaceBetween)
             .spacing(style.gap)
             .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
             .maybe(!disabled, |button| {
@@ -199,31 +200,38 @@ impl Component for PopUpButton {
                     )
                 })
             })
-            .maybe_child(
-                self.items
-                    .get(current)
-                    .and_then(|item| item.1.clone())
-                    .and_then(|icon| {
-                        button_icon(
-                            icon,
-                            style.icon_size,
-                            paints.color(style.label.resolve(state)),
-                        )
-                    }),
-            )
             .child(
-                with_font(
-                    label().text(
+                // AppKit keeps a pop-up's arrows at the bezel's trailing edge when it is wider than its title.
+                rect()
+                    .direction(Direction::Horizontal)
+                    .cross_align(Alignment::Center)
+                    .spacing(style.gap)
+                    .maybe_child(
                         self.items
                             .get(current)
-                            .map(|item| item.0.clone())
-                            .unwrap_or_default(),
+                            .and_then(|item| item.1.clone())
+                            .and_then(|icon| {
+                                button_icon(
+                                    icon,
+                                    style.icon_size,
+                                    paints.color(style.label.resolve(state)),
+                                )
+                            }),
+                    )
+                    .child(
+                        with_font(
+                            label().text(
+                                self.items
+                                    .get(current)
+                                    .map(|item| item.0.clone())
+                                    .unwrap_or_default(),
+                            ),
+                            style.font,
+                        )
+                        .max_lines(1)
+                        .margin(Gaps::new(0.0, 0.0, 2.0 * style.label_lift, 0.0))
+                        .color(paints.fill(&style.label)),
                     ),
-                    style.font,
-                )
-                .max_lines(1)
-                .margin(Gaps::new(0.0, 0.0, 2.0 * style.label_lift, 0.0))
-                .color(paints.fill(&style.label)),
             )
             .child(shadowed(indicator, &style.indicator_shadows));
         let opacity = opacity_when(disabled, style.opacity, style.disabled_opacity);

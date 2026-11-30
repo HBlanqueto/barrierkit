@@ -476,7 +476,7 @@ Each takes in `new` the `State` of the chosen index and writes it when the user 
   proportion. Each segment is 24 tall. The chosen one is filled with the toggle accent and
   a 14 high line separates two neighbors that are not chosen. The arrows move the choice and
   wrap.
-- `PopUpButton` shows the chosen item, its SVG icon if it has one, and an up-down chevron.
+- `PopUpButton` shows the chosen item, its SVG icon if it has one, and an up-down chevron. Given a `.width(..)` wider than its title, the chevron sits at the bezel's trailing edge, as AppKit's; without one the bezel fits the title. `examples/pop_up_buttons.rs` shows both, light and dark.
   Under the pointer a rounded background covers all three and the chevron's circle melts
   into it, like macOS. A click opens the items as a menu with a check mark, placed so the
   chosen row covers the button. The menu is clear (`theme::over_glass`): Malaysia's compositor draws the menus'
