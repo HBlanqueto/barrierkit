@@ -229,7 +229,7 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 | Layout and text | `MacWindow`, `SidebarRight`, `TextAlignLeft`, `TextAlignCenter`, `TextAlignRight`, `TextJustify` |
 | States | `InfoCircle`, `PlusCircle`, `MinusCircle`, `XMarkCircle`, `CheckmarkCircle`, `ExclamationMarkCircle`, `QuestionMarkCircle`, `ExclamationMarkTriangle`, `NoSign` |
 | States, filled | `XMarkCircleFill`, `PlusCircleFill`, `MinusCircleFill`, `CheckmarkCircleFill`, `ExclamationMarkCircleFill`, `InfoCircleFill`, `QuestionMarkCircleFill`, `ExclamationMarkTriangleFill` |
-| Links, edit and files | `Link`, `Pencil`, `SquareAndPencil`, `DocText`, `Tray`, `Repeat`, `CheckmarkSquare` |
+| Links, edit and files | `Link`, `Pencil`, `SquareAndPencil`, `DocText`, `Tray`, `Repeat`, `CheckmarkSquare`, `FaceSmiling` |
 | Privacy | `LockOpen`, `LockFill` |
 | Sound and transport | `SpeakerSlash`, `SpeakerWave1`, `StopFill`, `PlayCircle`, `PauseCircle` |
 | Window menus | `XMarkRectangle`, `PlusRectangle`, `RectangleOnRectangle`, `RectangleDashed`, `MacWindowOnRectangle` |

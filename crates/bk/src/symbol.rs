@@ -147,6 +147,7 @@ pub enum Symbol {
     Trash,
     Tag,
     TagSlash,
+    FaceSmiling,
     SquareAndArrowUp,
     SquareAndArrowDown,
     ArrowUpArrowDown,
@@ -435,6 +436,9 @@ impl Symbol {
             }
             Self::Tag => {
                 "M8.2 1.69A1 1 0 0 1 8.9 1.4L11.82 1.4A0.6 0.6 0 0 1 12.25 1.58L14.29 3.62A0.6 0.6 0 0 1 14.47 4.05L14.47 7.12A0.6 0.6 0 0 1 14.29 7.55L7.86 13.98A1.2 1.2 0 0 1 6.17 13.98L1.89 9.7A1.2 1.2 0 0 1 1.89 8ZM11.19 5.05A0.35 0.35 0 1 1 10.49 5.05A0.35 0.35 0 1 1 11.19 5.05"
+            }
+            Self::FaceSmiling => {
+                "M14.5 8A6.5 6.5 0 1 1 1.5 8A6.5 6.5 0 1 1 14.5 8ZM6 6.3h0M10 6.3h0M5.3 9.6A3.1 3.1 0 0 0 10.7 9.6"
             }
             Self::TagSlash => {
                 "M8.2 1.69A1 1 0 0 1 8.9 1.4L11.82 1.4A0.6 0.6 0 0 1 12.25 1.58L14.29 3.62A0.6 0.6 0 0 1 14.47 4.05L14.47 7.12A0.6 0.6 0 0 1 14.29 7.55L7.86 13.98A1.2 1.2 0 0 1 6.17 13.98L1.89 9.7A1.2 1.2 0 0 1 1.89 8ZM11.19 5.05A0.35 0.35 0 1 1 10.49 5.05A0.35 0.35 0 1 1 11.19 5.05M2.6 2.6L13.4 13.4"
@@ -823,6 +827,7 @@ impl Symbol {
             Self::Trash => "trash",
             Self::Tag => "tag",
             Self::TagSlash => "tag.slash",
+            Self::FaceSmiling => "face.smiling",
             Self::SquareAndArrowUp => "square.and.arrow.up",
             Self::SquareAndArrowDown => "square.and.arrow.down",
             Self::ArrowUpArrowDown => "arrow.up.arrow.down",
@@ -1105,6 +1110,7 @@ impl Symbol {
             Self::StopFill => (1.0529, 0.984),
             Self::Tag => (1.3345, 1.3051),
             Self::TagSlash => (1.3345, 1.3051),
+            Self::FaceSmiling => (1.1707, 1.1707),
             Self::TextAlignCenter => (1.2395, 1.0383),
             Self::TextAlignLeft => (1.2395, 1.0383),
             Self::TextAlignRight => (1.2395, 1.0383),

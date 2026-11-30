@@ -679,6 +679,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `StopFill` | `stop.fill` | 2026-11-21 |
 | `SpeakerSlash` | `speaker.slash` | 2026-11-21 |
 | `TagSlash` | `tag.slash`, Finder's «Borrar todas las etiquetas» in Customize Folder | 2026-11-30 |
+| `FaceSmiling` | `face.smiling`, Finder's «Emojis» button in Customize Folder | 2026-11-30 |
 | `SpeakerWave1` | `speaker.wave.1` | 2026-11-21 |
 | `Repeat` | `repeat` | 2026-11-21 |
 | `CheckmarkSquare` | `checkmark.square` | 2026-11-21 |
