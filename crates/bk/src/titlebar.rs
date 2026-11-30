@@ -318,11 +318,14 @@ impl Component for Titlebar {
             .as_ref()
             .is_some_and(WindowControls::titlebar_overlaid);
         let style: TitlebarStyle = resolve(&self.style);
-        let mut toolbars = use_app_storage("toolbars", BTreeMap::<String, ToolbarConfig>::new());
-        let display_mode = self
-            .toolbar_id
-            .and_then(|id| toolbars.read().get(id).map(|config| config.display_mode))
-            .unwrap_or_default();
+        let toolbars = use_app_storage("toolbars", BTreeMap::<String, ToolbarConfig>::new());
+        let mut host_slot = use_hook(|| {
+            try_consume_root_context::<State<Option<ToolbarHost>>>()
+                .unwrap_or_else(|| provide_root_context(State::create_global(None)))
+        });
+        let host = self.toolbar_id.map(|id| ToolbarHost { id, toolbars });
+        host_slot.set_if_modified(host);
+        let display_mode = host.map(ToolbarHost::mode).unwrap_or_default();
         crate::environment::use_provide_environment(display_mode);
         let style = match display_mode {
             ToolbarDisplayMode::IconAndLabel => TitlebarStyle {
@@ -558,20 +561,9 @@ impl Component for Titlebar {
                 content_widths,
             )
         };
-        let bar = match self.toolbar_id.filter(|_| unified) {
-            Some(id) => rect()
-                .width(Size::fill())
-                .child(bar)
-                .context_menu(display_menu(display_mode), move |chosen: String| {
-                    if let Some(&(_, mode)) = DISPLAY_MODES.iter().find(|(item, _)| *item == chosen)
-                    {
-                        toolbars
-                            .write()
-                            .entry(id.to_string())
-                            .or_default()
-                            .display_mode = mode;
-                    }
-                })
+        let bar = match host.filter(|_| unified) {
+            Some(host) => host
+                .attach(rect().width(Size::fill()).child(bar))
                 .into_element(),
             None => bar,
         };
@@ -853,6 +845,41 @@ fn fit_bar(measured: Measured, widths: &[f32], count: usize, button: f32, gap: f
 #[serde(default)]
 struct ToolbarConfig {
     display_mode: ToolbarDisplayMode,
+}
+
+// The window's customizable toolbar, for the parts of the bar other views draw: the sidebar's strip opens its menu
+// and moves down with it.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct ToolbarHost {
+    id: &'static str,
+    toolbars: State<BTreeMap<String, ToolbarConfig>>,
+}
+
+impl ToolbarHost {
+    pub(crate) fn mode(self) -> ToolbarDisplayMode {
+        self.toolbars
+            .read()
+            .get(self.id)
+            .map(|config| config.display_mode)
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn attach(self, element: Rect) -> Rect {
+        let Self { id, mut toolbars } = self;
+        element.context_menu(display_menu(self.mode()), move |chosen: String| {
+            if let Some(&(_, mode)) = DISPLAY_MODES.iter().find(|(item, _)| *item == chosen) {
+                toolbars
+                    .write()
+                    .entry(id.to_string())
+                    .or_default()
+                    .display_mode = mode;
+            }
+        })
+    }
+}
+
+pub(crate) fn toolbar_host() -> Option<ToolbarHost> {
+    try_consume_root_context::<State<Option<ToolbarHost>>>().and_then(|host| *host.read())
 }
 
 const DISPLAY_MODES: [(&str, ToolbarDisplayMode); 3] = [

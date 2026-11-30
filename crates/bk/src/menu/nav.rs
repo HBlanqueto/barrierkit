@@ -5,6 +5,8 @@ pub(super) struct HoverState {
     pub(super) last: Option<(Instant, CursorPoint)>,
     pub(super) pending: Option<HoverPending>,
     pub(super) generation: u64,
+    // The row the menu opened under: AppKit lights it only once the pointer moves.
+    pub(super) opened_under: Option<usize>,
 }
 
 #[derive(Clone, Copy)]

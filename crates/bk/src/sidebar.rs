@@ -340,19 +340,28 @@ impl Component for Sidebar {
             && !controls
                 .as_ref()
                 .is_some_and(WindowControls::titlebar_overlaid);
-        let top_height = match (
-            lights_shown || bar_pinned,
-            controls.as_ref().filter(|_| overlay_top.is_some()),
-        ) {
-            (false, _) if slides_over => 0.0,
-            (false, _) => resting_top,
-            (true, None) => lights_top,
-            (true, Some(controls)) => {
-                let progress = *controls.focus_bar_progress.read();
-                let revealed_top = lights_top + *controls.focus_bar_height.read();
-                resting_top + (revealed_top - resting_top) * progress
+        let host = crate::titlebar::toolbar_host();
+        // Finder's sidebar starts below the taller Icon and Text bar too.
+        let bar_extra = match host.map(crate::titlebar::ToolbarHost::mode) {
+            Some(crate::views::toolbar::ToolbarDisplayMode::IconAndLabel) => {
+                ctdesign::TOOLBAR_ICON_AND_LABEL_HEIGHT - ctdesign::SETTINGS.toolbar_height as f32
             }
+            _ => 0.0,
         };
+        let top_height = bar_extra
+            + match (
+                lights_shown || bar_pinned,
+                controls.as_ref().filter(|_| overlay_top.is_some()),
+            ) {
+                (false, _) if slides_over => 0.0,
+                (false, _) => resting_top,
+                (true, None) => lights_top,
+                (true, Some(controls)) => {
+                    let progress = *controls.focus_bar_progress.read();
+                    let revealed_top = lights_top + *controls.focus_bar_height.read();
+                    resting_top + (revealed_top - resting_top) * progress
+                }
+            };
         let padding_x = style.padding_x;
 
         let (status, fixed) = controls
@@ -395,7 +404,8 @@ impl Component for Sidebar {
                     .width(Size::px(SIDEBAR.width as f32))
                     .height(Size::px(top_height))
                     .probe("sidebar-drag-strip")
-                    .on_mouse_down(drag),
+                    .on_mouse_down(drag)
+                    .map(host, |strip, host| host.attach(strip)),
             )
             .child(Focused::new(
                 focus,

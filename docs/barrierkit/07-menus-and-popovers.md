@@ -229,7 +229,9 @@ around it, so they never replace the control's own.
 `element`. On a secondary press it opens a `MenuView` at the
 pointer, with the popover metrics, as a popup with a grab. Choosing an action
 calls `on_activate(id)` and closes the menu; a click outside closes it. The
-popup flips and slides to stay on screen.
+popup flips and slides to stay on screen. As AppKit's, a menu lights no row
+when it opens under the pointer, only once the pointer moves; the arrow keys
+start at the first row.
 
 Text fields and `TextEditor` already have their own edit menu
 ([6. Text and editing](06-text-and-editing.md)).

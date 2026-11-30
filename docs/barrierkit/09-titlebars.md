@@ -377,9 +377,10 @@ Titlebar::new().style(|s: TitlebarStyle| TitlebarStyle {
 ### Display modes and the context menu
 
 `Titlebar::toolbar_id(id)` (SwiftUI's `toolbar(id:)`) lets the user change the
-unified bar, as Finder's. A secondary click anywhere on it opens Finder's menu
-(macOS 27.2): Icon and Text, Icon Only and Text Only, a check on the current one,
-then Customize Toolbar…. The choice is a `ToolbarDisplayMode` (AppKit's
+unified bar, as Finder's. A secondary click anywhere on it, the sidebar's strip
+beside the lights included, opens Finder's menu (macOS 27.2): Icon and Text,
+Icon Only and Text Only, a check on the current one, then Customize Toolbar….
+In Icon and Text the sidebar starts lower by the taller bar, as Finder's. The choice is a `ToolbarDisplayMode` (AppKit's
 `NSToolbar.DisplayMode`), kept in the app's storage under `id` across launches,
 as AppKit's `autosavesConfiguration`.
 

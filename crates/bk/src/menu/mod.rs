@@ -199,9 +199,8 @@ impl App for MenuView {
         let popup_spec = self.popup_spec.clone();
         let is_child = popup_spec.is_some();
         let initial_focused = self.focused_index;
-        let items_for_focus = items.clone();
-        let mut focused =
-            use_state(move || initial_focused.or_else(|| first_selectable(&items_for_focus)));
+        // A menu the pointer opens lights no row until the pointer moves, as AppKit's; the arrow keys start at the first.
+        let mut focused = use_state(move || initial_focused);
         let mut palette_cursor = use_state(|| 0usize);
         let open_child_id = use_hook(|| Rc::new(Cell::new(None)));
         let open_child_index = use_hook(|| Rc::new(Cell::new(None::<usize>)));
@@ -368,8 +367,13 @@ impl App for MenuView {
             let execute_target = execute_target.clone();
             let start_delay = Rc::new(start_delay);
             Rc::new(move |index: usize, pos: CursorPoint| {
+                let opening = hover_state.borrow().last.is_none();
                 let from = hover_state.borrow().last.map(|(_, p)| p).unwrap_or(pos);
                 hover_state.borrow_mut().last = Some((Instant::now(), pos));
+                if opening {
+                    hover_state.borrow_mut().opened_under = Some(index);
+                    return;
+                }
                 hover_state.borrow_mut().pending = None;
                 if let Some(child_index) = open_child_index.get()
                     && child_index != index
@@ -394,7 +398,15 @@ impl App for MenuView {
             let hover_state = hover_state.clone();
             let execute_target = execute_target.clone();
             Rc::new(move |index: usize, pos: CursorPoint| {
+                let moved = hover_state
+                    .borrow()
+                    .last
+                    .is_some_and(|(_, last)| last != pos);
                 hover_state.borrow_mut().last = Some((Instant::now(), pos));
+                if moved && hover_state.borrow_mut().opened_under.take().is_some() {
+                    execute_target(index);
+                    return;
+                }
                 let pending = hover_state.borrow().pending;
                 if let Some(pending) = pending
                     && pending.target_index == index
