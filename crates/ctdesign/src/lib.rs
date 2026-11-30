@@ -1307,6 +1307,7 @@ pub struct TableMetrics {
     pub column_shift: f32,
     pub row_inset: f32,
     pub row_radius: f32,
+    pub selection_separator_margin: [f32; 2],
     pub body_inset: f32,
     pub header_line: f32,
     pub header_separator: f32,

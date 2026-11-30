@@ -1295,6 +1295,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `menu::measure_text` | fn | — | — | — | Width in pixels of text in the system sans font | [7](07-menus-and-popovers.md#helpers) |
 | `menu::measure_text_weight` | fn | — | — | — | Width in pixels of text at a given font weight | [7](07-menus-and-popovers.md#helpers) |
 | `menu::measure_wrapped` | fn | — | — | — | Widest line and number of lines of text wrapped at a width | [7](07-menus-and-popovers.md#helpers) |
+| `menu::truncate_middle` | fn | `Text.truncationMode(.middle)` | `NSLineBreakMode.byTruncatingMiddle` | — | Text cut in the middle to a width, with «…» | [7](07-menus-and-popovers.md#helpers) |
 
 ## Menu search
 
@@ -1518,6 +1519,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::table::Table::icons` | method | `Label` in a `TableColumn` | `NSTableCellView.imageView` | `UITableViewCell.imageView` | One `Image` per row before the title of the first column: a symbol or a file's icon | [11](11-views.md#table) |
 | `views::table::Table::column_width` | method | `TableColumn.width(ideal:)` | `NSTableColumn.width` | — | The width a column starts with; the user may drag it | [11](11-views.md#table) |
 | `views::table::Table::truncation_mode`, `views::table::TruncationMode` | method, enum | `truncationMode(_:)`, `Text.TruncationMode` | `NSLineBreakMode.byTruncatingMiddle` | `NSLineBreakMode` | Shortens a column's text in the middle or at the end | [11](11-views.md#table) |
+| `views::table::Table::column_min_width` | method | `TableColumn.width(min:)` | `NSTableColumn.minWidth` | — | The narrowest a shared column gets; below it the table scrolls sideways | [11](11-views.md#table) |
 | `views::table::Table::context_menu` | method | `contextMenu(forSelectionType:menu:)` | `NSTableView.menu` | ≈ `UITableViewDelegate.tableView(_:contextMenuConfigurationForRowAt:point:)` | The menu of a secondary click, built for the selection, the clicked row or empty space | [11](11-views.md#table) |
 | `views::table::Table::disclosure_rows`, `views::table::DisclosureTableRow` | method, struct | `DisclosureTableRow`, `Table(_:children:)` | `NSOutlineView` with columns | — | Indents a table's first column by level and draws the chevron that opens a row; the app inserts the children | [11](11-views.md#table) |
 | `views::table::ListRowModifiers` | trait | `View` modifiers | — | — | The `list_row_*` methods of `List` and `Table`; each takes a closure of the row index | [11](11-views.md#list-row-modifiers) |

@@ -1091,6 +1091,9 @@
   --bk-table-column-shift: 2;
   --bk-table-row-inset: 10;
   --bk-table-row-radius: 7;
+  --bk-table-selection-separator-margin: 15 7;
+  --bk-table-selection-separator-margin-0: 15;
+  --bk-table-selection-separator-margin-1: 7;
   --bk-table-body-inset: 5;
   --bk-table-header-line: 2;
   --bk-table-header-separator: 16;

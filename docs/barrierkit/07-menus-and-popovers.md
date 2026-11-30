@@ -351,6 +351,7 @@ is an `NSPopover` ([`Popover`](#popover)).
 | `normalize_separators(&mut items)` | Removes leading, trailing and repeated separators, also in submenus |
 | `measure_text(text, size)` | Width in pixels of `text` in the system sans font at `size` |
 | `measure_text_weight(text, size, weight)` | The same with a `FontWeight` |
+| `truncate_middle(text, width, measure)` | `text` cut in the middle to `width` with «…», as AppKit's `NSLineBreakByTruncatingMiddle`; `measure` gives a string's width |
 | `measure_wrapped(text, size, weight, width)` | The widest line and the number of lines of `text` wrapped at `width`: `(f32, usize)` |
 
 The type alias `ItemsSource` names the `Rc` closure that `.with_items_source`

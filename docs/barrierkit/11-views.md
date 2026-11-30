@@ -364,6 +364,7 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 | `.selection(State<Vec<usize>>)` | The selected rows; a click writes them. Without it rows do not select |
 | `.icons(Vec<Image>)` | One image per row, drawn before the title of the first column at the style's `icon_size`: an icon cell. A symbol takes the row's ink; a file's icon (`Image::data`) keeps its colors |
 | `.column_width(column, width)` | The width `column` starts with, like `TableColumn.width(ideal:)`; the user may drag it. Columns without one share the rest |
+| `.column_min_width(column, width)` | The narrowest a column without a width gets, like `TableColumn.width(min:)`: below the columns' sum the table keeps their widths and scrolls sideways, as Finder's list view keeps its Name column at 192 (measured 2026-11-30) |
 | `.disclosure_rows(Vec<DisclosureTableRow>, \|row\| ..)` | A hierarchical table, as SwiftUI's `DisclosureTableRow` and Finder's list view: each row's `level` indents the first column by `TABLE.disclosure_indent` (15), and a row with `expanded: Some(..)` gets a chevron in a `TABLE.disclosure_width` (16) box; a press calls the closure with the row and whether Option was held, which opens or closes every folder inside too, as `NSOutlineView`; the app inserts or removes the children, which slide out from under the row, last child first, along Core Animation's ease-in-out over `TABLE.disclosure_open_ms` (240) and back along its ease-out over `TABLE.disclosure_close_ms` (200), as Finder's list view (measured 2026-11-27) |
 | `.truncation_mode(column, TruncationMode::Middle)` | Shortens the text of `column` in the middle, as Finder's Name column; `Tail` is the default |
 | `.editing(row, FieldEditor)`, `.rename_action(\|row\| ..)` | As in [`CollectionView`](#collectionview): the field replaces the first column's text, framed by a 1 pt ring |
@@ -387,7 +388,10 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
    minimum of `TABLE.min_column_width` (10, the default `minWidth` of
    `NSTableColumn`). The handle is `TABLE.resize_handle` (6) wide. Columns
    without a fixed width share the rest.
-4. A secondary click on the header opens a menu with a checkbox per column to
+4. A run of selected rows is one block, rounded only at its ends, parted by
+   the separator `TABLE.selection_separator_margin` (15, 7) in from its
+   edges, as Finder's list view (measured 2026-11-30).
+5. A secondary click on the header opens a menu with a checkbox per column to
    show or hide it. One column always stays.
 
 Inside a [`safe_area_bar`](15-backdrops-and-media.md) the table keeps its header under the top bar and

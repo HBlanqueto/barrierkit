@@ -122,6 +122,7 @@ pub struct Table {
     pub(crate) scrolled_outside: bool,
     icons: Vec<Image>,
     widths: Vec<Option<f32>>,
+    min_widths: Vec<Option<f32>>,
     editing: Option<(usize, FieldEditor)>,
     rename_action: Option<Callback<usize, ()>>,
     context_menu: Option<ContextMenu>,
@@ -155,6 +156,7 @@ impl Table {
             scrolled_outside: false,
             icons: Vec::new(),
             widths: Vec::new(),
+            min_widths: Vec::new(),
             editing: None,
             rename_action: None,
             context_menu: None,
@@ -305,6 +307,15 @@ impl Table {
         self.widths[column] = Some(width);
         self
     }
+
+    /// AppKit's `NSTableColumn.minWidth` for a column without a width: below the sum, the table scrolls sideways.
+    pub fn column_min_width(mut self, column: usize, width: f32) -> Self {
+        if self.min_widths.len() <= column {
+            self.min_widths.resize(column + 1, None);
+        }
+        self.min_widths[column] = Some(width);
+        self
+    }
 }
 
 // Freya compares a child with itself when only its container re-renders, and a Callback is never equal.
@@ -351,6 +362,32 @@ fn row_look(
         label: paints.color(label.resolve(state)),
         foreground: label.resolve(state).clone(),
     }
+}
+
+// Finder's list view keeps its columns' widths when the window narrows past them and scrolls sideways.
+// shortcut: the vertical bar scrolls sideways with the columns, where Finder pins it to the table's edge; pin it if narrow tables show it.
+fn sideways(widest: Option<f32>, header: Option<Element>, body: Rect) -> Element {
+    let columns = rect()
+        .direction(Direction::Vertical)
+        .maybe_child(header)
+        .child(body);
+    match widest {
+        Some(width) => crate::scroll::ScrollView::new()
+            .direction(Direction::Horizontal)
+            .expanded()
+            .child(columns.width(Size::px(width)).height(Size::fill()))
+            .into_element(),
+        None => columns.expanded().into_element(),
+    }
+}
+
+// Finder draws a run of selected rows as one rounded block: a row rounds only the corners no selected neighbour touches.
+fn selection_corners(radius: f32, joined_above: bool, joined_below: bool) -> CornerRadius {
+    let corner = |joined: bool| if joined { 0.0 } else { radius };
+    crate::style::continuous(CornerRadius::new_symmetric(
+        corner(joined_above),
+        corner(joined_below),
+    ))
 }
 
 pub(crate) fn row_divider(fill: Fill, before: f32, after: f32) -> Rect {
@@ -558,6 +595,17 @@ impl Component for Table {
             (width_of(index), content.into_element())
         });
         let inset = style.row_inset;
+        let mut available = use_state(|| f32::INFINITY);
+        let min_widths = &self.min_widths;
+        let narrowest = 2.0 * inset
+            + shown
+                .iter()
+                .map(|&column| {
+                    width_of(column)
+                        .or_else(|| min_widths.get(column).copied().flatten())
+                        .unwrap_or(0.0)
+                })
+                .sum::<f32>();
         // The table pads itself by the insets, so the body its bar runs along is already clear of the bars.
         let bars = use_scroll_bar(
             controller,
@@ -990,10 +1038,13 @@ impl Component for Table {
                     Some(Visibility::Hidden) => false,
                     _ => *separated,
                 };
-                let divided = shown
-                    && !selected_row
-                    && index + 1 < rows.len()
-                    && !chosen.contains(&(index + 1));
+                // Finder parts a run of selected rows with the separator, inset from the block's edges.
+                let inner = selected_row && chosen.contains(&(index + 1));
+                let divided = inner
+                    || shown
+                        && !selected_row
+                        && index + 1 < rows.len()
+                        && !chosen.contains(&(index + 1));
                 let row_fill = row_background
                     .as_ref()
                     .filter(|_| !selected_row)
@@ -1009,12 +1060,20 @@ impl Component for Table {
                     .child(
                         cells(padding_x, *column_shift, values)
                             .height(Size::fill())
-                            .corner_radius(continuous_corner(*row_radius))
+                            .corner_radius(selection_corners(
+                                *row_radius,
+                                selected_row && index > 0 && chosen.contains(&(index - 1)),
+                                selected_row && chosen.contains(&(index + 1)),
+                            ))
                             .background(row_fill.unwrap_or_else(|| look.background.clone())),
                     )
                     .maybe_child(divided.then(|| {
                         let (fill, (before, after)) = separator;
-                        row_divider(fill.clone(), *before, *after)
+                        let [inner_before, inner_after] = TABLE.selection_separator_margin;
+                        match inner {
+                            true => row_divider(fill.clone(), inner_before, inner_after),
+                            false => row_divider(fill.clone(), *before, *after),
+                        }
                     }))
                     .on_mouse_down({
                         let on_open = on_open.clone();
@@ -1299,8 +1358,12 @@ impl Component for Table {
                 }
             })
             .bordered(&paints, style.border.as_ref())
-            .maybe_child((style.header_height > 0.0).then_some(header))
-            .child(
+            .on_sized(move |event: Event<SizedEventData>| {
+                available.set_if_modified(event.area.width())
+            })
+            .child(sideways(
+                Some(narrowest + bars.reserved).filter(|widest| *widest > *available.read()),
+                (style.header_height > 0.0).then(|| header.into_element()),
                 rect()
                     .expanded()
                     .overflow(Overflow::Clip)
@@ -1374,7 +1437,7 @@ impl Component for Table {
                             .children(empty_stripes)
                             .child(body),
                     ),
-            );
+            ));
         self.overrides.apply(interaction.inner_focus_ring(table))
     }
 }

@@ -131,8 +131,8 @@ fn shaped(
     paragraph
 }
 
-// AppKit's middle truncation: the start and the end each get half the width left beside the ellipsis.
-pub(crate) fn truncate_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
+/// AppKit's middle truncation: `text` unchanged if it fits `max_width`, else its start and end, each in half the width left beside «…».
+pub fn truncate_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
     if max_width <= 0.0 || text.is_empty() || measure(text) <= max_width {
         return text.to_string();
     }

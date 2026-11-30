@@ -698,6 +698,7 @@
       "column-shift": 2,
       "row-inset": 10,
       "row-radius": 7,
+      "selection-separator-margin": [15, 7],
       "body-inset": 5,
       "header-line": 2,
       "header-separator": 16,
