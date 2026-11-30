@@ -189,22 +189,27 @@ impl Component for IconButton {
             dimmed(shadowed(button, &style.shadows), opacity),
             radius.top_left(),
         );
-        let Some((items, on_activate)) = self.menu.clone().filter(|_| enabled) else {
+        let Some((items, on_activate)) = self.menu.clone() else {
             return self.overrides.apply(root);
         };
         let open = move || open_menu_below(items.clone(), *area.peek(), Some(on_activate.clone()));
         let secondary = open.clone();
-        // Each wrapper holds its own pointer-down handler: Freya keeps one per element.
+        // The gesture is a hook: it is built while the button is off too, so enabling it keeps the hook count.
         let pressed = rect()
             .gesture(LongPressGesture::new().on_ended(move |_| {
-                held.set(true);
-                open();
+                if enabled {
+                    held.set(true);
+                    open();
+                }
             }))
             .child(root);
+        // Each wrapper holds its own pointer-down handler: Freya keeps one per element.
         let wrapped = rect()
             .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
             .on_pointer_down(move |event: Event<PointerEventData>| match event.data() {
-                PointerEventData::Mouse(mouse) if mouse.button == Some(MouseButton::Right) => {
+                PointerEventData::Mouse(mouse)
+                    if enabled && mouse.button == Some(MouseButton::Right) =>
+                {
                     event.stop_propagation();
                     secondary();
                 }
@@ -919,5 +924,32 @@ impl Component for ToolbarOverflow {
                 }),
             );
         self.overrides.apply(root)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use freya_testing::{TestingRunner, prelude::*};
+    use torin::prelude::Size2D;
+
+    use crate::menu::MenuItem;
+    use crate::prelude::*;
+
+    // Back and Forward start off and turn on after the first navigation, as the window's history grows.
+    fn history_button() -> impl IntoElement {
+        let mut enabled = use_state(|| false);
+        use_side_effect(move || enabled.set(true));
+        IconButton::new(Symbol::ChevronLeft, "Back")
+            .disabled(!*enabled.read())
+            .menu(vec![MenuItem::action("page", "Page")], |_: String| {})
+    }
+
+    #[test]
+    fn a_button_with_a_menu_turns_on_without_changing_its_hooks() {
+        let (mut window, _) =
+            TestingRunner::new(history_button, Size2D::new(200.0, 100.0), |_| {}, 1.0);
+        window.sync_and_update();
+        window.sync_and_update();
+        window.sync_and_update();
     }
 }
