@@ -1103,7 +1103,16 @@ impl Runtime {
             Some(identifier) => window.setTabbingIdentifier(&NSString::from_str(identifier)),
             None => window.setTabbingMode(NSWindowTabbingMode::Disallowed),
         }
-        window.center();
+        // A new window steps down from the front one, as AppKit cascades Finder's (+29, +29); the first is centered.
+        match NSApplication::sharedApplication(self.mtm)
+            .mainWindow()
+            .filter(|_| !utility && tab_of.is_none())
+        {
+            Some(front) => {
+                window.cascadeTopLeftFromPoint(front.cascadeTopLeftFromPoint(NSPoint::ZERO));
+            }
+            None => window.center(),
+        }
 
         let controls = WindowControls::new(
             &options,
