@@ -1086,7 +1086,7 @@ and `.accessibilityAddTraits`. The program is
 | `accessibility_add_traits(AccessibilityTraits::IS_HEADER \| ..)` | The role: `IS_BUTTON`, `IS_HEADER`, `IS_LINK`, `IS_IMAGE`, `IS_STATIC_TEXT`; `IS_SELECTED` selects | `AXRole` |
 
 1. Call the modifier on the view or control: `Button::new("+").accessibility_label("Add a task")`.
-2. A `TextField`, `SearchField` and `TextEditor` expose their text as the value and their placeholder as the name when you give no label. An assistive app can set the text of a `TextField` or `SearchField` (`AXValue` on macOS, AT-SPI's `EditableText.SetTextContents` on Linux): it lands in the field's `State`, as typing does.
+2. A `TextField`, `SearchField` and `TextEditor` expose their text as the value and their placeholder as the name when you give no label. An assistive app can set the text of a `TextField`, a `SearchField` or a `TextView`, such as a collection's field editor over an item's name (`AXValue` on macOS, AT-SPI's `EditableText.SetTextContents` on Linux): it lands in the field's `State`, as typing does.
 3. On macOS each window publishes its tree to VoiceOver and to the AX API ([18](18-platform.md#accessibility)). To check it, read the title, help and identifier of each element in Xcode's Accessibility Inspector.
 4. The tree is built only when a client asks, so a window with no screen reader costs nothing.
 

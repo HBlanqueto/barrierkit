@@ -285,11 +285,29 @@ fn name_the_input(node: &mut Node, name: String, (filled, placeholder): (bool, S
     node.set_children(Vec::new());
 }
 
+// A field that is no TextField, such as a collection's field editor, takes SetValue through its own node; whether one is
+// on screen, so the caller keeps sending full trees.
+#[cfg(feature = "a11y")]
+fn offer_set_value(update: &mut TreeUpdate) -> bool {
+    FIELD_VALUES.with(|fields| {
+        let fields = fields.borrow();
+        update
+            .nodes
+            .iter_mut()
+            .filter(|(id, _)| fields.contains_key(id))
+            .fold(false, |_, (_, node)| {
+                node.add_action(Action::SetValue);
+                true
+            })
+    })
+}
+
 // Works on a full tree. Returns whether a view left a mark, so the caller keeps sending full trees.
 #[cfg(feature = "a11y")]
 pub(crate) fn resolve_marks(update: &mut TreeUpdate) -> bool {
+    let settable = offer_set_value(update);
     if !has_marks(update) {
-        return false;
+        return settable;
     }
     for (_, node) in &mut update.nodes {
         if let Some(label) = Marks::of(node).label {

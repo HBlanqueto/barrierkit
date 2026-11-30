@@ -133,6 +133,7 @@ impl Component for TextView {
             })
         }));
         let a11y_id = use_hook(AccessibilityId::new_unique);
+        crate::accessibility::use_settable_value(a11y_id, self.value);
         let focus = use_focus(a11y_id);
         let state = ControlState {
             focused: focus().is_focused(),
