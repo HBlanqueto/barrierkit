@@ -392,9 +392,10 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
         }
     ));
     let represented = id.map(|id| text(id));
-    let (action, target) = match id {
-        Some(_) => (Some(sel!(fire:)), Some(&*installed.target as &AnyObject)),
-        None => (None, None),
+    // A submenu row takes the target too: autoenabling greys out a row with no action, and the tag holds the kit's state.
+    let (action, target) = match id.is_some() || matches!(entry, Entry::Submenu { .. }) {
+        true => (Some(sel!(fire:)), Some(&*installed.target as &AnyObject)),
+        false => (None, None),
     };
     // SAFETY: `fire:` is `Target`'s action, `Target` lives in `Installed` as long as the menu, and the represented object is an NSString.
     unsafe {
