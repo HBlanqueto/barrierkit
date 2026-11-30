@@ -1398,6 +1398,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::toolbar::ToolbarItem` | struct | `ToolbarItem` | `≈ NSToolbarItem` | `≈ UIBarButtonItem` | A view with a `ToolbarItemPlacement` | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarDisplayMode` | enum | — | `NSToolbar.DisplayMode` | — | `IconAndLabel`, `IconOnly` or `LabelOnly`: what each toolbar item shows | [9](09-titlebars.md#display-modes-and-the-context-menu) |
 | `views::toolbar::ToolbarItem::label` | method | the `Label` title of a toolbar button | `NSToolbarItem.label` | — | The text under the item in `IconAndLabel` mode | [9](09-titlebars.md#display-modes-and-the-context-menu) |
+| `titlebar::Titlebar::title_menu` | method | — | `NSWindow.representedURL`'s document path pop-up | — | The menu a secondary click on the title opens, as Finder's folder path menu | [9](09-titlebars.md#titlebar) |
 | `titlebar::Titlebar::toolbar_id` | method | `.toolbar(id:)` | `NSToolbar(identifier:)`, `autosavesConfiguration` | — | The user changes the bar from its context menu; the choice is kept under the id | [9](09-titlebars.md#display-modes-and-the-context-menu) |
 | `views::toolbar::ToolbarDefaultItemKind` | enum | `ToolbarDefaultItemKind` | — | — | An item the bar adds by itself: `SidebarToggle` | [9](09-titlebars.md#titlebar) |
 | `titlebar::Titlebar::toolbar_removing` | method | `.toolbar(removing:)` | — | — | Takes away an item the bar adds by itself | [9](09-titlebars.md#titlebar) |

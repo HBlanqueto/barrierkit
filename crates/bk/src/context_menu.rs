@@ -25,6 +25,8 @@ fn context_menu_with<E: EventHandlersExt>(
 ) -> E {
     let on_activate = on_activate.into();
     element.on_secondary_down(move |event: Event<PressEventData>| {
+        // The innermost view's menu wins, as AppKit asks the view under the pointer.
+        event.stop_propagation();
         if let PressEventData::Mouse(mouse) = event.data() {
             open_context_menu(items(), mouse.global_location, on_activate.clone());
         }

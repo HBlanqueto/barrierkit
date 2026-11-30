@@ -237,6 +237,7 @@ and the title.
 | `.toolbar_style(WindowToolbarStyle)` | `Unified` with a sidebar, a `.left` view or items, else `UnifiedCompact` | `Unified`, `UnifiedCompact` or `Expanded`, as SwiftUI's `windowToolbarStyle`, or AppKit's `Preference`; in a `HiddenTitleBar` window it also moves the native lights ([8](08-windows.md#window-style)) |
 | `.with_sidebar(bool)` | `false` | Aligns the bar with a sidebar: the title at the start of the detail, the lights in the sidebar |
 | `.left(view)` | empty; with a `SplitView` above, the `SidebarToggle` | Items before the navigation items |
+| `.title_menu(items, on_activate)` | none | The menu a secondary click on the title text opens, as Finder's folder path menu (`NSWindow`'s document path pop-up); elsewhere on the bar the toolbar's own menu opens |
 | `.toolbar_removing(ToolbarDefaultItemKind::SidebarToggle)` | the toggle shows | SwiftUI's `toolbar(removing: .sidebarToggle)`: no `SidebarToggle` in the bar, as Finder's |
 | `.spacing(px)` | 0; `SETTINGS.toolbar_gap` (13) beside a sidebar | Gap between the bar's items. Beside a sidebar it is the gap before the title, so the title sits 20 from the sidebar's edge |
 | `.close_only(bool)` | `false` | Only the close button works, for dialogs and panels |

@@ -68,6 +68,7 @@ pub struct Titlebar {
     left: Option<Element>,
     sidebar_toggle: bool,
     toolbar_id: Option<&'static str>,
+    title_menu: Option<(Vec<MenuItem>, Callback<String, ()>)>,
     toolbar: Vec<ToolbarContent>,
     probe: Option<&'static str>,
     close_only: bool,
@@ -99,6 +100,7 @@ impl Titlebar {
             left: None,
             sidebar_toggle: true,
             toolbar_id: None,
+            title_menu: None,
             toolbar: Vec::new(),
             probe: None,
             close_only: false,
@@ -161,6 +163,16 @@ impl Titlebar {
     /// under `id` across launches, as AppKit's `NSToolbar(identifier:)` with `autosavesConfiguration`.
     pub fn toolbar_id(mut self, id: &'static str) -> Self {
         self.toolbar_id = Some(id);
+        self
+    }
+
+    /// The menu a secondary click on the title opens, as Finder's folder path menu (`NSWindow`'s document path pop-up).
+    pub fn title_menu(
+        mut self,
+        items: Vec<MenuItem>,
+        on_activate: impl Into<Callback<String, ()>>,
+    ) -> Self {
+        self.title_menu = Some((items, on_activate.into()));
         self
     }
 
@@ -474,6 +486,13 @@ impl Component for Titlebar {
                 .into_element()
         } else {
             title_label.into_element()
+        };
+        let title_label = match &self.title_menu {
+            Some((items, on_activate)) => rect()
+                .child(title_label)
+                .context_menu(items.clone(), on_activate.clone())
+                .into_element(),
+            None => title_label,
         };
 
         let shield = crate::views::feedback::OpenSheets::any().then(|| drag.clone());
