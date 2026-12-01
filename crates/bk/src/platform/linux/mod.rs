@@ -46,6 +46,10 @@ pub(crate) const SYSTEM_MOMENTUM: bool = false;
 pub(crate) const NATIVE_LIGHTS: bool = false;
 // Malaysia's compositor draws each effect's solid under Reduce Transparency, so the kit keeps asking for it.
 pub(crate) const COMPOSITOR_DRAWS_REDUCED: bool = true;
+// Malaysia draws no glass rim yet, so the kit draws AppKit's HAIRLINE rim around each glass it asks for.
+pub(crate) const SYSTEM_GLASS_RIM: bool = false;
+// No system split view draws the sidebar's pane on Linux: the kit sends it as its own visual effect.
+pub(crate) const NATIVE_PANES: bool = false;
 pub(crate) use ctappearance::load_dominant as dominant;
 pub(crate) use dbusmenu::server::update as menu_changed;
 pub(crate) const OPTICAL_SIZING: bool = false;
@@ -57,8 +61,8 @@ pub(crate) const MODIFIER_GLYPHS: [(Modifiers, &str); 4] = [
     (Modifiers::SHIFT, "⇧"),
     (Modifiers::META, "❖"),
 ];
-// Malaysia serves 4 requesting surfaces per toplevel and the sidebar's is the window's own (docs/barrierkit/15-backdrops-and-media.md#glass-on-any-view).
-pub(crate) const MOST_CHROMES: usize = 3;
+// Malaysia serves effects on every subsurface of a window (up to 16 rects each), so the cap is macOS's.
+pub(crate) const MOST_CHROMES: usize = 8;
 
 pub(crate) fn app_folders(app_id: &str) -> (PathBuf, PathBuf) {
     let folder = |home: Option<PathBuf>, fallback: &str| {

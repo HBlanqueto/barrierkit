@@ -39,9 +39,10 @@ pub mod shell_extension {
 pub(crate) use linux::{runtime, surface};
 pub use sys::ObjectId;
 pub(crate) use sys::{
-    COMPOSITOR_DRAWS_REDUCED, MODIFIER_GLYPHS, MOST_CHROMES, NATIVE_LIGHTS, OPTICAL_SIZING,
-    SYSTEM_FONTS, SYSTEM_MOMENTUM, app_folders, appearance, clipboard, dominant, instance,
-    keychain, menu_changed, notifications, panels, pasteboard, preferred_languages, system_symbol,
+    COMPOSITOR_DRAWS_REDUCED, MODIFIER_GLYPHS, MOST_CHROMES, NATIVE_LIGHTS, NATIVE_PANES,
+    OPTICAL_SIZING, SYSTEM_FONTS, SYSTEM_GLASS_RIM, SYSTEM_MOMENTUM, app_folders, appearance,
+    clipboard, dominant, instance, keychain, menu_changed, notifications, panels, pasteboard,
+    preferred_languages, system_symbol,
 };
 
 #[cfg(target_os = "macos")]

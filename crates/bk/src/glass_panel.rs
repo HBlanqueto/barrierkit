@@ -44,7 +44,7 @@ pub(crate) fn sidebar_glass() -> Option<SidebarGlass> {
 
 // The sidebar and the inspector are the platform's own split items, whose glass shows what lies under them.
 pub(crate) fn native_pane_glass() -> bool {
-    sidebar_glass().is_some() && crate::glass::native_glass()
+    crate::platform::NATIVE_PANES && sidebar_glass().is_some() && crate::glass::native_glass()
 }
 
 fn rounded(area: Area) -> (i32, i32, i32, i32) {

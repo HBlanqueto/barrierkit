@@ -62,6 +62,8 @@ use crate::titlebar::WindowToolbarStyle;
 pub(crate) const SYSTEM_MOMENTUM: bool = true;
 pub(crate) const NATIVE_LIGHTS: bool = true;
 pub(crate) const COMPOSITOR_DRAWS_REDUCED: bool = false;
+pub(crate) const SYSTEM_GLASS_RIM: bool = true;
+pub(crate) const NATIVE_PANES: bool = true;
 
 pub(crate) fn menu_changed(_path: &str) {}
 

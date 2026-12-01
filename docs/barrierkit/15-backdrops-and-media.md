@@ -158,7 +158,7 @@ the compositor once per window:
 |---|---|
 | `limitless_effects_v1` (and `wl_subcompositor`) | Paint nothing and declare themselves: `TopGlass` a soft scroll edge, `Material` a `within_window` backdrop of `MaterialStyle::material` with its corner radius. The compositor draws the material, with its measured blur, saturation and tint |
 | Another compositor, no global | The opaque solid the kit draws under Reduce Transparency |
-| Either, with `reduce_transparency` | The same opaque solid |
+| Either, with `reduce_transparency` | Malaysia: the same declarations, and the compositor draws each one's solid (`COMPOSITOR_DRAWS_REDUCED`). Elsewhere and on macOS: the kit's opaque solid |
 
 In the first row the element that holds the glass is the window's chrome: it and
 everything inside it draw on a synchronized sub-surface above the window, so
@@ -171,10 +171,11 @@ they stay sharp over the compositor's blur. Four rules follow:
    paints outside is cut.
 3. The chrome draws above everything else of the window, whatever the layers of
    the rest. Popovers and menus are their own windows and are not affected.
-4. One chrome holds one material and one scroll edge: the first of each. Malaysia
-   serves 4 requesting surfaces per toplevel and the sidebar's is the window's
-   own, so a window opens at most 3 chromes, and the material of one chrome does
-   not blur another's. Put a second material in another element.
+4. One chrome holds one material and one scroll edge: the first of each.
+   Malaysia serves effects on every sub-surface of a window, up to 16 rects
+   each, so a window opens at most `MOST_CHROMES` (8) chromes, as on macOS, and
+   the material of one chrome does not blur another's. Put a second material in
+   another element.
 
 A scroll edge (`limitless_scroll_edge_effect_v1`: `set_edge`, `set_style`,
 `set_depth`) asks Malaysia for the system's pocket over the window's own content,
@@ -189,8 +190,13 @@ white field on a 31 gray background:
   inner side, with no step and no line, as the kit's own fallback fades by
   `SCROLL_EDGE.fade_stops`.
 
-The kit draws no tint or rim of its own in that mode, so `tint` and `border` of
-`MaterialStyle` have no effect there. The kit blurs nothing itself: where the
+The kit draws no tint of its own in that mode, so `tint` and `border` of
+`MaterialStyle` have no effect there. A glass (`glass_effect`, a `GlassContainer`,
+the toolbar's groups) keeps its HAIRLINE rim in the toolbar group's `rim`
+colour: AppKit draws it on macOS, and on Linux the kit draws it just outside the
+glass, since Malaysia draws none yet (`SYSTEM_GLASS_RIM`). The sidebar stays
+the kit's own `behind_window` panel: no split view of the system draws it on
+Linux (`NATIVE_PANES`). The kit blurs nothing itself: where the
 compositor does not serve a glass, `GlassContainer` draws a flat rounded
 rectangle of its tint (the opaque solid under Reduce Transparency), and a
 `ShapeStyle::Material(Thickness)` paints its tint with no blur. The sidebar is

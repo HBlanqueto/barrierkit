@@ -16,7 +16,7 @@ impl Runtime {
             defaults_revision: self.defaults_revision,
             glass: self.glass_supported(),
             backdrop: self.backdrop_supported(),
-            native_glass: false,
+            native_glass: self.backdrop_supported(),
             native_sheets: false,
             native_popovers: false,
             popup_frames: self.popup_frames_supported(),

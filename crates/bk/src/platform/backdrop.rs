@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use ctappearance::material::Material;
-use ctdesign::Rgba;
+use ctdesign::{HAIRLINE, Rgba};
 use freya_core::data::LayoutData;
 use freya_core::element::{Element, ElementExt, RenderContext};
 use freya_core::integration::RenderPipeline;
@@ -11,7 +11,9 @@ use freya_core::layers::Layers;
 use freya_core::node_id::NodeId;
 use freya_core::prelude::Color;
 use freya_core::tree::{DiffModifies, Tree};
-use freya_engine::prelude::{Canvas, FontCollection, FontMgr};
+use freya_engine::prelude::{
+    Canvas, Color4f, FontCollection, FontMgr, Paint, PaintStyle, RRect, Rect as SkRect,
+};
 use torin::prelude::{Area, Gaps, Point2D, Position, Size, Size2D};
 
 use crate::modifiers::VerticalEdge;
@@ -50,6 +52,7 @@ pub(crate) enum Effect {
         clear: bool,
         spacing: u32,
         tint: Option<Rgba>,
+        rim: Option<Rgba>,
     },
     // The platform's own pane glass lies under the container, so the content beside it shows through the glass.
     Pane,
@@ -92,7 +95,30 @@ impl ElementExt for Declared {
         Cow::Borrowed(&self.layout)
     }
 
-    fn render(&self, _: RenderContext) {}
+    // AppKit's glass draws its HAIRLINE rim just outside its frame; where the system draws none, the kit does.
+    fn render(&self, context: RenderContext) {
+        let Effect::Glass {
+            radius,
+            rim: Some(rim),
+            ..
+        } = self.effect
+        else {
+            return;
+        };
+        let area = context.layout_node.visible_area();
+        let width = HAIRLINE * context.scale_factor as f32;
+        let bounds = SkRect::new(area.min_x(), area.min_y(), area.max_x(), area.max_y())
+            .with_outset((width / 2.0, width / 2.0));
+        let corner = radius as f32 * context.scale_factor as f32 + width / 2.0;
+        let mut paint = Paint::default();
+        paint.set_style(PaintStyle::Stroke);
+        paint.set_stroke_width(width);
+        paint.set_anti_alias(true);
+        paint.set_color4f(Color4f::new(rim.r, rim.g, rim.b, rim.a), None);
+        context
+            .canvas
+            .draw_rrect(RRect::new_rect_xy(bounds, corner, corner), &paint);
+    }
 }
 
 impl Declared {
@@ -143,6 +169,8 @@ impl Declared {
                 clear: look.clear,
                 spacing: look.spacing.round() as u32,
                 tint: look.tint,
+                rim: (!crate::platform::SYSTEM_GLASS_RIM)
+                    .then(|| crate::theme::resolved().toolgroup.palette.rim),
             },
             layout: crate::glass::layout(
                 Size::px(width),
