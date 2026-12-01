@@ -17,7 +17,7 @@ use crate::platform::linux::portal::choose_or_unavailable;
 pub use crate::platform::linux::portal::{
     compose_email, open_file, open_files, open_uri, print_file, save_file,
 };
-use crate::platform::{WindowControls, WindowOptions};
+use crate::platform::{PanelMaterial, WindowControls, WindowOptions};
 use crate::styles::Theme;
 use crate::views::feedback::{Alert, sheet_window_root};
 
@@ -95,7 +95,14 @@ pub(crate) async fn confirm_save(window: &WindowControls, name: &str) -> SaveCho
         AppComponent::from(move || {
             // The sheet owns the sender: closing it with its parent answers Cancel.
             let _ = &sender;
-            sheet_window_root(content, &Theme::tengen(), &registered, &Rc::default(), None)
+            sheet_window_root(
+                content,
+                &Theme::tengen(),
+                &registered,
+                &Rc::default(),
+                None,
+                PanelMaterial::Sheet,
+            )
         }),
         WindowOptions::new("", "sheet").size((DIALOG_SHEET_WIDTH, DIALOG_SHEET_HEIGHT)),
     );

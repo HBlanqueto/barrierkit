@@ -74,10 +74,19 @@
       <entry name="under_window_background" value="12"/>
       <entry name="under_page_background" value="13"/>
       <entry name="inspector" value="14" since="2" summary="Finder's preview pane: ctdesign's MATERIAL_INSPECTOR_* (a 9 pt Gaussian, about 36 % of the content over a gray of about 42, saturation 1.4; opaque when the window is not key), with no lens, rim or shadow"/>
+      <entry name="alert" value="15" since="2" summary="an NSAlert's window: ctdesign's MATERIAL_ALERT_* (Finder's alert, a flat 45 in dark)"/>
     </enum>
 
     <request name="destroy" type="destructor"/>
     <request name="set_material">
+      <description summary="the material under the surface">
+        On a modal child toplevel (xdg_dialog_v1 modal, with a parent), the
+        material of a shape that covers the whole window also picks the
+        window's frame: sheet gives it the sheet's shadow and alert the
+        alert's, and the frame's corner is the shape's radius, in place of
+        the corner of limitless_window_style_v1.set_bar. Send the material
+        and its shape before the first commit with a buffer.
+      </description>
       <arg name="material" type="uint" enum="material"/>
     </request>
     <request name="set_blending_mode">

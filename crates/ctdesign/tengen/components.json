@@ -1041,6 +1041,9 @@
       "reduced-contrast-light": "#dcdcdc",
       "reduced-contrast-dark": "#0a0a0a"
     },
+    "material-alert": {
+      "tint-dark": "#2d2d2e"
+    },
     "material-inspector": {
       "blur": 9,
       "saturation": 1.4,

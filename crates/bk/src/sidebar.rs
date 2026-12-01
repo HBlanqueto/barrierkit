@@ -395,7 +395,7 @@ impl Component for Sidebar {
             0.0,
             *panel_area.read(),
             native_pane,
-            false,
+            crate::platform::PanelMaterial::Sidebar,
         );
         let span = controls.as_ref().map(|controls| controls.sidebar_span);
         if let Some(mut span) = span {

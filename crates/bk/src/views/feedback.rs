@@ -11,7 +11,7 @@ use ctdesign::{
 };
 
 use crate::elements::{HStack, Overrides, forward_container, forward_overrides};
-use crate::platform::{WindowControls, WindowOptions};
+use crate::platform::{PanelMaterial, WindowControls, WindowOptions};
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
 
@@ -127,6 +127,7 @@ forward_container!(ContentUnavailableView);
 pub struct Sheet {
     content: Element,
     theme: Theme,
+    alert: bool,
 }
 
 // A window-modal sheet leaves minimize and zoom working but disables close, as in AppKit.
@@ -169,7 +170,13 @@ impl Sheet {
         Self {
             content: content.into_element(),
             theme: Theme::tengen(),
+            alert: false,
         }
+    }
+
+    fn alert(mut self) -> Self {
+        self.alert = true;
+        self
     }
 
     pub fn style(mut self, restyle: impl Fn(SheetStyle) -> SheetStyle + 'static) -> Self {
@@ -191,6 +198,7 @@ impl Component for Sheet {
                 content: self.content.clone(),
                 theme: self.theme.clone(),
                 parent: Parent(parent),
+                alert: self.alert,
             }
             .into_element(),
             None => sheet(self.content.clone(), &resolve(&self.theme)).into_element(),
@@ -213,6 +221,7 @@ struct SheetWindow {
     content: Element,
     theme: Theme,
     parent: Parent,
+    alert: bool,
 }
 
 impl Component for SheetWindow {
@@ -229,6 +238,11 @@ impl Component for SheetWindow {
         let paints = Paints::current(ControlState::default());
         let theme = self.theme.clone();
         let parent = self.parent.0.clone();
+        let panel = if self.alert {
+            PanelMaterial::Alert
+        } else {
+            PanelMaterial::Sheet
+        };
         let registered = opened.clone();
         let unmounted = closed.clone();
         let mut limit = use_hook(|| State::create_global((0.0f32, 0.0f32)));
@@ -237,7 +251,7 @@ impl Component for SheetWindow {
         use_hook(move || {
             parent.open_sheet(
                 AppComponent::from(move || {
-                    sheet_window_root(shared, &theme, &registered, &unmounted, Some(limit))
+                    sheet_window_root(shared, &theme, &registered, &unmounted, Some(limit), panel)
                 }),
                 WindowOptions::new("", "sheet").size((DIALOG_SHEET_WIDTH, DIALOG_SHEET_HEIGHT)),
             )
@@ -273,6 +287,7 @@ pub(crate) fn sheet_window_root(
     opened: &Rc<RefCell<Option<WindowControls>>>,
     closed: &Rc<Cell<bool>>,
     limit: Option<State<(f32, f32)>>,
+    panel: PanelMaterial,
 ) -> Rect {
     let window = WindowControls::get();
     let registered = opened.clone();
@@ -301,7 +316,7 @@ pub(crate) fn sheet_window_root(
         crate::styles::Shape::RoundedRectangle { radius, .. } => radius,
         _ => 0.0,
     };
-    crate::glass_panel::use_publish(material, radius, shown, false, true);
+    crate::glass_panel::use_publish(material, radius, shown, false, panel);
     rect()
         .expanded()
         .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
@@ -796,6 +811,7 @@ impl Component for Alert {
             padding,
             ..sheet.alert()
         })
+        .alert()
     }
 }
 

@@ -481,6 +481,7 @@ MATERIAL_HUD_WINDOW_REDUCED_LIGHT Rgba components.material-hud-window.reduced-li
 MATERIAL_HUD_WINDOW_REDUCED_DARK Rgba components.material-hud-window.reduced-dark
 MATERIAL_HUD_WINDOW_REDUCED_CONTRAST_LIGHT Rgba components.material-hud-window.reduced-contrast-light
 MATERIAL_HUD_WINDOW_REDUCED_CONTRAST_DARK Rgba components.material-hud-window.reduced-contrast-dark
+MATERIAL_ALERT_TINT_DARK Rgba components.material-alert.tint-dark
 MATERIAL_INSPECTOR_BLUR f32 components.material-inspector.blur
 MATERIAL_INSPECTOR_SATURATION f32 components.material-inspector.saturation
 MATERIAL_INSPECTOR_TINT_LIGHT Rgba components.material-inspector.tint-light

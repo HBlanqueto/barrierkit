@@ -77,7 +77,9 @@ pub(crate) use window::{
 pub(crate) use window_style::Knob;
 pub use window_style::{Bar, PopoverShape};
 
-pub(crate) use glass::{GlassOutbox, GlassPanels, GlassSupport, KnobOutbox, KnobSupport, Knobs};
+pub(crate) use glass::{
+    GlassOutbox, GlassPanels, GlassSupport, KnobOutbox, KnobSupport, Knobs, PanelMaterial,
+};
 pub(crate) use popup::{PopupFrame, PopupMaterials, PopupSurface, SystemPopupFrames, anchor_rect};
 #[derive(Debug, thiserror::Error)]
 pub enum RunError {

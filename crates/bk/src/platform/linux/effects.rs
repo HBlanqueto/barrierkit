@@ -3,6 +3,7 @@ use sctk::reexports::client::{
 };
 
 use crate::platform::{
+    PanelMaterial,
     backdrop::Requests,
     linux::{glass::packed, window_style::wire},
     runtime::Runtime,
@@ -60,6 +61,16 @@ impl Effects {
 
     pub(crate) fn visual(&self, surface: &WlSurface) -> LimitlessVisualEffectV1 {
         self.manager.create_visual_effect(surface, &self.queue, ())
+    }
+
+    pub(crate) fn panel_material(&self, material: PanelMaterial) -> Material {
+        match material {
+            PanelMaterial::Sidebar => Material::Sidebar,
+            PanelMaterial::Sheet => Material::Sheet,
+            // A compositor before version 2 has no alert material: the alert keeps the sheet's.
+            PanelMaterial::Alert if self.manager.version() < 2 => Material::Sheet,
+            PanelMaterial::Alert => Material::Alert,
+        }
     }
 }
 

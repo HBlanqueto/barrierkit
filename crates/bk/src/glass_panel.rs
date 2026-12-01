@@ -25,7 +25,7 @@ use crate::elements::{Overrides, forward_overrides};
 use crate::theme::{SurfaceKind, color, surface_background};
 
 use crate::glass::{layout, leaf};
-use crate::platform::{GlassOutbox, GlassPanels, GlassSupport};
+use crate::platform::{GlassOutbox, GlassPanels, GlassSupport, PanelMaterial};
 
 const BLEED_STOPS: usize = 12;
 
@@ -73,7 +73,13 @@ pub(crate) fn use_publish_inspector(area: Option<Area>) {
     });
 }
 
-pub(crate) fn use_publish(glass: bool, radius: f32, area: Area, contents_above: bool, sheet: bool) {
+pub(crate) fn use_publish(
+    glass: bool,
+    radius: f32,
+    area: Area,
+    contents_above: bool,
+    material: PanelMaterial,
+) {
     let sent = use_hook(|| Rc::new(RefCell::new(GlassPanels::default())));
     let panels = if glass && area.width() > 0.0 && area.height() > 0.0 {
         GlassPanels {
@@ -81,7 +87,7 @@ pub(crate) fn use_publish(glass: bool, radius: f32, area: Area, contents_above: 
             rects: vec![rounded(area)],
             inspector: None,
             contents_above,
-            sheet,
+            material,
         }
     } else {
         GlassPanels::default()
@@ -170,7 +176,13 @@ impl Component for WindowGlass {
         let glass = sidebar_glass();
         let radius = CORNER_WINDOW.fitted;
         let mut area = use_state(Area::default);
-        use_publish(glass.is_some(), radius, *area.read(), false, false);
+        use_publish(
+            glass.is_some(),
+            radius,
+            *area.read(),
+            false,
+            PanelMaterial::Sidebar,
+        );
         let root = rect()
             .expanded()
             .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))

@@ -18,8 +18,16 @@ pub(crate) struct GlassPanels {
     pub(crate) inspector: Option<(i32, i32, i32, i32)>,
     // The kit draws the sidebar's contents in a chrome above its glass, so the glass lies above the content.
     pub(crate) contents_above: bool,
-    // A sheet or an alert window, whose panel takes the sheet material instead of the sidebar's.
-    pub(crate) sheet: bool,
+    pub(crate) material: PanelMaterial,
+}
+
+// The material under a window's panel: the sidebar's, or the window's own as a sheet or an alert.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum PanelMaterial {
+    #[default]
+    Sidebar,
+    Sheet,
+    Alert,
 }
 
 // The last panels and whether the platform has yet to take them.

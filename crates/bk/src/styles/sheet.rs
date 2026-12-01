@@ -1,7 +1,7 @@
 use ctappearance::ColorScheme;
 use ctdesign::{
     CORNER_ALERT, CORNER_SHEET, DIALOG_PADDING, DIALOG_SOLID_DARK, DIALOG_SOLID_LIGHT,
-    DIALOG_SOLID_SCRIM_LIGHT, HAIRLINE, SHADOW, SHADOW_DARK,
+    DIALOG_SOLID_SCRIM_LIGHT, HAIRLINE, MATERIAL_ALERT_TINT_DARK, SHADOW, SHADOW_DARK,
 };
 
 use crate::styles::{ControlStyle, CornerStyle, Role, ShadowStyle, Shape, ShapeStyle, StateValue};
@@ -26,7 +26,7 @@ pub struct SheetStyle {
     pub scrim: StateValue<ShapeStyle>,
     /// Tengen: `background` `Role(WindowBackground)`; `DIALOG_SOLID_LIGHT` or `DIALOG_SOLID_DARK`
     /// with Increase Contrast, which implies Reduce Transparency. An `Alert` in dark takes
-    /// `DIALOG_SOLID_DARK`, the fill of Finder's alerts.
+    /// `MATERIAL_ALERT_TINT_DARK`, the fill of Finder's alerts.
     pub background: StateValue<ShapeStyle>,
     /// Tengen: `Some((Role(Outline), HAIRLINE))`, drawn outside.
     pub border: Option<(ShapeStyle, f32)>,
@@ -43,7 +43,7 @@ impl SheetStyle {
                 style: CornerStyle::Continuous,
             },
             background: if dark {
-                StateValue::new(ShapeStyle::Color(DIALOG_SOLID_DARK))
+                StateValue::new(ShapeStyle::Color(MATERIAL_ALERT_TINT_DARK))
             } else {
                 self.background
             },

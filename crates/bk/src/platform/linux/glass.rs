@@ -2,7 +2,7 @@ use sctk::reexports::client::Proxy;
 
 use crate::platform::GlassOutbox;
 use crate::platform::linux::{
-    effects::{BlendingMode, Material},
+    effects::BlendingMode,
     window_style::{LimitlessWindowStyleV1, wire},
 };
 use crate::platform::runtime::Runtime;
@@ -63,11 +63,7 @@ impl SurfaceWindow {
         };
         let sidebar = self.behind_window.get_or_insert_with(|| {
             let sidebar = effects.visual(&self.surface);
-            sidebar.set_material(if panels.sheet {
-                Material::Sheet
-            } else {
-                Material::Sidebar
-            });
+            sidebar.set_material(effects.panel_material(panels.material));
             sidebar.set_blending_mode(BlendingMode::BehindWindow);
             sidebar
         });
