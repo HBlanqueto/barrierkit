@@ -341,7 +341,7 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
   against Finder's numbers. Fushi's bar then gives up each item within about 10 pt
   of Finder's widths (`fushi/docs/finder-behavior/animations.md`).
 - A secondary click on an item with an id adds AppKit's «Eliminar elemento» (Remove Item) above the bar's menu; it takes the item out of the user's arrangement, as the Customize sheet's drag off does.
-- `Titlebar::title_icon(icon)` shows `icon` before the title, `SPACE_1` (4) apart, while the pointer is over the title, as AppKit shows a window's proxy icon on hover since macOS 11; it cannot be dragged yet.
+- `Titlebar::title_icon(icon)` shows `icon` before the title, `SPACE_1` (4) apart, while the pointer is over the title, as AppKit shows a window's proxy icon on hover since macOS 11. `Titlebar::title_draggable(|| payload)` makes that icon drag the payload instead of moving the window, and `Titlebar::title_drop_destination(|paths| ..)` takes files dropped on the title, the icon showing while a drag is over it, as Finder's proxy icon.
 - `Titlebar::title_menu` also opens below the title on a Command click (Control on Linux, as BK maps Command), as Finder's path menu.
 - Collapsed forms, as Finder's View control: `ToolbarItem::collapsed(view)`
   (`NSToolbarItemGroup`'s collapsed representation) shows `view` instead of the

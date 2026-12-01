@@ -149,6 +149,10 @@ in.
 | `decoration` | `DecorationResponse::Client` (the app draws the title bar and the lights), `Server` (the compositor does; `Titlebar` then takes no space) or `Hybrid` (the system draws the lights and the app the bar) |
 | `fixed` | Minimum size equals maximum size |
 
+A file drag held over a window that is not `activated` brings it to the front
+after `DRAG.spring_delay_ms`, as Finder's windows spring to the front; on
+Wayland the compositor decides whether to grant it.
+
 macOS has no public tiled state: a tiled window only moves and resizes
 ([window designs](../research/csd-window-designs.md#2-designs-against-states)).
 

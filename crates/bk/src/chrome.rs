@@ -1,8 +1,12 @@
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+
 use freya_core::prelude::*;
 use torin::prelude::{Gaps, Position, Size};
 
 use crate::{
-    platform::{PopupFrame, PopupSurface, WindowControls},
+    platform::{PopupFrame, PopupSurface, Timers, WindowControls},
     style::{concentric, continuous_corner},
     styles::{FullscreenBarStyle, Theme, resolve, use_provide_theme},
 };
@@ -21,9 +25,47 @@ fn use_focus_bar_reveal() {
     }
 }
 
+// A file drag held over a window that is not the active one brings it to the front after the spring delay, as Finder's
+// windows spring to the front.
+fn use_spring_to_front() -> impl FnOnce(Rect) -> Rect {
+    let controls = try_consume_root_context::<WindowControls>();
+    let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
+    let mut over = use_state(|| false);
+    move |root: Rect| {
+        let Some(controls) = controls else {
+            return root;
+        };
+        let springs = hovers.clone();
+        root.on_global_file_hover(move |_| {
+            if *over.peek() {
+                return;
+            }
+            over.set(true);
+            hovers.set(hovers.get() + 1);
+            if controls.status.peek().activated {
+                return;
+            }
+            let (hover, hovers, controls) = (hovers.get(), hovers.clone(), controls.clone());
+            Timers::get().after(
+                Duration::from_millis(ctdesign::DRAG.spring_delay_ms as u64),
+                move || {
+                    if hovers.get() == hover {
+                        controls.make_key_and_order_front();
+                    }
+                },
+            );
+        })
+        .on_global_file_hover_cancelled(move |_| {
+            over.set_if_modified(false);
+            springs.set(springs.get() + 1);
+        })
+    }
+}
+
 pub(crate) fn window_root(theme: Theme, app: impl IntoElement) -> Rect {
     use_provide_theme(theme);
     use_focus_bar_reveal();
+    let spring_to_front = use_spring_to_front();
     if try_consume_root_context::<WindowControls>().is_some_and(|controls| controls.hud) {
         crate::theme::use_appearance(|config| {
             config.color_scheme = ctappearance::ColorScheme::Dark
@@ -33,7 +75,7 @@ pub(crate) fn window_root(theme: Theme, app: impl IntoElement) -> Rect {
         return popup_surface(frame, app);
     }
     let lines = frame_lines();
-    rect()
+    spring_to_front(rect())
         .expanded()
         .child(app)
         .maybe(lines.is_some(), |root| {

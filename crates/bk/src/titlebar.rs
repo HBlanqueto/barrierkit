@@ -1,6 +1,7 @@
 use std::borrow::Cow;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -8,6 +9,7 @@ use crate::app::use_app_storage;
 use crate::buttons::MenuButton;
 use crate::compact::{SearchRoom, SearchSlot};
 use crate::controls::ToolGroup;
+use crate::drag::{DragPayload, use_drag_source};
 use crate::i18n::text;
 use crate::menu::CheckState;
 use crate::menu::MenuItem;
@@ -79,6 +81,8 @@ pub struct Titlebar {
     toolbar_id: Option<&'static str>,
     title_menu: Option<(Vec<MenuItem>, Callback<String, ()>)>,
     title_icon: Option<Element>,
+    title_drag: Option<Callback<(), DragPayload>>,
+    title_drop: Option<Callback<Vec<PathBuf>, ()>>,
     toolbar: Vec<ToolbarContent>,
     probe: Option<&'static str>,
     close_only: bool,
@@ -112,6 +116,8 @@ impl Titlebar {
             toolbar_id: None,
             title_menu: None,
             title_icon: None,
+            title_drag: None,
+            title_drop: None,
             toolbar: Vec::new(),
             probe: None,
             close_only: false,
@@ -194,6 +200,20 @@ impl Titlebar {
         self
     }
 
+    /// The title's icon drags out what `payload` gives instead of moving the window, as Finder's proxy icon drags the
+    /// window's folder.
+    pub fn title_draggable(mut self, payload: impl Fn() -> DragPayload + 'static) -> Self {
+        self.title_drag = Some(Callback::new(move |()| payload()));
+        self
+    }
+
+    /// Files dropped on the title go to `action`, as Finder's proxy icon takes a drop into the window's folder; the
+    /// icon shows while a drag is over the title.
+    pub fn title_drop_destination(mut self, action: impl Into<Callback<Vec<PathBuf>, ()>>) -> Self {
+        self.title_drop = Some(action.into());
+        self
+    }
+
     /// SwiftUI's `toolbar(removing:)`: without the `SidebarToggle` the left slot holds only `.left` and the navigation items, as Finder's bar.
     pub fn toolbar_removing(mut self, kind: ToolbarDefaultItemKind) -> Self {
         match kind {
@@ -249,6 +269,10 @@ impl Component for Titlebar {
     fn render(&self) -> impl IntoElement {
         let title_area = use_state(Area::default);
         let mut title_hovered = use_state(|| false);
+        let proxy_drag = use_drag_source();
+        let mut drop_area = use_state(Area::default);
+        let mut title_targeted = use_state(|| false);
+        let title_dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
         let controls =
             try_consume_root_context::<WindowControls>().filter(|_| self.preview.is_none());
         let close_only = self.close_only
@@ -533,14 +557,24 @@ impl Component for Titlebar {
             title_label.into_element()
         };
         let title_label = match &self.title_icon {
-            Some(icon) => rect()
-                .direction(Direction::Horizontal)
-                .cross_align(Alignment::Center)
-                .spacing(ctdesign::SPACE_1)
-                .on_hover(move |hovered| title_hovered.set_if_modified(hovered))
-                .maybe_child((*title_hovered.read()).then(|| icon.clone()))
-                .child(title_label)
-                .into_element(),
+            Some(icon) => {
+                let proxy = rect().child(icon.clone());
+                let proxy = match self.title_drag.clone() {
+                    // The icon's press starts the drag, not the title bar's window move.
+                    Some(payload) => proxy_drag
+                        .attach(proxy, move || payload.call(()))
+                        .on_mouse_down(|event: Event<MouseEventData>| event.stop_propagation()),
+                    None => proxy,
+                };
+                rect()
+                    .direction(Direction::Horizontal)
+                    .cross_align(Alignment::Center)
+                    .spacing(ctdesign::SPACE_1)
+                    .on_hover(move |hovered| title_hovered.set_if_modified(hovered))
+                    .maybe_child((*title_hovered.read()).then_some(proxy))
+                    .child(title_label)
+                    .into_element()
+            }
             None => title_label,
         };
         let title_label = match &self.title_menu {
@@ -561,6 +595,39 @@ impl Component for Titlebar {
                     })
                     .child(title_label)
                     .context_menu(items.clone(), on_activate.clone())
+                    .into_element()
+            }
+            None => title_label,
+        };
+        let title_label = match self.title_drop.clone() {
+            Some(action) => {
+                let (taken, left) = (title_dropped.clone(), title_dropped);
+                rect()
+                    .on_sized(move |event: Event<SizedEventData>| {
+                        drop_area.set_if_modified(event.area)
+                    })
+                    .on_global_file_hover(move |event: Event<FileEventData>| {
+                        let at = (event.cursor.x as f32, event.cursor.y as f32);
+                        let over = drop_area.peek().contains(at.into());
+                        title_targeted.set_if_modified(over);
+                        if over {
+                            title_hovered.set_if_modified(true);
+                        }
+                    })
+                    .on_file_drop(move |event: Event<FileEventData>| {
+                        if *title_targeted.peek() {
+                            event.stop_propagation();
+                            taken.borrow_mut().extend(event.file_paths.iter().cloned());
+                        }
+                    })
+                    .on_global_file_hover_cancelled(move |_| {
+                        title_targeted.set_if_modified(false);
+                        let paths = std::mem::take(&mut *left.borrow_mut());
+                        if !paths.is_empty() {
+                            action.call(paths);
+                        }
+                    })
+                    .child(title_label)
                     .into_element()
             }
             None => title_label,
@@ -2891,5 +2958,64 @@ mod tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod title_drop_tests {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+
+    use freya_core::integration::{FileEventName, PlatformEvent};
+    use freya_testing::TestingRunner;
+    use torin::prelude::{CursorPoint, Size2D};
+
+    use super::*;
+    use crate::platform::WindowOptions;
+
+    thread_local! {
+        static DROPPED: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn bar() -> impl IntoElement {
+        Titlebar::new()
+            .title("Fotos")
+            .title_drop_destination(|paths: Vec<PathBuf>| {
+                DROPPED.with(|kept| kept.borrow_mut().extend(paths))
+            })
+    }
+
+    fn drop_at(x: f64, y: f64) -> Vec<PathBuf> {
+        let (controls, timers) = WindowControls::detached(&WindowOptions::new("Fotos", "fotos"));
+        let (mut window, ()) = TestingRunner::new(
+            bar,
+            Size2D::new(600.0, 120.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+                runner.provide_root_context(move || controls);
+            },
+            1.0,
+        );
+        window.sync_and_update();
+        for (name, paths) in [
+            (FileEventName::FileHover, vec![]),
+            (FileEventName::FileDrop, vec![PathBuf::from("/tmp/a.txt")]),
+            (FileEventName::FileHoverCancelled, vec![]),
+        ] {
+            window.send_event(PlatformEvent::File {
+                name,
+                cursor: CursorPoint::new(x, y),
+                file_paths: paths,
+            });
+            window.sync_and_update();
+        }
+        DROPPED.with(|kept| kept.take())
+    }
+
+    #[test]
+    fn files_dropped_on_the_title_reach_it_and_a_drop_elsewhere_does_not() {
+        // The plain bar's title stands after the traffic lights, 94 points in and 12.5 down.
+        assert_eq!(drop_at(110.0, 20.0), vec![PathBuf::from("/tmp/a.txt")]);
+        assert!(drop_at(20.0, 100.0).is_empty());
     }
 }

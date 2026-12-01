@@ -10,6 +10,7 @@ use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 use crate::animation::use_animated;
 use crate::context_menu::context_menu;
 use crate::controls::dimmed;
+use crate::drag::{DragPayload, use_drag_source};
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::menu::MenuItem;
 use crate::menu::measure_face;
@@ -40,6 +41,7 @@ pub struct PathControl {
     primary_action: Option<Callback<usize, ()>>,
     context_menu: Option<ItemMenu>,
     on_drop: Option<DropAction>,
+    dragged: Option<Callback<usize, DragPayload>>,
     style: Theme,
     key: DiffKey,
     overrides: Overrides,
@@ -56,6 +58,7 @@ impl PathControl {
             primary_action: None,
             context_menu: None,
             on_drop: None,
+            dragged: None,
             style: Theme::tengen(),
             key: DiffKey::None,
             overrides: Overrides::default(),
@@ -110,6 +113,13 @@ impl PathControl {
 
     /// SwiftUI's `.dropDestination`: files dropped on an item go to `action` with its index; the item under a drag
     /// shows selected, as Finder's path bar takes a drop on a folder.
+    /// SwiftUI's `.draggable`: a part drags out what `payload` gives for its index, as Finder drags a folder out of its
+    /// path bar.
+    pub fn draggable(mut self, payload: impl Fn(usize) -> DragPayload + 'static) -> Self {
+        self.dragged = Some(Callback::new(payload));
+        self
+    }
+
     pub fn drop_destination(mut self, action: impl Into<DropAction>) -> Self {
         self.on_drop = Some(action.into());
         self
@@ -163,6 +173,7 @@ impl Component for PathControl {
                 primary_action: self.primary_action.clone(),
                 context_menu: self.context_menu.clone(),
                 on_drop: self.on_drop.clone(),
+                dragged: self.dragged.clone(),
                 theme: self.style.clone(),
             }
             .into_element()
@@ -252,6 +263,7 @@ struct Crumb {
     primary_action: Option<Callback<usize, ()>>,
     context_menu: Option<ItemMenu>,
     on_drop: Option<DropAction>,
+    dragged: Option<Callback<usize, DragPayload>>,
     theme: Theme,
 }
 
@@ -266,6 +278,7 @@ impl Component for Crumb {
         let dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
         // Each change of the hovered segment counts, so a pending spring knows the drag moved on.
         let springs = use_hook(|| Rc::new(Cell::new(0u64)));
+        let drag = use_drag_source();
         let cut = self.fitted < self.natural;
         // Under the pointer or a drag a cut item opens to its whole name and pushes the items after it, as Finder's.
         let opened = use_animated(
@@ -295,8 +308,11 @@ impl Component for Crumb {
         } else {
             paints.fill(&style.label)
         };
-        rect()
-            .a11y_role(AccessibilityRole::Link)
+        let part = match self.dragged.clone() {
+            Some(payload) => drag.attach(rect(), move || payload.call(index)),
+            None => rect(),
+        };
+        part.a11y_role(AccessibilityRole::Link)
             .a11y_alt(self.name.clone())
             .width(Size::px(width))
             .height(Size::fill())
