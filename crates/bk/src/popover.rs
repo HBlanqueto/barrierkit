@@ -47,8 +47,11 @@ impl Popover {
             anchor: PopupAnchor::Bottom,
             gravity: PopupGravity::Bottom,
             size: (size.0.ceil() as u32, (size.1 + arrow).ceil() as u32),
+            // As NSPopover: above when there is no room below, else slid onto the screen.
             constraint_adjustment: PopupConstraintAdjustment {
+                flip_y: true,
                 slide_x: true,
+                slide_y: true,
                 ..PopupConstraintAdjustment::default()
             },
             grab: true,
