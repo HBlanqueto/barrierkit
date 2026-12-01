@@ -399,6 +399,29 @@ pub fn type_select_prefix(typed: &mut (String, Instant), letters: &str) -> Optio
     Some(typed.0.clone())
 }
 
+/// The item Tab (⇧Tab with `back`) picks after `current`: the next (previous) name alphabetically, ignoring case,
+/// whatever the order shown, as Finder's; the first (last) name when nothing is chosen.
+pub fn tab_select<'a>(
+    names: impl Iterator<Item = &'a str>,
+    current: Option<usize>,
+    back: bool,
+) -> Option<usize> {
+    let mut by_name: Vec<(String, usize)> = names
+        .enumerate()
+        .map(|(index, name)| (name.to_lowercase(), index))
+        .collect();
+    by_name.sort();
+    let last = by_name.len().checked_sub(1)?;
+    let place = current.and_then(|current| by_name.iter().position(|(_, index)| *index == current));
+    let step = match (place, back) {
+        (None, false) => 0,
+        (None, true) => last,
+        (Some(place), false) => (place + 1).min(last),
+        (Some(place), true) => place.saturating_sub(1),
+    };
+    Some(by_name[step].1)
+}
+
 pub fn type_select<'a>(names: impl Iterator<Item = &'a str> + Clone, typed: &str) -> Option<usize> {
     let typed = typed.to_lowercase();
     names
@@ -1337,6 +1360,12 @@ impl Component for CollectionView {
                         typed.set(state);
                         found.map(|next| (vec![next], next))
                     }
+                    Key::Named(NamedKey::Tab) => tab_select(
+                        names.iter().map(|name| &**name),
+                        current.last().copied(),
+                        event.modifiers.contains(Modifiers::SHIFT),
+                    )
+                    .map(|next| (vec![next], next)),
                     _ => None,
                 };
                 if let Some((chosen, at)) = next {
@@ -1907,6 +1936,15 @@ mod tests {
     #[test]
     fn type_select_takes_the_first_prefix_match_or_the_next_name() {
         let names = ["Aplicaciones", "Descargas", "Documentos", "Música"];
+        assert_eq!(
+            tab_select(["c", "A", "b"].into_iter(), Some(1), false),
+            Some(2)
+        );
+        assert_eq!(
+            tab_select(["c", "A", "b"].into_iter(), Some(1), true),
+            Some(1)
+        );
+        assert_eq!(tab_select(["c", "A", "b"].into_iter(), None, true), Some(0));
         assert_eq!(type_select(names.iter().copied(), "do"), Some(2));
         assert_eq!(type_select(names.iter().copied(), "D"), Some(1));
         assert_eq!(type_select(names.iter().copied(), "e"), Some(3));

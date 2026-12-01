@@ -609,7 +609,9 @@ CollectionView::new("Documents")
    End, Page Up and Page Down scroll and leave the selection.
    Typed letters select the first name that starts with them, or the name
    that follows them alphabetically (`type_select`); a pause of
-   `COLLECTION.type_select_ms` (1000) starts over.
+   `COLLECTION.type_select_ms` (1000) starts over. Tab and ⇧Tab select the
+   next or previous name alphabetically, whatever the order shown
+   (`tab_select`); `Table` does the same with its first column.
 4. A name takes `COLLECTION.label_lines` (2) lines of `CALLOUT`, centered
    under the icon, as Finder lays it out (`name_lines`): the first line ends
    at the last space or after the last hyphen that fits (UAX #14 break

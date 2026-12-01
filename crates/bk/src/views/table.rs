@@ -29,7 +29,8 @@ use crate::styles::{
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{
-    DropDestination, FieldEditor, scroll_by_key, select, type_select, type_select_prefix,
+    DropDestination, FieldEditor, scroll_by_key, select, tab_select, type_select,
+    type_select_prefix,
 };
 use crate::views::split::InitialFocus;
 use ragnarok::CursorPoint;
@@ -1410,6 +1411,17 @@ impl Component for Table {
                                 let all = held.contains(Modifiers::ALT);
                                 disclose(&disclosed, right, || toggle.call((offset + only, all)));
                             }
+                        }
+                    }
+                    // Tab and ⇧Tab pick the next or previous row by name, whatever the sort, as Finder's.
+                    Key::Named(NamedKey::Tab) if !command => {
+                        let names = names
+                            .iter()
+                            .map(|row| row.first().map_or("", String::as_str));
+                        let back = held.contains(Modifiers::SHIFT);
+                        if let Some(next) = tab_select(names, selected.last().copied(), back) {
+                            event.stop_propagation();
+                            choose(next, false);
                         }
                     }
                     Key::Character(letters) if !command && !held.contains(Modifiers::ALT) => {
