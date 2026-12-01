@@ -269,7 +269,8 @@ The inspector (Finder's preview pane) is the same family of glass over the conte
 | Mix | About 36 % of the blurred content; the rest a gray of about 42 | measured | FC §2 |
 | Saturation | About 1.4 times a plain mix | measured | FC §2 |
 | Over empty content | 38–39 active, 37 inactive (content 30) | measured | FC §2 |
-| Inactive window | Opaque: (37, 38, 42) | measured | FP "Colours (Dark)" |
+| Inactive window | Opaque: (37, 38, 42) in Dark; in Light the sidebar's 242 (`MATERIAL_INSPECTOR_INACTIVE_LIGHT`), since the Dark one equals the sidebar's 37 | measured (Dark); Light not measured | FP "Colours (Dark)"; sidebar-probe INFORME §6 |
+| Reduce Transparency | A constant solid, the sidebar's: 247 in Light, 20 in Dark (`MATERIAL_INSPECTOR_REDUCED_*`) | inferred: the pane is of the sidebar's family and the sidebar's solid was measured with `-reduceTransparency YES` | sidebar-probe INFORME §6 |
 | Light appearance | — | missing | FC §5 "Proposal" 5 |
 
 Token: `SIDEBAR` (`size.sidebar-w` 220, `rim-width` 1), `SIDEBAR_DARK` (`sidebar-bg` #262626 = 38), `WALLPAPER_TINTING_SIDEBAR` (1.8) and `_LIFT` (0.5, BK's own tint model), `MATERIAL_SIDEBAR_*` (the `NSVisualEffectView` sidebar material, σ 27.6: not what Finder draws, MAT §13), `GLASS` (`components.window.sidebar.glass`, BK's Skia model), `DURATION_BASE` (250) with `ease_in_ease_out` for hide and show, `DURATION_OUTLINE_EXPAND_MS` (200). None for variant 18 in ctdesign, the measured wallpaper k and neutral, and the inspector material. Added for the compositor: `GLASS_SIDEBAR_TINT_K_DARK` and `_TINT_NEUTRAL_DARK`, and the inspector's inactive fill as `GLASS_INSPECTOR_INACTIVE_DARK`; its blur, saturation and tint are `MATERIAL_INSPECTOR_*`.

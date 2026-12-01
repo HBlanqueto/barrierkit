@@ -1,7 +1,7 @@
 use crate::{
-    GlassLens, GlassLook, GlassRim, GlassScale, GlassSet, LIQUID_GLASS_UNION, RIM_ANGLE_BIN,
-    RIM_BINS, RIM_COARSE_STEP, RIM_FINE_BINS, RIM_FINE_STEP, RIM_REFERENCE, RIM_SHADOW_FROM,
-    RIM_START,
+    GLASS_TOOLGROUP_RIM_ANGLE_POWER, GLASS_TOOLGROUP_RIM_DARK, GlassLens, GlassLook, GlassRim,
+    GlassScale, GlassSet, LIQUID_GLASS_UNION, RIM_ANGLE_BIN, RIM_BINS, RIM_COARSE_STEP,
+    RIM_FINE_BINS, RIM_FINE_STEP, RIM_REFERENCE, RIM_SHADOW_FROM, RIM_START,
 };
 
 // A deep-blur share this small is the rounding of the rule's zero, at 64 pt: no blur, so the glass is small.
@@ -71,6 +71,31 @@ impl GlassLook {
 }
 
 impl GlassRim {
+    /// The rim of a toolbar capsule in a key window, Dark, as a table: `GLASS_TOOLGROUP_RIM_DARK` on its first rows inside,
+    /// weighted by sin(angle)^`GLASS_TOOLGROUP_RIM_ANGLE_POWER` from the side; nothing outside, where the outline token is.
+    pub fn toolbar_group_dark() -> Self {
+        let angle_1 = std::array::from_fn(|bin| {
+            let from_side = (bin as f32 + 0.5) * RIM_ANGLE_BIN;
+            from_side
+                .to_radians()
+                .sin()
+                .powf(GLASS_TOOLGROUP_RIM_ANGLE_POWER)
+        });
+        let distance_1 = std::array::from_fn(|bin| {
+            let depth = -rim_center(bin);
+            match depth.ceil() as usize {
+                row @ 1..=3 if depth > 0.0 => GLASS_TOOLGROUP_RIM_DARK[row - 1] * 255.0,
+                _ => 0.0,
+            }
+        });
+        Self {
+            angle_1,
+            angle_2: [0.0; 12],
+            distance_1,
+            distance_2: [0.0; RIM_BINS],
+        }
+    }
+
     /// The table for a shape whose shorter side is `shorter` points: its shadow weakens by the shadow-opacity rule; clear, whose rule is 0, has none.
     pub fn adapted(&self, scale: &GlassScale, shorter: f32) -> Self {
         let reference = rule(scale.shadow_opacity, RIM_REFERENCE);
@@ -234,6 +259,20 @@ mod tests {
         let half = rim.levels(26.0, 90.0);
         assert!((half - edge / 2.0).abs() < 1e-4, "{edge} {half}");
         assert_eq!(rim.levels(27.0, 90.0), 0.0);
+    }
+
+    #[test]
+    fn the_toolbar_rim_lights_its_top_rows_and_not_its_ends_or_outside() {
+        let rim = GlassRim::toolbar_group_dark();
+        let top = rim.levels(-0.5, 90.0);
+        assert!(
+            (top - GLASS_TOOLGROUP_RIM_DARK[0] * 255.0).abs() < 1.0,
+            "{top}"
+        );
+        assert!((rim.levels(-1.5, 90.0) - GLASS_TOOLGROUP_RIM_DARK[1] * 255.0).abs() < 1.0);
+        assert!(rim.levels(-0.5, 0.0) < 0.1);
+        assert_eq!(rim.levels(1.0, 90.0), 0.0);
+        assert_eq!(rim.levels(-4.0, 90.0), 0.0);
     }
 
     #[test]

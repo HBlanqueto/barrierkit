@@ -486,6 +486,9 @@ MATERIAL_INSPECTOR_BLUR f32 components.material-inspector.blur
 MATERIAL_INSPECTOR_SATURATION f32 components.material-inspector.saturation
 MATERIAL_INSPECTOR_TINT_LIGHT Rgba components.material-inspector.tint-light
 MATERIAL_INSPECTOR_TINT_DARK Rgba components.material-inspector.tint-dark
+MATERIAL_INSPECTOR_INACTIVE_LIGHT Rgba components.material-inspector.inactive-light
+MATERIAL_INSPECTOR_REDUCED_LIGHT Rgba components.material-inspector.reduced-light
+MATERIAL_INSPECTOR_REDUCED_DARK Rgba components.material-inspector.reduced-dark
 LIQUID_GLASS_REGULAR_LIGHT GlassSet components.liquid-glass.regular.light
 LIQUID_GLASS_REGULAR_DARK GlassSet components.liquid-glass.regular.dark
 LIQUID_GLASS_CLEAR_LIGHT GlassSet components.liquid-glass.clear.light

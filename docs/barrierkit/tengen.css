@@ -1664,6 +1664,9 @@
   --bk-material-inspector-saturation: 1.4;
   --bk-material-inspector-tint-light: #edededa3;
   --bk-material-inspector-tint-dark: #2a2a2aa3;
+  --bk-material-inspector-inactive-light: #f2f2f2;
+  --bk-material-inspector-reduced-light: #f7f7f7;
+  --bk-material-inspector-reduced-dark: #141414;
   --bk-liquid-glass-lens-scale: 0.831;
   --bk-liquid-glass-lens-decay: 3.462;
   --bk-liquid-glass-blur-cap: 28;

@@ -1048,7 +1048,10 @@
       "blur": 9,
       "saturation": 1.4,
       "tint-light": "#edededa3",
-      "tint-dark": "#2a2a2aa3"
+      "tint-dark": "#2a2a2aa3",
+      "inactive-light": "#f2f2f2",
+      "reduced-light": "#f7f7f7",
+      "reduced-dark": "#141414"
     },
     "liquid-glass": {
       "lens": {
