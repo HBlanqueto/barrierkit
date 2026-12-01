@@ -545,7 +545,7 @@ RadioGroup::new("Size", size).option("Small").option("Large")
 
 | Item | Module | Build |
 |---|---|---|
-| `Slider` | `controls` | `Slider::new(label, State<f32>)`, `Slider::stepped(label, steps, State<f32>)` (at least 2 steps), `.range(lo..=hi)`, `.labels(&[..])`, `.number_of_tick_marks(n)`, `.continuous(bool)`, `.disabled(bool)`, `.tint(Tint)`, `.style(\|s\| ..)` |
+| `Slider` | `controls` | `Slider::new(label, State<f32>)`, `Slider::stepped(label, steps, State<f32>)` (at least 2 steps), `.range(lo..=hi)`, `.labels(&[..])`, `.number_of_tick_marks(n)`, `.minimum_value_label(image)`, `.maximum_value_label(image)`, `.continuous(bool)`, `.disabled(bool)`, `.tint(Tint)`, `.style(\|s\| ..)` |
 | `CircularSlider` | `controls` | `CircularSlider::new(label, State<f32>)` (0 to 1, once around from the top), `.disabled(bool)`, `.style(\|s\| ..)` |
 | `LevelSlider` | `level` | `LevelSlider::new(label, State<f32>)` (0 to 1), `.disabled(bool)`, `.tint(Tint)`, `.style(\|s\| ..)` |
 
@@ -554,7 +554,10 @@ RadioGroup::new("Size", size).option("Small").option("Large")
   and stays where you drop it. `.number_of_tick_marks(n)` spreads `n` ticks evenly and
   `.labels(&[..])` puts captions under the track (literals, `tr!` results or `String`s; the
   slider copies them); neither snaps the knob, as `NSSlider` with
-  `allowsTickMarkValuesOnly` off. ← ↓ and → ↑ move 5% of the range (`SLIDER_KEY_STEP`).
+  `allowsTickMarkValuesOnly` off. A track with tick marks has no fill, as AppKit
+  draws it. `.minimum_value_label(image)` and `.maximum_value_label(image)`
+  put an image at each end of the track, `label_gap` from it, as SwiftUI's
+  `minimumValueLabel` and Finder's small and large icon beside its size slider. ← ↓ and → ↑ move 5% of the range (`SLIDER_KEY_STEP`).
 - `Slider::stepped` is for a choice among a few options. Its value is the step, from 0 to
   `steps - 1`, with a tick under each step and an optional caption per step. A click or drag
   snaps to the nearest step; the arrows move one step. Fewer captions than steps sit at the

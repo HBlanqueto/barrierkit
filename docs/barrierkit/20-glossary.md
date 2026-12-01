@@ -962,6 +962,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctdesign::SPACE_1`, `SPACE_2`, `SPACE_3`, `SPACE_4` | constant | — | — | — | Spacing steps: 4, 8, 12, 16 | [4](04-appearance-and-tokens.md#spacing) |
 | `ctdesign::HAIRLINE` | constant | — | — | — | Separator width, 1 px | [4](04-appearance-and-tokens.md#spacing) |
 | `ctdesign::LARGE_TITLE`, `TITLE`, `TITLE_2`, `TITLE_3`, `HEADLINE`, `SUBHEADLINE`, `BODY`, `CALLOUT`, `FOOTNOTE`, `CAPTION`, `CAPTION_2` | constant | `Font.TextStyle` | `NSFont.TextStyle` | `UIFont.TextStyle` | Type styles named after SwiftUI's | [4](04-appearance-and-tokens.md#type) |
+| `ctdesign::UTILITY_TITLE`, `TITLEBAR_UTILITY_HEIGHT` | constant | — | — | — | A utility panel's kit-drawn title font (11 pt) and bar height (22) | [8](08-windows.md#utility-windows) |
 | `ctdesign::TOOLBAR_TITLE`, `ABOUT_NAME` | constant | — | — | — | The window title of a unified toolbar and the app name of `AboutView` | [4](04-appearance-and-tokens.md#type) |
 | `ctdesign::MONO` | constant | `Font.monospaced()` | `NSFont.monospacedSystemFont(ofSize:weight:)` | `UIFont.monospacedSystemFont(ofSize:weight:)` | Monospaced body text, Geist Mono | [4](04-appearance-and-tokens.md#type) |
 | `ctdesign::SANS_FAMILIES`, `TEXT_LINE_HEIGHT` | constant | — | — | — | Sans-serif fallback list; line-height factor for measuring text | [4](04-appearance-and-tokens.md#type) |
@@ -1122,7 +1123,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `controls::Slider` | struct | `Slider` | `NSSlider` | `UISlider` | Free slider: a continuous value the knob follows to any point of the track, with optional marks and captions | [5](05-controls.md#sliders) |
 | `controls::Slider::stepped` | method | `Slider(value:in:step:)` | `NSSlider.allowsTickMarkValuesOnly` | — | The slider that stops only at a step, with a tick and a caption per step | [5](05-controls.md#sliders) |
 | `controls::Slider::range` | method | `Slider(value:in:)` | `NSSlider.minValue`, `maxValue` | `UISlider.minimumValue`, `UISlider.maximumValue` | The values the free knob covers; 0 to 1 by default | [5](05-controls.md#sliders) |
-| `controls::Slider::number_of_tick_marks` | method | — | `NSSlider.numberOfTickMarks` | — | Ticks spread evenly; they never snap the knob | [5](05-controls.md#sliders) |
+| `controls::Slider::number_of_tick_marks` | method | — | `NSSlider.numberOfTickMarks` | — | Ticks spread evenly; they never snap the knob; a track with ticks has no fill | [5](05-controls.md#sliders) |
+| `controls::Slider::minimum_value_label`, `maximum_value_label` | method | `Slider(minimumValueLabel:maximumValueLabel:)` | — | — | An image at each end of the track | [5](05-controls.md#sliders) |
 | `controls::Slider::continuous` | method | ≈ `Slider(onEditingChanged:)` | `NSSlider.isContinuous` | `UISlider.isContinuous` | With `false`, the bound `State` changes once, when the knob is released | [5](05-controls.md#sliders) |
 | `level::LevelSlider` | struct | `Slider` | `NSSlider` | `UISlider` | Continuous 0–1 slider, regular or fat with a symbol | [5](05-controls.md#sliders) |
 | `progress::ProgressView` | struct | `ProgressView` | `NSProgressIndicator` | `UIProgressView` | Determinate or indeterminate progress bar | [5](05-controls.md#progress) |
@@ -1453,6 +1455,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::toolbar::ToolbarSpacer` | struct | `ToolbarSpacer` (`SpacerSizing` as `fixed()` and `flexible()`) | `NSToolbarItem.Identifier.space`, `.flexibleSpace` | `UIBarButtonItem.SystemItem.fixedSpace`, `.flexibleSpace` | A gap of one padding or the split between the navigation side and the trailing side | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarContent` | enum | `ToolbarContent` | — | — | What `Titlebar::toolbar` accepts: an item or a spacer | [9](09-titlebars.md#toolbar-items) |
 | `traffic::TrafficLights` | struct | — | `≈ NSWindow.standardWindowButton(_:)` | — | Close, minimize and zoom buttons | [9](09-titlebars.md#traffic-lights) |
+| `traffic::TrafficLights::utility` | method | — | `NSWindow.StyleMask.utilityWindow` | — | The close button alone, as a utility panel's | [8](08-windows.md#utility-windows) |
 | `traffic::TrafficLights::fullscreen` | method | — | `≈ NSWindow.styleMask.fullScreen` | — | Minimize disabled and the exit glyph on zoom, for a full-screen window | [9](09-titlebars.md#traffic-lights) |
 | `traffic::TrafficLights::for_window` | fn | — | `≈ NSWindow.standardWindowButton(_:)` | — | Traffic lights wired to the window and user settings | [9](09-titlebars.md#traffic-lights) |
 | `titlebar::use_window_drag` | fn | — | `≈ NSWindow.performDrag(with:)` | — | Press handler that moves the window or runs the double-click action | [9](09-titlebars.md#traffic-lights) |

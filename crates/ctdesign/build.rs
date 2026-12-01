@@ -16,6 +16,7 @@ const THEMES: [(&str, &str); 3] = [
 
 const CONSTANTS: &str = r"
 TITLEBAR_CLIENT_HEIGHT u32 size.titlebar-h
+TITLEBAR_UTILITY_HEIGHT u32 size.titlebar-utility-h
 PANEL_GLOW_DEPTH f32 size.panel-glow-depth
 FRAME_LINE_WIDTH f32 size.frame-line-width
 TITLEBAR_DOUBLE_CLICK DoubleClick components.window.titlebar.double-click
@@ -284,6 +285,7 @@ CALLOUT Font font.styles.callout
 CAPTION Font font.styles.caption
 TITLE_3 Font font.styles.title-3
 TOOLBAR_TITLE Font font.styles.toolbar-title
+UTILITY_TITLE Font font.styles.utility-title
 TOOLBAR_TITLE_SUBTITLED Font font.styles.toolbar-title-subtitled
 ABOUT_NAME Font font.styles.about-name
 SUBHEADLINE Font font.styles.subheadline

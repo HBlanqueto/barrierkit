@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
-use torin::prelude::Gaps;
+use torin::prelude::{Gaps, Position, Size};
 
 use crate::app::commands::{
     ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, CYCLE_THROUGH_WINDOWS, Commands, Layout,
@@ -496,8 +496,14 @@ fn window_root(options: &WindowOptions, content: AppComponent) -> Element {
             },
         ))
         .maybe_child(
-            (options.window_style == WindowStyle::TitleBar)
-                .then(|| Titlebar::new().title(options.title.clone())),
+            // The bar shows the window's own title, which the content may change (`WindowControls::set_title`); it lies
+            // over the content, which `safe_area_top` moves below it.
+            (options.window_style == WindowStyle::TitleBar).then(|| {
+                rect()
+                    .position(Position::new_absolute().top(0.0).left(0.0))
+                    .width(Size::fill())
+                    .child(Titlebar::new())
+            }),
         )
         .child(
             rect()
@@ -514,8 +520,12 @@ fn safe_area_top(options: &WindowOptions) -> f32 {
     let bare = options.window_style == WindowStyle::HiddenTitleBar
         && *controls.titlebar_height.read() == 0.0
         && controls.sidebar_span.read().1 == 0.0;
+    // Where the kit draws a titled window's bar (Linux without server decorations), it lies over the content.
+    let kit_bar = options.window_style == WindowStyle::TitleBar && controls.kit_framed;
     if bare {
         ctdesign::TITLEBAR.thickness as f32
+    } else if kit_bar {
+        *controls.titlebar_height.read()
     } else {
         0.0
     }

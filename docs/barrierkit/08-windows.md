@@ -369,6 +369,11 @@ background: `content` draws its own `Titlebar` if it wants one.
    the keyboard, its parent stays active. Without version 3 it behaves like a
    normal window.
 5. A `Titlebar` inside it switches to `close_only`: a panel does not minimize.
+   Where the kit draws the bar (Linux without server decorations), it is
+   AppKit's utility bar: `TITLEBAR_UTILITY_HEIGHT` (22) tall, the close button
+   alone (`TrafficLights::utility`) and the title in `UTILITY_TITLE`, secondary
+   ink, as Finder's View Options. A titled window's kit bar lies over the
+   content, which starts below it.
 6. On Linux, Esc closes it when no text field is focused, and menu shortcuts
    pressed in it go to its parent's menu, as in an `NSPanel`.
 7. Closing it removes only the panel; the app keeps running.

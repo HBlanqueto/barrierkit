@@ -374,6 +374,14 @@ impl Component for Titlebar {
             .as_ref()
             .is_some_and(WindowControls::titlebar_overlaid);
         let style: TitlebarStyle = resolve(&self.style);
+        // A utility panel's bar is AppKit's short one (Finder's View Options and Get Info).
+        let style = match panel {
+            true => TitlebarStyle {
+                close_only_height: ctdesign::TITLEBAR_UTILITY_HEIGHT as f32,
+                ..style
+            },
+            false => style,
+        };
         let toolbars = use_app_storage("toolbars", BTreeMap::<String, ToolbarConfig>::new());
         let mut host_slot = use_hook(|| {
             try_consume_root_context::<State<Option<ToolbarHost>>>()
@@ -453,7 +461,11 @@ impl Component for Titlebar {
         } else {
             &style.title
         };
-        let title_color = paints.color(title_ink.resolve(state));
+        // A utility panel's small title is secondary ink, as AppKit draws it.
+        let title_color = match panel {
+            true => paints.color(&ShapeStyle::Role(Role::SecondaryLabel)),
+            false => paints.color(title_ink.resolve(state)),
+        };
         let lights_shown = controls
             .as_ref()
             .is_none_or(WindowControls::traffic_lights_shown);
@@ -467,6 +479,7 @@ impl Component for Titlebar {
             Some(
                 TrafficLights::for_window(status.activated, fixed)
                     .close_only(close_only || preference)
+                    .utility(panel)
                     .into_element(),
             )
         };
@@ -506,7 +519,9 @@ impl Component for Titlebar {
         };
         latest.set(Some(overflow));
         let slots = self.toolbar_slots(&toolbar, &style, overflow);
-        let title_font = if unified {
+        let title_font = if panel {
+            ctdesign::UTILITY_TITLE
+        } else if unified {
             style.sidebar_title_font
         } else {
             style.title_font

@@ -19,6 +19,7 @@ use crate::styles::{
     Axis, Edge, LayoutDirection, Painted, Paints, Shape, ShapeStyle, SliderStyle, StateValue,
     Theme, resolve,
 };
+use crate::symbol::Image;
 
 #[derive(PartialEq)]
 pub struct Slider {
@@ -28,6 +29,7 @@ pub struct Slider {
     value: State<f32>,
     labels: Vec<Cow<'static, str>>,
     tick_marks: Option<usize>,
+    value_labels: (Option<Image>, Option<Image>),
     disabled: bool,
     continuous: bool,
     probe: Option<&'static str>,
@@ -45,6 +47,7 @@ impl Slider {
             value,
             labels: Vec::new(),
             tick_marks: None,
+            value_labels: (None, None),
             disabled: false,
             continuous: true,
             probe: None,
@@ -94,6 +97,18 @@ impl Slider {
     /// knob. Without it, a stepped slider has one mark per step and a free one has none.
     pub fn number_of_tick_marks(mut self, count: usize) -> Self {
         self.tick_marks = Some(count);
+        self
+    }
+
+    /// SwiftUI's `minimumValueLabel`: an image before the track, as Finder's small icon beside its size slider.
+    pub fn minimum_value_label(mut self, image: Image) -> Self {
+        self.value_labels.0 = Some(image);
+        self
+    }
+
+    /// SwiftUI's `maximumValueLabel`: an image after the track.
+    pub fn maximum_value_label(mut self, image: Image) -> Self {
+        self.value_labels.1 = Some(image);
         self
     }
 
@@ -353,12 +368,23 @@ impl Component for Slider {
         } else {
             (length, knob_thickness)
         };
+        // AppKit fills no part of a track with tick marks, as Finder's View Options sliders.
         let band = rect()
             .width(Size::px(band_width))
             .height(Size::px(band_height))
             .children(ticks)
-            .child(track_rect.child(fill_rect))
+            .child(track_rect.maybe_child((marks == 0).then_some(fill_rect)))
             .child(knob_rect);
+        let band = match self.value_labels.clone() {
+            (None, None) => band,
+            (minimum, maximum) => rect()
+                .direction(Direction::Horizontal)
+                .cross_align(Alignment::Center)
+                .spacing(style.label_gap)
+                .maybe_child(minimum)
+                .child(band)
+                .maybe_child(maximum),
+        };
 
         let shown = steps.unwrap_or(self.labels.len());
         let labels_row = label_edge.map(|_| {

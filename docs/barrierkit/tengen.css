@@ -11,6 +11,7 @@
   --bk-size-control-md: 24;
   --bk-size-titlebar-h: 40;
   --bk-size-titlebar-ssd-h: 32;
+  --bk-size-titlebar-utility-h: 22;
   --bk-size-sidebar-w: 220;
   --bk-size-toolgroup-h: 38;
   --bk-size-panel-glow-depth: 6;
@@ -84,6 +85,10 @@
   --bk-font-styles-toolbar-title-size: 15;
   --bk-font-styles-toolbar-title-line-height: 16;
   --bk-font-styles-toolbar-title-weight: 600;
+  --bk-font-styles-utility-title-family: sans;
+  --bk-font-styles-utility-title-size: 11;
+  --bk-font-styles-utility-title-line-height: 14;
+  --bk-font-styles-utility-title-weight: 400;
   --bk-font-styles-toolbar-title-subtitled-family: sans;
   --bk-font-styles-toolbar-title-subtitled-size: 13;
   --bk-font-styles-toolbar-title-subtitled-line-height: 16;

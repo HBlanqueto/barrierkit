@@ -21,6 +21,7 @@ pub struct TrafficLights {
     fixed_width: bool,
     fullscreen: bool,
     close_only: bool,
+    utility: bool,
     style: Theme,
     on_action: Option<Callback<(ButtonKind, bool), ()>>,
     probe: Option<&'static str>,
@@ -42,6 +43,7 @@ impl TrafficLights {
             fixed_width: false,
             fullscreen: false,
             close_only: false,
+            utility: false,
             style: Theme::tengen(),
             on_action: None,
             probe: None,
@@ -71,6 +73,12 @@ impl TrafficLights {
 
     pub fn fullscreen(mut self, fullscreen: bool) -> Self {
         self.fullscreen = fullscreen;
+        self
+    }
+
+    /// AppKit's utility window: the close button alone, as Finder's View Options and Get Info panels.
+    pub fn utility(mut self, utility: bool) -> Self {
+        self.utility = utility;
         self
     }
 
@@ -182,11 +190,13 @@ impl Component for TrafficLights {
         let plus = fixed_width || zoom_instead;
         let diameter = style.diameter;
 
+        let utility = self.utility;
         let lights = TITLEBAR
             .buttons
             .order
             .iter()
             .enumerate()
+            .filter(|(_, button)| !utility || button.kind == ButtonKind::Close)
             .map(|(index, button)| {
                 let kind = button.kind;
                 let admitted = if close_only {
