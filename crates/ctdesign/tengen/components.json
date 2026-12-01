@@ -1642,6 +1642,7 @@
         "expanded-height": 30,
         "expanded-inset": 4,
         "separator": "toolgroup-separator",
+        "navigation-separator": "toolgroup-navigation-separator",
         "rim": "toolgroup-rim"
       }
     },

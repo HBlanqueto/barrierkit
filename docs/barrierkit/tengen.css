@@ -3275,6 +3275,7 @@
   --bk-window-toolgroup-expanded-height: 30;
   --bk-window-toolgroup-expanded-inset: 4;
   --bk-window-toolgroup-separator: var(--bk-toolgroup-separator);
+  --bk-window-toolgroup-navigation-separator: var(--bk-toolgroup-navigation-separator);
   --bk-window-toolgroup-rim: var(--bk-toolgroup-rim);
   --bk-settings-window-width: 770;
   --bk-settings-window-height: 848;
@@ -4453,6 +4454,7 @@
   --bk-toolbar-glass-bg-reduced: #ffffff;
   --bk-toolgroup-rim: #0000003d;
   --bk-toolgroup-separator: #00000039;
+  --bk-toolgroup-navigation-separator: #0000001a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -4727,6 +4729,7 @@
     --bk-toolbar-glass-bg-reduced: #333333;
     --bk-toolgroup-rim: #ffffff1a;
     --bk-toolgroup-separator: #ffffff39;
+    --bk-toolgroup-navigation-separator: #ffffff40;
   }
 }
 
@@ -5001,6 +5004,7 @@
   --bk-toolbar-glass-bg-reduced: #333333;
   --bk-toolgroup-rim: #ffffff1a;
   --bk-toolgroup-separator: #ffffff39;
+  --bk-toolgroup-navigation-separator: #ffffff40;
 }
 
 [data-theme="dark-tint"] {
@@ -5274,4 +5278,5 @@
   --bk-toolbar-glass-bg-reduced: #393a3e;
   --bk-toolgroup-rim: #ffffff1a;
   --bk-toolgroup-separator: #ffffff39;
+  --bk-toolgroup-navigation-separator: #ffffff40;
 }

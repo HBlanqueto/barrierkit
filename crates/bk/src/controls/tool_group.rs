@@ -32,6 +32,19 @@ impl ToolGroup {
         self.style = self.style.style(restyle);
         self
     }
+
+    /// SwiftUI's `controlGroupStyle(.navigation)`: back and forward, divided as Finder's pair (white at 25 % in Dark).
+    pub fn navigation(self) -> Self {
+        self.style(|style| ToolGroupStyle {
+            separator: Some(StateValue::new(ShapeStyle::Color(
+                crate::theme::resolved()
+                    .toolgroup
+                    .palette
+                    .navigation_separator,
+            ))),
+            ..style
+        })
+    }
 }
 
 impl ChildrenExt for ToolGroup {

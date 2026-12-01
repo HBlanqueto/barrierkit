@@ -1990,6 +1990,7 @@ pub struct SidebarPalette {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ToolgroupPalette {
     pub separator: Rgba,
+    pub navigation_separator: Rgba,
     pub rim: Rgba,
 }
 

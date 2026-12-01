@@ -391,6 +391,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `controls::Checkbox::style` | method | `.toggleStyle(.checkbox)` on one view | — | — | Changes the style of one checkbox | [Styles](../../crates/bk/src/styles/checkbox.rs) |
 | `controls::SegmentedControl::style` | method | `.pickerStyle(.segmented)` on one view | ≈ `NSSegmentedControl.segmentStyle` | `UISegmentedControl` | Changes the style of one segmented control | [Styles](../../crates/bk/src/styles/segmented_control.rs) |
 | `controls::ToolGroup::style` | method | — | — | — | Changes the style of one tool group | [Styles](../../crates/bk/src/styles/tool_group.rs) |
+| `controls::ToolGroup::navigation` | method | `.controlGroupStyle(.navigation)` | — | — | Back and forward, with Finder's divider between them (`TOOLGROUP_PALETTE.navigation_separator`) | [5](05-controls.md#toolbar-controls) |
 | `controls::TextField::style` | method | `.textFieldStyle(_:)` on one view | ≈ `NSTextField.bezelStyle` | ≈ `UITextField.borderStyle` | Changes the style of one text field | [Styles](../../crates/bk/src/styles/text_field.rs) |
 | `controls::SearchField::style` | method | — | — | — | Changes the style of one search field | [Styles](../../crates/bk/src/styles/text_field.rs) |
 | `controls::SecureField::style` | method | `.textFieldStyle(_:)` on one view | — | — | Changes the style of one password field | [Styles](../../crates/bk/src/styles/text_field.rs) |
