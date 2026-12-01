@@ -55,6 +55,7 @@ pub use main_menu_export::MainMenuAddress;
 pub use popup::{
     PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupHandle, PopupId, PopupSpec, Popups,
 };
+pub(crate) use timer::{OwnedTimers, use_owned_timers};
 pub use timer::{Timer, Timers, WakeHandle};
 
 pub(crate) enum Sent {

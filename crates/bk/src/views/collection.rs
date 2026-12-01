@@ -21,7 +21,7 @@ use crate::drag::{DragPayload, DragPicture, DragTile, StartDrag};
 use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{Interaction, track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
-use crate::platform::{KitSender, Timer, Timers, window_activated};
+use crate::platform::{KitSender, OwnedTimers, Timer, use_owned_timers, window_activated};
 use crate::scroll::{ScrollController, ScrollView, use_scroll_controller};
 use crate::style::text;
 use crate::styles::{
@@ -399,13 +399,13 @@ pub(crate) fn rename_press(mut clock: State<u64>) -> u64 {
 /// Finder's click-to-rename: runs `rename` once the double-click pause passes with no other press, while `still`
 /// holds, as a second press on the sole selection's name.
 pub(crate) fn rename_after_pause(
-    clock: State<u64>,
+    (timers, clock): (OwnedTimers, State<u64>),
     serial: u64,
     still: impl Fn() -> bool + 'static,
     rename: impl Fn() + 'static,
 ) {
     let pause = Duration::from_millis(TITLEBAR_DOUBLE_CLICK.interval_ms as u64);
-    Timers::get().after(pause, move || {
+    timers.after(pause, move || {
         if clock.try_peek().is_some_and(|now| *now == serial) && still() {
             rename();
         }
@@ -1008,6 +1008,7 @@ impl Component for CollectionView {
         let mut drag_start = use_state(|| None::<(CursorPoint, Vec<usize>)>);
         // Each press counts here, so a pending click-to-rename knows when another press, or a drag, came after it.
         let rename_clock = use_state(|| 0u64);
+        let timers = use_owned_timers();
         let mut drop_target = use_state(|| None::<usize>);
         let mut origin = use_state(|| (0.0f32, 0.0f32));
         let dropped = use_hook(|| {
@@ -1018,6 +1019,7 @@ impl Component for CollectionView {
             )))
         });
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
+        let space_hovers = hovers.clone();
         let section_starts: Vec<usize> = self.sections.iter().map(|(start, _)| *start).collect();
         let free = self.free.clone();
         let mut expanded = use_state(HashSet::<usize>::new);
@@ -1169,7 +1171,7 @@ impl Component for CollectionView {
                                 .filter(|_| on_name && sole && !double && held.is_empty())
                             {
                                 rename_after_pause(
-                                    rename_clock,
+                                    (timers, rename_clock),
                                     serial,
                                     move || {
                                         selection.is_none_or(|chosen| *chosen.peek() == [index])
@@ -1348,7 +1350,7 @@ impl Component for CollectionView {
                 if band_timer.borrow().is_none() {
                     let (advance, pointer) = (advance_band.clone(), band_pointer.clone());
                     let tick = Duration::from_millis(DRAG.autoscroll_tick_ms as u64);
-                    *band_timer.borrow_mut() = Some(Timers::get().every(tick, move || {
+                    *band_timer.borrow_mut() = Some(timers.every(tick, move || {
                         if let Some(at) = pointer.get() {
                             advance(at, true);
                         }
@@ -1450,6 +1452,8 @@ impl Component for CollectionView {
                         let hovered = *drop_target.peek();
                         if let (Some(index), Some(spring)) = (hovered, primary.as_ref()) {
                             event.stop_propagation();
+                            // Springing now drops the pending spring of the same hover.
+                            space_hovers.set(space_hovers.get() + 1);
                             drop_target.set(None);
                             spring.call(vec![index]);
                         }
@@ -1557,7 +1561,7 @@ impl Component for CollectionView {
                     hovers.set(hovers.get() + 1);
                     let (hover, hovers, sprung) = (hovers.get(), hovers.clone(), sprung.clone());
                     if let (Some(index), Some(primary)) = (target, primary.clone()) {
-                        Timers::get().after(
+                        timers.after(
                             Duration::from_millis(DRAG.spring_delay_ms as u64),
                             move || {
                                 if hovers.get() == hover {

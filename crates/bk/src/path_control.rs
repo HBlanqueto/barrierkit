@@ -14,7 +14,6 @@ use crate::drag::{DragPayload, use_drag_source};
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::menu::MenuItem;
 use crate::menu::measure_face;
-use crate::platform::Timers;
 use crate::style::with_font;
 use crate::styles::{
     ControlState, Paints, PathControlStyle, Role, ShapeStyle, StateValue, Theme, resolve,
@@ -278,6 +277,7 @@ impl Component for Crumb {
         let dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
         // Each change of the hovered segment counts, so a pending spring knows the drag moved on.
         let springs = use_hook(|| Rc::new(Cell::new(0u64)));
+        let timers = crate::platform::use_owned_timers();
         let drag = use_drag_source();
         let cut = self.fitted < self.natural;
         // Under the pointer or a drag a cut item opens to its whole name and pushes the items after it, as Finder's.
@@ -342,7 +342,7 @@ impl Component for Crumb {
                     // A segment held under the drag opens, as Finder's path bar springs.
                     if let (true, Some(spring)) = (inside, spring.clone()) {
                         let (hover, springs) = (springs.get(), springs.clone());
-                        Timers::get().after(
+                        timers.after(
                             Duration::from_millis(DRAG.spring_delay_ms as u64),
                             move || {
                                 if springs.get() == hover {

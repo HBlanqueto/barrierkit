@@ -19,7 +19,7 @@ use crate::drag::{DragEnd, DragPayload, use_drag_source};
 use crate::focus::{FocusState, Focused, use_focus_state};
 use crate::i18n::text;
 use crate::interaction::{control_state, use_interaction};
-use crate::platform::{Timers, WindowControls};
+use crate::platform::WindowControls;
 use crate::scroll::ScrollView;
 use crate::style::{Palette, text, text_style, with_font};
 use crate::styles::Painted;
@@ -589,6 +589,7 @@ impl Component for SidebarItem {
         let mut targeted = use_state(|| false);
         let dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
+        let timers = crate::platform::use_owned_timers();
         let drag = use_drag_source();
         let selected = self.selected || *targeted.read();
         // A selected Label (symbol and title) is semibold in SwiftUI's sidebar; a selected text is not.
@@ -673,7 +674,7 @@ impl Component for SidebarItem {
                     hovers.set(hovers.get() + 1);
                     let (hover, hovers) = (hovers.get(), hovers.clone());
                     if let Some(spring) = spring.clone().filter(|_| over) {
-                        Timers::get().after(
+                        timers.after(
                             Duration::from_millis(DRAG.spring_delay_ms as u64),
                             move || {
                                 if hovers.get() == hover {

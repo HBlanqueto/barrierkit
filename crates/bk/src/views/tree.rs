@@ -693,6 +693,7 @@ impl Component for Browser {
         let (primary, menu) = (self.primary_action.clone(), self.context_menu.clone());
         // Each row press counts here, so a pending click-to-rename knows when another press came after it.
         let rename_clock = use_state(|| 0u64);
+        let timers = crate::platform::use_owned_timers();
         // The name flags its press before the row's handler reads it.
         let name_hit = Rc::new(std::cell::Cell::new(false));
         let renames = self.rename_action.clone();
@@ -870,7 +871,7 @@ impl Component for Browser {
                         {
                             let (chosen, target) = (target.clone(), target.clone());
                             rename_after_pause(
-                                rename_clock,
+                                (timers, rename_clock),
                                 serial,
                                 move || *path.peek() == chosen,
                                 move || rename.call(target.clone()),
@@ -1064,7 +1065,7 @@ impl Component for Browser {
                     hover_springs.set(hover_springs.get() + 1);
                     if let Some(target) = over {
                         let (hover, springs) = (hover_springs.get(), hover_springs.clone());
-                        crate::platform::Timers::get().after(
+                        timers.after(
                             Duration::from_millis(DRAG.spring_delay_ms as u64),
                             move || {
                                 if springs.get() == hover {

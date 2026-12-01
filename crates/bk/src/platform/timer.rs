@@ -1,4 +1,5 @@
 use super::calloop::ping::Ping;
+use freya_core::prelude::{State, use_state};
 use futures_util::task::ArcWake;
 use std::{
     cell::{Cell, RefCell},
@@ -136,6 +137,44 @@ impl Timers {
     }
 }
 
+/// Timers owned by the component that called [`use_owned_timers`]: what they run is skipped once it unmounts, so a
+/// delayed write never reaches the State of a view that is gone (lab L34, L59). Its own State dies with the component.
+#[derive(Clone, Copy)]
+pub(crate) struct OwnedTimers(State<()>);
+
+pub(crate) fn use_owned_timers() -> OwnedTimers {
+    OwnedTimers(use_state(|| ()))
+}
+
+impl OwnedTimers {
+    fn alive(self) -> bool {
+        self.0.try_peek().is_some()
+    }
+
+    pub(crate) fn after(self, delay: Duration, callback: impl Fn() + 'static) {
+        Timers::get().after(delay, move || {
+            if self.alive() {
+                callback();
+            }
+        });
+    }
+
+    /// A repeat that stops for good once its owner unmounts, or sooner through the returned [`Timer`].
+    pub(crate) fn every(self, interval: Duration, callback: impl Fn() + 'static) -> Timer {
+        let timer = Timer::default();
+        let stop = timer.clone();
+        Timers::get().repeat(
+            Rc::new(move || interval),
+            Rc::new(move || match self.alive() {
+                true => callback(),
+                false => stop.invalidate(),
+            }),
+            timer.clone(),
+        );
+        timer
+    }
+}
+
 pub(crate) struct PingWake(pub(crate) Ping);
 
 impl ArcWake for PingWake {
@@ -179,5 +218,61 @@ mod tests {
         }
 
         assert_eq!(*runs.borrow(), ["first"]);
+    }
+
+    #[test]
+    fn an_owned_timer_skips_its_write_once_its_owner_unmounts() {
+        use freya_core::prelude::*;
+        thread_local! {
+            static SHOWN: Cell<Option<State<bool>>> = const { Cell::new(None) };
+        }
+        #[derive(PartialEq)]
+        struct Owner;
+        impl Component for Owner {
+            fn render(&self) -> impl IntoElement {
+                let timers = use_owned_timers();
+                let written = use_state(|| false);
+                use_hook(move || {
+                    timers.after(Duration::from_millis(1), move || {
+                        let mut written = written;
+                        written.set(true);
+                    })
+                });
+                rect()
+            }
+        }
+        fn window() -> impl IntoElement {
+            let shown = use_state(|| true);
+            SHOWN.set(Some(shown));
+            rect().maybe_child(shown.read().then_some(Owner))
+        }
+        let (ping, _source) = make_ping().unwrap();
+        let queue = TimerQueue::default();
+        let timers = Timers {
+            queue: queue.clone(),
+            ping: ping.clone(),
+            wake: Wake {
+                ping,
+                callbacks: WakeQueue::default(),
+            },
+        };
+        let (mut runner, _) = freya_testing::TestingRunner::new(
+            window,
+            torin::prelude::Size2D::new(100.0, 100.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+            },
+            1.0,
+        );
+        runner.sync_and_update();
+        let mut shown = SHOWN.get().expect("the owner's flag");
+        runner.run_in(|| shown.set(false));
+        runner.sync_and_update();
+        let due: Vec<_> = queue.borrow_mut().drain(..).collect();
+        assert_eq!(due.len(), 1);
+        // Without the owner's check this write panics: «Writing to the State failed» (lab L59).
+        for (_, callback) in due {
+            runner.run_in(|| callback());
+        }
     }
 }

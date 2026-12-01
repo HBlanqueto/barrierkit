@@ -11,7 +11,7 @@ use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 use crate::animation::use_animated;
 use crate::app::{MenuActions, NEW_TAB};
 use crate::platform::backdrop::{Declared, GlassLook};
-use crate::platform::{ObjectId, Timers, WindowControls};
+use crate::platform::{ObjectId, WindowControls};
 use crate::style::with_font;
 use crate::styles::{Animation, ControlState, Paints, Role, ShapeStyle, per_scheme};
 use crate::symbol::{ImageScale, Symbol, SymbolWeight, SystemLook, control_symbol};
@@ -250,6 +250,7 @@ impl Component for Tab {
         let mut hovered = use_state(|| false);
         let (mut area, mut dragged_over, dropped) = use_drop_target();
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
+        let timers = crate::platform::use_owned_timers();
         let paints = Paints::current(ControlState::default());
         let selected = self.selected;
         let title = self.window.shown_title.read().clone();
@@ -309,7 +310,7 @@ impl Component for Tab {
                 hovers.set(hovers.get() + 1);
                 let (hover, hovers, spring) = (hovers.get(), hovers.clone(), spring.clone());
                 if over && !selected {
-                    Timers::get().after(
+                    timers.after(
                         Duration::from_millis(DRAG.spring_delay_ms as u64),
                         move || {
                             if hovers.get() == hover {

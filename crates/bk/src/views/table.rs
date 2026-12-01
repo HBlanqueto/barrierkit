@@ -20,7 +20,7 @@ use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{control_state, use_interaction};
 use crate::interaction::{track_modifiers, use_held_modifiers};
 use crate::menu::{CheckState, MenuItem, measure_face, truncate_middle};
-use crate::platform::{KitSender, Timers};
+use crate::platform::{KitSender, use_owned_timers};
 use crate::scroll::{use_elastic, use_scroll_bar, use_scroll_controller};
 use crate::style::{continuous_corner, text};
 use crate::styles::{
@@ -593,6 +593,7 @@ impl Component for Table {
         let mut drop_target = use_state(|| None::<usize>);
         // Each row press counts here, so a pending click-to-rename knows when another press, or a drag, came after it.
         let rename_clock = use_state(|| 0u64);
+        let timers = use_owned_timers();
         // The name cell flags its press before the row's handler reads it.
         let name_hit = Rc::new(Cell::new(false));
         let (row_renames, row_selection) = (self.rename_action.clone(), self.selection);
@@ -653,6 +654,7 @@ impl Component for Table {
         let dropped = use_hook(|| Rc::new(RefCell::new((None::<usize>, Vec::<PathBuf>::new()))));
         let disclosed = use_hook(|| Rc::new(Cell::new(None::<Animation>)));
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
+        let space_hovers = hovers.clone();
         let dragging = self.draggable.is_some();
         let clicked = use_state(|| None::<usize>);
         let controller = use_scroll_controller();
@@ -1318,7 +1320,7 @@ impl Component for Table {
                                 .filter(|_| on_name && sole && !double && plain)
                             {
                                 rename_after_pause(
-                                    rename_clock,
+                                    (timers, rename_clock),
                                     serial,
                                     move || {
                                         selection
@@ -1682,6 +1684,8 @@ impl Component for Table {
                         let hovered = *drop_target.peek();
                         if let (Some(row), Some(spring)) = (hovered, primary.as_ref()) {
                             event.stop_propagation();
+                            // Springing now drops the pending spring of the same hover.
+                            space_hovers.set(space_hovers.get() + 1);
                             let mut target = drop_target;
                             target.set(None);
                             spring.call(vec![offset + row]);
@@ -1768,7 +1772,7 @@ impl Component for Table {
                             hovers.set(hovers.get() + 1);
                             let (hover, hovers) = (hovers.get(), hovers.clone());
                             if let (Some(row), Some(spring)) = (target, spring.clone()) {
-                                Timers::get().after(
+                                timers.after(
                                     Duration::from_millis(DRAG.spring_delay_ms as u64),
                                     move || {
                                         if hovers.get() == hover {
