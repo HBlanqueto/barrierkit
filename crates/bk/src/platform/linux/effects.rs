@@ -76,9 +76,12 @@ struct Backdrop {
 impl Backdrop {
     fn open(effects: &Effects, surface: &WlSurface, key: (WireMaterial, u32, bool)) -> Self {
         let (material, spacing, toolbar) = key;
+        let inspector_material = effects.manager.version() >= 2;
         let glass = match material {
             WireMaterial::GlassRegular => Some(GlassStyle::Regular),
             WireMaterial::GlassClear => Some(GlassStyle::Clear),
+            // A compositor before version 2 has no inspector material: the pane stays a square regular glass.
+            WireMaterial::Inspector if !inspector_material => Some(GlassStyle::Regular),
             _ => None,
         };
         let kind = match glass {
@@ -100,7 +103,10 @@ impl Backdrop {
             }
             None => {
                 let visual = effects.visual(surface);
-                visual.set_material(wire(material as u32));
+                match material {
+                    WireMaterial::Inspector => visual.set_material(Material::Inspector),
+                    _ => visual.set_material(wire(material as u32)),
+                }
                 visual.set_blending_mode(BlendingMode::WithinWindow);
                 Kind::Visual(visual)
             }

@@ -73,6 +73,7 @@
       <entry name="content_background" value="11"/>
       <entry name="under_window_background" value="12"/>
       <entry name="under_page_background" value="13"/>
+      <entry name="inspector" value="14" since="2" summary="Finder's preview pane: ctdesign's MATERIAL_INSPECTOR_* (a 9 pt Gaussian, about 36 % of the content over a gray of about 42, saturation 1.4; opaque when the window is not key), with no lens, rim or shadow"/>
     </enum>
 
     <request name="destroy" type="destructor"/>

@@ -57,6 +57,8 @@ pub(crate) enum Effect {
     },
     // The platform's own pane glass lies under the container, so the content beside it shows through the glass.
     Pane,
+    // Finder's preview pane, the inspector material, where the compositor draws it.
+    Inspector,
     // The platform's own title bar lies under this strip: AppKit's titlebar material and separator.
     Titlebar,
     // Nothing native lies under it; the layer of its own lets the title ride with the full-screen bar.
@@ -191,17 +193,10 @@ impl Declared {
         })
     }
 
-    // The inspector's own glass where the compositor draws it: regular and square, with no rim, as AppKit's pane.
+    // The inspector's own pane where the compositor draws it: Finder's inspector material, square, with no lens or rim.
     pub(crate) fn pane_glass((left, top): (f32, f32), (width, height): (f32, f32)) -> Element {
         crate::glass::leaf(Self {
-            effect: Effect::Glass {
-                radius: 0,
-                clear: false,
-                spacing: 0,
-                tint: None,
-                rim: None,
-                toolbar: false,
-            },
+            effect: Effect::Inspector,
             layout: crate::glass::layout(
                 Size::px(width),
                 Size::px(height),
@@ -446,6 +441,9 @@ impl Requests {
                         requests.backdrop.toolbar = toolbar;
                         requests.glass_spacing = requests.glass_spacing.max(spacing);
                     }
+                }
+                Effect::Inspector => {
+                    requests.add_backdrop(WireMaterial::Inspector, 0, area, (x, y), scale);
                 }
                 Effect::ScrollEdge { .. } | Effect::Pane | Effect::Titlebar | Effect::Layer => {}
             }

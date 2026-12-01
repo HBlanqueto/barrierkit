@@ -41,6 +41,7 @@ pub(crate) enum WireMaterial {
     UnderPageBackground = 13,
     GlassRegular = 14,
     GlassClear = 15,
+    Inspector = 16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

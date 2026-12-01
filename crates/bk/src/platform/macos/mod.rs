@@ -1708,6 +1708,7 @@ impl Runtime {
                     Declared::Glass { .. } => Some(Backing::Glass),
                     Declared::ScrollEdge { .. }
                     | Declared::Pane
+                    | Declared::Inspector
                     | Declared::Titlebar
                     | Declared::Layer => None,
                 }),

@@ -410,9 +410,10 @@ what lies under it: blurred by `MATERIAL_INSPECTOR_BLUR` (9; the research's σ o
 Finder's preview pane over the items under it
 ([content-under-pane.md](https://github.com/HBlanqueto/fushi/blob/main/docs/finder-behavior/content-under-pane.md)
 §2). Light's tint mirrors the sidebar's and was not measured. On Linux the
-compositor draws that glass instead: the pane is a chrome of its own with a
-square `regular` glass ([15](15-backdrops-and-media.md)), so Malaysia blurs the
-detail under it; a glass on the window's own surface would show what lies
+compositor draws that material instead: the pane is a chrome of its own with
+the effects protocol's `inspector` material (a square `regular` glass before
+version 2, [15](15-backdrops-and-media.md)), so Malaysia blurs the detail under
+it; a glass on the window's own surface would show what lies
 behind the window.
 
 As SwiftUI's, the inspector starts below the bar, and the bar runs over it to
