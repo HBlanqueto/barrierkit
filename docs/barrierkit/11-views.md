@@ -757,10 +757,22 @@ node's icon, in the last column with a selection, as in
 A browser only shows the children of the nodes on the chosen path, so an app
 that reads a disk fills only those and marks the other folders `expandable`
 (`TreeNode::expandable`): Finder's column view reads a folder when its column
-opens. `.preview(|path| view)` adds a last column with the view when the path
-ends on a node without children, as Finder's preview column. Titles that do
-not fit are shortened in the middle, as in Finder's columns, and
+opens. `.preview(|paths| view)` adds a last column with the view when the path
+ends on a node without children, or several rows are chosen, with every chosen
+path, as Finder's preview column and its summary of several items. Titles that
+do not fit are shortened in the middle, as in Finder's columns, and
 `.editing(path, FieldEditor)` draws a field over the node's title.
+
+`.multiple_selection(State<Vec<usize>>)` is `NSBrowser.allowsMultipleSelection`:
+the state holds the rows chosen in the column of the path's last node, which is
+the last of them. ⌘-click toggles a row and ⇧-click chooses the range from the
+path's last node, both in that column only; a press elsewhere chooses one node.
+⇧↑ and ⇧↓ add the next row and ⌘A takes the whole column. Several rows open no
+further column, and the columns before them keep one chosen path.
+`.rename_action(|path| ..)` is SwiftUI's `renameAction`: Return with one node
+chosen, and a second press on the chosen node's name once the double-click
+pause (`TITLEBAR_DOUBLE_CLICK`) passes with no other press, as Finder's
+click-to-rename in column view.
 
 `.primary_action(|path| ..)` runs on a node's double click or ⌘↓, as
 `NSBrowser.doubleAction`. `.context_menu(|column, row| menu, on_activate)`

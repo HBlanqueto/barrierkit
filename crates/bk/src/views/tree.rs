@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use ctdesign::{DISCLOSURE, Rgba, TABLE, TAG_DOTS};
+use ctdesign::{DISCLOSURE, Rgba, TABLE, TAG_DOTS, TITLEBAR_DOUBLE_CLICK};
 use freya_core::prelude::*;
 use ragnarok::CursorPoint;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
@@ -465,9 +465,11 @@ pub struct Browser {
     label: Cow<'static, str>,
     nodes: Vec<TreeNode>,
     selection: Option<State<Vec<usize>>>,
+    rows: Option<State<Vec<usize>>>,
     selection_frame: Option<Callback<Area, ()>>,
-    preview: Option<Callback<Vec<usize>, Element>>,
+    preview: Option<Callback<Vec<Vec<usize>>, Element>>,
     editing: Option<(Vec<usize>, FieldEditor)>,
+    rename_action: Option<Callback<Vec<usize>, ()>>,
     primary_action: Option<Callback<Vec<usize>, ()>>,
     context_menu: Option<ContextMenu>,
     default_focus: bool,
@@ -482,9 +484,11 @@ impl Browser {
             label: label.into(),
             nodes,
             selection: None,
+            rows: None,
             selection_frame: None,
             preview: None,
             editing: None,
+            rename_action: None,
             primary_action: None,
             context_menu: None,
             default_focus: false,
@@ -513,6 +517,14 @@ impl Browser {
         self
     }
 
+    /// NSBrowser's `allowsMultipleSelection`: the rows chosen in the column of the path's last node, that node the
+    /// last of them. ⌘-click toggles a row, ⇧-click and ⇧-arrows extend, ⌘A takes the column; several rows open no
+    /// further column.
+    pub fn multiple_selection(mut self, rows: State<Vec<usize>>) -> Self {
+        self.rows = Some(rows);
+        self
+    }
+
     /// Gets the frame of the selected item's icon, in the last column with a selection,, in window points, each time it is laid out.
     pub fn on_selection_frame(mut self, action: impl Into<Callback<Area, ()>>) -> Self {
         self.selection_frame = Some(action.into());
@@ -522,6 +534,13 @@ impl Browser {
     /// Draws `editor` in place of the title of the node at `path`, as Finder's inline rename.
     pub fn editing(mut self, path: Vec<usize>, editor: FieldEditor) -> Self {
         self.editing = Some((path, editor));
+        self
+    }
+
+    /// SwiftUI's `renameAction`, with the node's path: Return with one node chosen, and a second press on the
+    /// chosen node's name once the double-click pause passes with no other press, as Finder's click-to-rename.
+    pub fn rename_action(mut self, action: impl Into<Callback<Vec<usize>, ()>>) -> Self {
+        self.rename_action = Some(action.into());
         self
     }
 
@@ -552,9 +571,13 @@ impl Browser {
         self
     }
 
-    /// The last column when the selection ends on a node without children, as Finder's preview.
-    pub fn preview<V: IntoElement>(mut self, preview: impl Fn(Vec<usize>) -> V + 'static) -> Self {
-        self.preview = Some(Callback::new(move |path| preview(path).into_element()));
+    /// The last column when the selection ends on a node without children, or holds several rows, with the
+    /// chosen paths, as Finder's preview.
+    pub fn preview<V: IntoElement>(
+        mut self,
+        preview: impl Fn(Vec<Vec<usize>>) -> V + 'static,
+    ) -> Self {
+        self.preview = Some(Callback::new(move |paths| preview(paths).into_element()));
         self
     }
 }
@@ -583,23 +606,41 @@ impl Component for Browser {
         let own = use_state(Vec::<usize>::new);
         let mut path = self.selection.unwrap_or(own);
         let current = path.read().clone();
+        let own_rows = use_state(Vec::<usize>::new);
+        let mut rows = self.rows.unwrap_or(own_rows);
+        // Several rows in the column of the path's last node: they show no further column.
+        let chosen_rows = rows.read().clone();
+        let several = chosen_rows.len() > 1
+            && current
+                .last()
+                .is_some_and(|lead| chosen_rows.contains(lead));
+        let last_column = current[..current.len().saturating_sub(1)].to_vec();
         // Each choice shows the last column, as NSBrowser scrolls a new column into view.
         let mut shown = use_state(|| ScrollPosition::edge(Edge::Trailing));
         use_side_effect_with_deps(&current, move |_| {
             shown.set(ScrollPosition::edge(Edge::Trailing))
         });
         let mut columns: Vec<(Vec<usize>, &[TreeNode])> = vec![(Vec::new(), &self.nodes)];
-        for depth in 0..current.len() {
+        for depth in 0..current.len() - usize::from(several) {
             let prefix = current[..=depth].to_vec();
             match node_at(&self.nodes, &prefix) {
                 Some(node) if node.has_children() => columns.push((prefix, &node.children)),
                 _ => break,
             }
         }
+        let previewed: Vec<Vec<usize>> = match several {
+            true => chosen_rows
+                .iter()
+                .map(|row| [&last_column[..], &[*row]].concat())
+                .collect(),
+            false => vec![current.clone()],
+        };
         let preview = self
             .preview
             .as_ref()
-            .filter(|_| node_at(&self.nodes, &current).is_some_and(|node| !node.has_children()))
+            .filter(|_| {
+                several || node_at(&self.nodes, &current).is_some_and(|node| !node.has_children())
+            })
             .map(|preview| {
                 let (menu, chosen) = (self.context_menu.clone(), current.clone());
                 rect()
@@ -613,7 +654,7 @@ impl Component for Browser {
                             open_menu(&menu, (column.to_vec(), Some(row)), mouse.global_location);
                         }
                     })
-                    .child(preview.call(current.clone()))
+                    .child(preview.call(previewed))
             });
         let (strip, strip_width) = (&style.column_divider.0, style.column_divider.1);
         let divider_width = strip_width + DISCLOSURE.column_divider_inset;
@@ -623,6 +664,11 @@ impl Component for Browser {
         let mut resizing = use_state(|| None::<(usize, f32, f32)>);
         let (editing, selection_frame) = (&self.editing, &self.selection_frame);
         let (primary, menu) = (self.primary_action.clone(), self.context_menu.clone());
+        // Each row press counts here, so a pending click-to-rename knows when another press came after it.
+        let rename_clock = use_state(|| 0u64);
+        // The name flags its press before the row's handler reads it.
+        let name_hit = Rc::new(std::cell::Cell::new(false));
+        let renames = self.rename_action.clone();
         let views = columns.into_iter().map(|(prefix, nodes)| {
             let depth = prefix.len();
             let [narrowest, widest] = DISCLOSURE.fitted_column_width;
@@ -646,11 +692,12 @@ impl Component for Browser {
             let rows = nodes.iter().enumerate().map(|(index, node)| {
                 let mut target = prefix.clone();
                 target.push(index);
-                let chosen =
-                    current.get(prefix.len()) == Some(&index) && current.starts_with(&prefix);
-                // Only the last chosen row takes the focus's accent; the folders above it stay grey, as Finder's.
+                let among = several && prefix == last_column && chosen_rows.contains(&index);
+                let chosen = among
+                    || current.get(prefix.len()) == Some(&index) && current.starts_with(&prefix);
+                // Only the last chosen rows take the focus's accent; the folders above them stay grey, as Finder's.
                 let row_state = ControlState {
-                    focused: state.focused && target == current,
+                    focused: state.focused && (target == current || among),
                     ..state
                 };
                 let dimmed = (row_state != state).then(|| Paints::current(row_state));
@@ -694,12 +741,18 @@ impl Component for Browser {
                 let room = width - divider_width - row_chrome(&style, node);
                 let title = match editing.as_ref().filter(|(path, _)| *path == target) {
                     Some((_, editor)) => editor.field(style.font, 0.0, 0.0, interaction),
-                    None => text(
-                        truncate_middle(&node.title, room, |text| measure_face(text, style.font)),
-                        style.font,
-                        paints.color(label.resolve(state)),
-                    )
-                    .into_element(),
+                    None => {
+                        let hit = name_hit.clone();
+                        text(
+                            truncate_middle(&node.title, room, |text| {
+                                measure_face(text, style.font)
+                            }),
+                            style.font,
+                            paints.color(label.resolve(state)),
+                        )
+                        .on_mouse_down(move |_| hit.set(true))
+                        .into_element()
+                    }
                 };
                 let element = row(
                     &style,
@@ -720,16 +773,52 @@ impl Component for Browser {
                 ))
                 .on_press({
                     let target = target.clone();
-                    move |_| path.set(target.clone())
+                    move |_| {
+                        let held = crate::platform::modifier_flags();
+                        let command = held.intersects(Modifiers::META | Modifiers::CONTROL);
+                        let (next, chosen) = pressed(
+                            &path.peek(),
+                            &rows.peek(),
+                            &target,
+                            (command, held.contains(Modifiers::SHIFT)),
+                        );
+                        rows.set_if_modified(chosen);
+                        path.set(next);
+                    }
                 })
                 .on_mouse_down({
                     let (primary, target) = (primary.clone(), target.clone());
+                    let (hit, renames) = (name_hit.clone(), renames.clone());
+                    let sole = target == current && !several;
                     move |event: Event<MouseEventData>| {
+                        let double = EventsCombos::<()>::pressed(event.global_location).is_double();
                         if event.button == Some(MouseButton::Left)
-                            && EventsCombos::<()>::pressed(event.global_location).is_double()
+                            && double
                             && let Some(primary) = &primary
                         {
                             primary.call(target.clone());
+                        }
+                        // Finder renames the sole chosen node whose name is pressed again, after the
+                        // double-click pause; another press cancels it.
+                        let mut clock = rename_clock;
+                        let serial = *clock.peek() + 1;
+                        clock.set(serial);
+                        let plain = crate::platform::modifier_flags().is_empty();
+                        let on_name = hit.replace(false);
+                        if let Some(rename) = renames
+                            .clone()
+                            .filter(|_| on_name && sole && !double && plain)
+                        {
+                            let (target, pause) =
+                                (target.clone(), TITLEBAR_DOUBLE_CLICK.interval_ms as u64);
+                            crate::platform::Timers::get().after(
+                                Duration::from_millis(pause),
+                                move || {
+                                    if *clock.peek() == serial && *path.peek() == target {
+                                        rename.call(target.clone());
+                                    }
+                                },
+                            );
                         }
                     }
                 })
@@ -801,6 +890,7 @@ impl Component for Browser {
                 .into_element()
         });
         let nodes = self.nodes.clone();
+        let (key_renames, key_editing) = (self.rename_action.clone(), self.editing.is_some());
         let (key_primary, mut typed) = (
             self.primary_action.clone(),
             use_state(|| (String::new(), Instant::now())),
@@ -824,6 +914,58 @@ impl Component for Browser {
                     .modifiers
                     .intersects(Modifiers::META | Modifiers::CONTROL);
                 let alt = !command && event.modifiers.contains(Modifiers::ALT);
+                let shift = event.modifiers.contains(Modifiers::SHIFT);
+                let siblings = |parent: &[usize]| match parent {
+                    [] => nodes.len(),
+                    _ => node_at(&nodes, parent).map_or(0, |node| node.children.len()),
+                };
+                // ⇧-arrows add the next row of the column and ⌘A takes it all, as NSBrowser's.
+                if event.key == Key::Named(NamedKey::Enter)
+                    && !command
+                    && let Some(rename) = key_renames
+                        .as_ref()
+                        .filter(|_| !current.is_empty() && rows.peek().len() <= 1 && !key_editing)
+                {
+                    event.stop_propagation();
+                    rename.call(current.clone());
+                    return;
+                }
+                let extended = match &event.key {
+                    Key::Named(key @ (NamedKey::ArrowUp | NamedKey::ArrowDown))
+                        if shift && !command && !current.is_empty() =>
+                    {
+                        let (parent, &lead) =
+                            (&current[..current.len() - 1], &current[current.len() - 1]);
+                        let next = match key {
+                            NamedKey::ArrowUp => lead.checked_sub(1),
+                            _ => Some(lead + 1).filter(|&next| next < siblings(parent)),
+                        };
+                        next.map(|next| {
+                            let mut chosen = rows.peek().clone();
+                            chosen.extend([lead, next]);
+                            ([parent, &[next]].concat(), chosen)
+                        })
+                    }
+                    Key::Character(letter) if command && letter.eq_ignore_ascii_case("a") => {
+                        let parent = &current[..current.len().saturating_sub(1)];
+                        let count = siblings(parent);
+                        let lead = current
+                            .last()
+                            .copied()
+                            .unwrap_or(0)
+                            .min(count.saturating_sub(1));
+                        (count > 0).then(|| ([parent, &[lead]].concat(), (0..count).collect()))
+                    }
+                    _ => None,
+                };
+                if let Some((next, mut chosen)) = extended {
+                    chosen.sort_unstable();
+                    chosen.dedup();
+                    event.stop_propagation();
+                    rows.set_if_modified(chosen);
+                    path.set(next);
+                    return;
+                }
                 let next = match &event.key {
                     Key::Named(NamedKey::ArrowDown) if command => {
                         if let Some(primary) = key_primary.as_ref().filter(|_| !current.is_empty())
@@ -865,6 +1007,9 @@ impl Component for Browser {
                 };
                 if let Some(next) = next {
                     event.stop_propagation();
+                    if let Some(&row) = next.last() {
+                        rows.set_if_modified(vec![row]);
+                    }
                     path.set(next);
                 }
             })
@@ -949,6 +1094,51 @@ fn open_menu(menu: &Option<ContextMenu>, target: (Vec<usize>, Option<usize>), at
 
 /// Where an arrow key moves a browser's chosen path: ↑ and ↓ within its column, → into the chosen
 /// node's first child, ← back to its column's parent; the first node when nothing is chosen.
+/// The path and the rows a press on `target` leaves, as NSBrowser's: ⌘ toggles a row and ⇧ extends a range
+/// in the column of the path's last node; any other press chooses `target` alone.
+pub(crate) fn pressed(
+    path: &[usize],
+    rows: &[usize],
+    target: &[usize],
+    (command, shift): (bool, bool),
+) -> (Vec<usize>, Vec<usize>) {
+    let Some((&index, column)) = target.split_last() else {
+        return (Vec::new(), Vec::new());
+    };
+    let lead = path
+        .split_last()
+        .filter(|(_, parent)| *parent == column)
+        .map(|(&lead, _)| lead);
+    match (lead, command, shift) {
+        (Some(lead), true, _) => {
+            let mut chosen: Vec<usize> = match rows.contains(&lead) {
+                true => rows.to_vec(),
+                false => vec![lead],
+            };
+            match chosen.iter().position(|&row| row == index) {
+                Some(at) => {
+                    chosen.remove(at);
+                }
+                None => chosen.push(index),
+            }
+            chosen.sort_unstable();
+            let next = match chosen.contains(&index) {
+                true => Some(index),
+                false => chosen.last().copied(),
+            };
+            match next {
+                Some(next) => ([column, &[next]].concat(), chosen),
+                None => (column.to_vec(), chosen),
+            }
+        }
+        (Some(lead), false, true) => (
+            target.to_vec(),
+            (lead.min(index)..=lead.max(index)).collect(),
+        ),
+        _ => (target.to_vec(), vec![index]),
+    }
+}
+
 pub fn column_step(nodes: &[TreeNode], path: &[usize], key: NamedKey) -> Option<Vec<usize>> {
     let Some((&last, parent)) = path.split_last() else {
         return (!nodes.is_empty() && matches!(key, NamedKey::ArrowDown | NamedKey::ArrowRight))
@@ -1000,6 +1190,33 @@ pub fn tab_step(nodes: &[TreeNode], path: &[usize], back: bool) -> Option<Vec<us
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_press_toggles_or_extends_rows_only_in_the_column_of_the_paths_last_node() {
+        let plain = (false, false);
+        let (command, shift) = ((true, false), (false, true));
+        // A plain press chooses one row; so do ⌘ and ⇧ in another column.
+        assert_eq!(
+            pressed(&[1, 2], &[2], &[1, 5], plain),
+            (vec![1, 5], vec![5])
+        );
+        assert_eq!(pressed(&[1, 2], &[2], &[0], command), (vec![0], vec![0]));
+        // ⌘ adds a row and leads with it, then removes rows down to none, which leaves the column's node.
+        assert_eq!(
+            pressed(&[1, 2], &[2], &[1, 5], command),
+            (vec![1, 5], vec![2, 5])
+        );
+        assert_eq!(
+            pressed(&[1, 5], &[2, 5], &[1, 5], command),
+            (vec![1, 2], vec![2])
+        );
+        assert_eq!(pressed(&[1, 2], &[2], &[1, 2], command), (vec![1], vec![]));
+        // ⇧ chooses the range from the last chosen row.
+        assert_eq!(
+            pressed(&[1, 2], &[2], &[1, 5], shift),
+            (vec![1, 5], vec![2, 3, 4, 5])
+        );
+    }
 
     #[test]
     fn column_step_moves_within_a_column_and_between_columns() {
@@ -1170,6 +1387,33 @@ mod tests {
         assert_eq!(
             drag(divider as f64 + 50.0, 0.0),
             DISCLOSURE.min_column_width - DISCLOSURE.column_width
+        );
+    }
+
+    thread_local! {
+        static RENAMED: std::cell::RefCell<Vec<Vec<usize>>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    fn renamable() -> impl IntoElement {
+        let path = use_state(|| vec![1]);
+        Browser::new("Columns", vec![TreeNode::new("a"), TreeNode::new("b")])
+            .selection(path)
+            .prefers_default_focus(true)
+            .rename_action(|path: Vec<usize>| RENAMED.with_borrow_mut(|renamed| renamed.push(path)))
+    }
+
+    #[test]
+    fn return_renames_the_sole_chosen_node() {
+        let size = torin::prelude::Size2D::new(600.0, 300.0);
+        let (mut window, _) = freya_testing::TestingRunner::new(renamable, size, |_| {}, 1.0);
+        for _ in 0..3 {
+            window.sync_and_update();
+        }
+        window.press_key(Key::Named(NamedKey::Enter));
+        window.sync_and_update();
+        assert_eq!(
+            RENAMED.with_borrow(|renamed| renamed.clone()),
+            vec![vec![1]]
         );
     }
 }
