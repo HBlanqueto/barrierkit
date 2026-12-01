@@ -863,10 +863,13 @@ impl Component for SidebarSection {
                     .direction(Direction::Horizontal)
                     .cross_align(Alignment::Center)
                     .main_align(Alignment::SpaceBetween)
-                    .a11y_role(AccessibilityRole::Button)
+                    .a11y_role(AccessibilityRole::DisclosureTriangle)
                     .a11y_alt(self.title.clone())
                     .a11y_builder(move |node| {
-                        node.set_expanded(*expanded.read());
+                        let open = *expanded.read();
+                        node.set_expanded(open);
+                        // accesskit's macOS adapter has no AXExpanded: the toggle's value is the state it reads.
+                        node.set_toggled(open.into());
                     })
                     .on_press(toggle)
                     .child(
