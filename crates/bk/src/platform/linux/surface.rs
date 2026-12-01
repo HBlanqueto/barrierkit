@@ -58,7 +58,8 @@ pub struct SurfaceWindow {
     pub(crate) glass_holes: Rects,
     pub(crate) knobs_style: Option<crate::platform::linux::window_style::LimitlessWindowStyleV1>,
     pub(crate) effects: Option<crate::platform::linux::effects::Effects>,
-    pub(crate) sidebar: Option<crate::platform::linux::effects::LimitlessVisualEffectV1>,
+    // The material under the window's sidebar panels, or under a popup's panel.
+    pub(crate) behind_window: Option<crate::platform::linux::effects::LimitlessVisualEffectV1>,
     pub(crate) background_alpha: f32,
     pub(crate) pending_configure: Option<(WindowConfigure, u32)>,
     pub(crate) appmenu: Option<OrgKdeKwinAppmenu>,
@@ -478,8 +479,8 @@ impl Drop for SurfaceWindow {
         if let Some(notice) = self.glass_notice.take() {
             notice.destroy();
         }
-        if let Some(sidebar) = self.sidebar.take() {
-            sidebar.destroy();
+        if let Some(material) = self.behind_window.take() {
+            material.destroy();
         }
     }
 }
@@ -521,7 +522,7 @@ impl Runtime {
             glass_holes: Vec::new(),
             knobs_style: self.knobs_style(),
             effects: self.effects.clone(),
-            sidebar: None,
+            behind_window: None,
             background_alpha: 1.0,
             pending_configure: None,
             appmenu: None,

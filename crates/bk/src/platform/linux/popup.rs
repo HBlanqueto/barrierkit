@@ -17,7 +17,11 @@ use std::{cell::Cell, rc::Rc};
 use crate::platform::{
     ObjectId,
     app::{AppInstance, InstanceRole},
-    linux::window_style::wire,
+    linux::{
+        effects::{BlendingMode, Material},
+        glass::packed,
+        window_style::wire,
+    },
     popup::{
         PopupAnchor, PopupCommand, PopupConstraintAdjustment, PopupFrame, PopupGravity, PopupId,
         PopupSpec, PopupSurface,
@@ -259,8 +263,28 @@ impl Runtime {
             |runner| self.provide_extension_contexts(runner),
         );
 
+        // The compositor draws the panel's material under the kit's frame, as AppKit's NSVisualEffectView.
+        let material = frame.zip(self.effects.as_ref()).map(|(frame, effects)| {
+            let material = effects.visual(&wl_surface);
+            material.set_material(match frame.0 {
+                PopupSurface::Menu => Material::Menu,
+                PopupSurface::Popover => Material::Popover,
+                PopupSurface::Tooltip => Material::ToolTip,
+                PopupSurface::Sheet => Material::Sheet,
+            });
+            material.set_blending_mode(BlendingMode::BehindWindow);
+            let panel = (
+                margin as i32,
+                margin as i32,
+                spec.size.0 as i32,
+                spec.size.1 as i32,
+            );
+            material.set_shape(frame.corner().round() as u32, packed(&[panel]));
+            material
+        });
         let output = self.surfaces[owner_index].output.clone();
         let mut window = self.surface_window(wl_surface, SurfaceRole::Popup(popup), app);
+        window.behind_window = material;
         window.popup = Some(PopupInfo {
             id,
             parent,

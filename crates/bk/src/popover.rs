@@ -119,8 +119,10 @@ impl App for PopoverBody {
         rect()
             .expanded()
             .maybe(!native, |body| {
-                body.background(color(crate::styles::popover_style().bg))
-                    .padding(Gaps::new(*arrow, 0.0, 0.0, 0.0))
+                body.background(color(
+                    crate::theme::over_glass(crate::styles::popover_style()).bg,
+                ))
+                .padding(Gaps::new(*arrow, 0.0, 0.0, 0.0))
             })
             .maybe(*native, |body| {
                 body.on_global_key_down(move |event: Event<KeyboardEventData>| {

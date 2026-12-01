@@ -277,6 +277,17 @@ impl SystemPopupFrames {
     }
 }
 
+/// Whether the system draws a material under each popup, so the kit leaves the panel's fill out: AppKit on macOS,
+/// Malaysia on Linux when it frames the popups or offers `limitless_effects_v1`.
+#[derive(Clone, Copy)]
+pub(crate) struct PopupMaterials(pub(crate) bool);
+
+impl PopupMaterials {
+    pub(crate) fn get() -> bool {
+        freya_core::prelude::try_consume_root_context::<Self>().is_none_or(|materials| materials.0)
+    }
+}
+
 /// The surface the kit draws under a popup the system does not frame: a corner, the frame lines and the shadow of a
 /// window that is not main, which is what AppKit gives a popup panel. A sheet paints its own panel and shadow.
 #[derive(Clone, Copy, Debug, PartialEq)]

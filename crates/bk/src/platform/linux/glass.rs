@@ -61,7 +61,7 @@ impl SurfaceWindow {
         let (Some(panels), Some(effects)) = (self.app.glass.take(), &self.effects) else {
             return;
         };
-        let sidebar = self.sidebar.get_or_insert_with(|| {
+        let sidebar = self.behind_window.get_or_insert_with(|| {
             let sidebar = effects.visual(&self.surface);
             sidebar.set_material(Material::Sidebar);
             sidebar.set_blending_mode(BlendingMode::BehindWindow);

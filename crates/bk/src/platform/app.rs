@@ -81,6 +81,7 @@ pub struct Host {
     pub(crate) native_sheets: bool,
     pub(crate) native_popovers: bool,
     pub(crate) popup_frames: bool,
+    pub(crate) popup_materials: bool,
     pub(crate) window_background: bool,
     pub(crate) knobs: bool,
 }
@@ -253,6 +254,7 @@ impl AppInstance {
         runner.provide_root_context(move || super::backdrop::NativeSheets(host.native_sheets));
         runner.provide_root_context(move || super::backdrop::NativePopovers(host.native_popovers));
         runner.provide_root_context(move || super::popup::SystemPopupFrames(host.popup_frames));
+        runner.provide_root_context(move || super::popup::PopupMaterials(host.popup_materials));
         if let Some(frame) = frame {
             runner.provide_root_context(move || frame);
         }

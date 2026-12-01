@@ -331,10 +331,18 @@ AppKit draws the surface of every popup on macOS, and Malaysia frames the
 popups of clients of `limitless_window_style_v1` version 2 or later. Elsewhere
 (GNOME, KDE Plasma, sway, a Malaysia below version 2) no compositor draws one,
 so the kit draws it, in light and in dark. `SystemPopupFrames` holds the
-decision; `theme::over_glass`, tooltips and popovers read it.
+decision. A second one, `PopupMaterials`, says whether the system draws a
+material under the popup; `theme::over_glass`, tooltips and popovers read it.
 
-1. The fill is solid: `over_glass` keeps the menu palette (`bg-raised`), a
-   tooltip takes its colour made opaque, a popover its `popover_style()` fill.
+1. The fill: with `limitless_effects_v1` (any Malaysia) the compositor draws
+   the material. Each popup sends a `behind_window` visual effect on its own
+   surface, `menu`, `popover`, `tool_tip` or `sheet` by kind, shaped to its
+   rectangle inside the margin with the corner of step 2, and the kit leaves the
+   fill out: `over_glass` turns the menu palette clear, a tooltip keeps its
+   translucent colour. The compositor also draws the solid of Reduce
+   Transparency. Without the protocol the fill is solid: `over_glass` keeps the
+   menu palette (`bg-raised`), a tooltip takes its colour made opaque, a popover
+   its `popover_style()` fill.
 2. The content is clipped to the corner of its kind: `CORNER_MENU` for menus,
    `POPOVER.radius` for popovers, `CORNER_TOOLTIP` for tooltips. A sheet popup
    paints its own panel.

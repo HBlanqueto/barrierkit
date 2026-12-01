@@ -125,7 +125,7 @@ fn tooltip_colors() -> (Rgba, Rgba) {
         (false, true) => (TOOLTIP.bg_contrast_light, TOOLTIP.ink_contrast_light),
         (true, true) => (TOOLTIP.bg_contrast_dark, TOOLTIP.ink_contrast_dark),
     };
-    match crate::platform::SystemPopupFrames::get() {
+    match crate::platform::PopupMaterials::get() {
         true => (bg, ink),
         false => (Rgba { a: 1.0, ..bg }, ink),
     }

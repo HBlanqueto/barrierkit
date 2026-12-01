@@ -76,7 +76,7 @@ pub(crate) use window_style::Knob;
 pub use window_style::{Bar, PopoverShape};
 
 pub(crate) use glass::{GlassOutbox, GlassPanels, GlassSupport, KnobOutbox, KnobSupport, Knobs};
-pub(crate) use popup::{PopupFrame, PopupSurface, SystemPopupFrames, anchor_rect};
+pub(crate) use popup::{PopupFrame, PopupMaterials, PopupSurface, SystemPopupFrames, anchor_rect};
 #[derive(Debug, thiserror::Error)]
 pub enum RunError {
     #[error("WAYLAND_DISPLAY is not set to a reachable socket")]

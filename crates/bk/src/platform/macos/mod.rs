@@ -981,6 +981,7 @@ impl Runtime {
             native_sheets: true,
             native_popovers: true,
             popup_frames: true,
+            popup_materials: true,
             window_background: false,
             knobs: blur::glass_available(),
         }
