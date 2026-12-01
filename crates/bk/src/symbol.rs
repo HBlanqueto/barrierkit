@@ -1928,6 +1928,11 @@ pub(crate) fn rasterize_svg(bytes: &[u8], side: u32) -> Option<SkImage> {
     let side = side as i32;
     dom.set_container_size((side, side));
     let mut root = dom.root();
+    // An SVG with only a width and height draws in those pixels; a view box of the same size makes it scale to `side`.
+    let intrinsic = root.intrinsic_size();
+    if root.view_box().is_none() && !intrinsic.is_empty() {
+        root.set_view_box(SkRect::from_size(intrinsic));
+    }
     root.set_width(svg::Length::new(side as f32, svg::LengthUnit::PX));
     root.set_height(svg::Length::new(side as f32, svg::LengthUnit::PX));
     let mut surface = raster_n32_premul((side, side))?;
@@ -2080,6 +2085,18 @@ mod tests {
             .unwrap();
         assert_eq!(pixel_size(png.as_bytes()), Some((3, 2)));
         assert_eq!(pixel_size(b"not a picture"), None);
+    }
+
+    #[test]
+    fn an_svg_without_a_view_box_scales_to_its_side() {
+        let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>"#;
+        let image = rasterize_svg(svg, 64).unwrap();
+        let mut surface = raster_n32_premul((64, 64)).unwrap();
+        surface.canvas().draw_image(&image, (0, 0), None);
+        let info = ImageInfo::new((64, 64), ColorType::RGBA8888, AlphaType::Unpremul, None);
+        let mut pixels = vec![0u8; 64 * 64 * 4];
+        assert!(surface.read_pixels(&info, &mut pixels, 64 * 4, (0, 0)));
+        assert_eq!(pixels[(60 * 64 + 60) * 4 + 3], 255);
     }
 
     #[test]
