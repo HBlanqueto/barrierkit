@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use freya_core::node_id::NodeId;
 use sctk::{
+    compositor::Region,
     reexports::{
         client::{
             Proxy,
@@ -28,6 +29,8 @@ pub(crate) struct ChromeHost {
     pub(crate) subcompositor: Rc<SubcompositorState>,
     pub(crate) effects: Effects,
     pub(crate) viewporter: Option<WpViewporter>,
+    // Empty: the pointer passes through a chrome surface to the window, which hit-tests the same nodes.
+    pub(crate) no_input: Rc<Region>,
 }
 
 // Synchronized: its commit waits for the parent's, so the material and the content below it change in one frame (ADR 0092).
@@ -54,6 +57,7 @@ impl ChromeSurface {
         let (subsurface, surface) = host
             .subcompositor
             .create_subsurface(parent.clone(), &host.effects.queue);
+        surface.set_input_region(Some(host.no_input.wl_region()));
         let viewport = host
             .viewporter
             .as_ref()
@@ -185,6 +189,7 @@ impl Runtime {
             subcompositor: self.subcompositor.clone()?,
             effects: self.effects.clone()?,
             viewporter: self.viewporter.clone(),
+            no_input: Rc::new(Region::new(&self.compositor).ok()?),
         })
     }
 }
