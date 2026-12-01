@@ -631,6 +631,12 @@ impl Component for Table {
         let mut body_height = use_state(|| 0.0f32);
         let mut body_frame = use_state(|| (0.0f32, 0.0f32, 0.0f32));
         let mut drag_start = use_state(|| None::<(CursorPoint, Vec<usize>)>);
+        let mut band = use_state(|| None::<RowBand>);
+        // A press on a row's icon or name drags it; any other press arms a band. The row tells the body which it was.
+        let item_press = use_hook(|| Rc::new(Cell::new(false)));
+        // A band that moved keeps the press's release from choosing the row it ended on.
+        let banded = use_hook(|| Rc::new(Cell::new(false)));
+        let (row_item_press, row_banded) = (item_press.clone(), banded.clone());
         let dropped = use_hook(|| Rc::new(RefCell::new((None::<usize>, Vec::<PathBuf>::new()))));
         let disclosed = use_hook(|| Rc::new(Cell::new(None::<Animation>)));
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
@@ -1095,12 +1101,15 @@ impl Component for Table {
                                 } else {
                                     value
                                 };
-                                let hit = name_hit.clone();
+                                let (hit, item) = (name_hit.clone(), row_item_press.clone());
                                 (
                                     text(value, *font, look.label)
                                         .text_overflow(TextOverflow::Ellipsis)
                                         .maybe(column == 0, |title| {
-                                            title.on_mouse_down(move |_| hit.set(true))
+                                            title.on_mouse_down(move |_| {
+                                                hit.set(true);
+                                                item.set(true);
+                                            })
                                         })
                                         .into_element(),
                                     None,
@@ -1126,6 +1135,10 @@ impl Component for Table {
                                         .width(Size::px(icon_box(*size)))
                                         .main_align(Alignment::Center)
                                         .direction(Direction::Horizontal)
+                                        .on_mouse_down({
+                                            let item = row_item_press.clone();
+                                            move |_| item.set(true)
+                                        })
                                         .map(
                                             frame
                                                 .clone()
@@ -1261,8 +1274,11 @@ impl Component for Table {
                         } else {
                             vec![offset + index]
                         };
+                        let (on_item, banded) = (row_item_press.clone(), row_banded.clone());
                         move |event: Event<MouseEventData>| {
-                            if dragging && event.button == Some(MouseButton::Left) {
+                            banded.set(false);
+                            if dragging && event.button == Some(MouseButton::Left) && on_item.get()
+                            {
                                 let mut drag_start = drag_start;
                                 drag_start.set(Some((event.global_location, dragged.clone())));
                             }
@@ -1307,11 +1323,17 @@ impl Component for Table {
                             }
                         })
                     })
-                    .on_press(move |_| {
-                        let mut clicked = clicked;
-                        clicked.set(Some(index));
-                        if let Some(cb) = &on_select {
-                            cb.call(select(&selected, index, *held.peek()));
+                    .on_press({
+                        let banded = row_banded.clone();
+                        move |_| {
+                            if banded.replace(false) {
+                                return;
+                            }
+                            let mut clicked = clicked;
+                            clicked.set(Some(index));
+                            if let Some(cb) = &on_select {
+                                cb.call(select(&selected, index, *held.peek()));
+                            }
                         }
                     })
                     .into_element();
@@ -1397,6 +1419,26 @@ impl Component for Table {
             })
         };
         let spring = self.primary_action.clone();
+        // The band's rows, its press flag and the selection it starts from, for the body's and the window's handlers.
+        let (band_press, band_moved, band_held) = (item_press.clone(), banded.clone(), held);
+        let (band_select, band_selected) = (on_select.clone(), selected.clone());
+        let (band_inset, band_row_height, band_count) = (body_inset, row_height, rows);
+        let band_paints = Paints::current(ControlState::default());
+        let band_area = band
+            .read()
+            .as_ref()
+            .map(|shown| {
+                let (_, scrolled): (i32, i32) = controller.into();
+                let (from, to) = (shown.from, (shown.to.0, shown.to.1));
+                let shift = scrolled as f32;
+                (
+                    from.0.min(to.0),
+                    from.1.min(to.1) + shift,
+                    from.0.max(to.0),
+                    from.1.max(to.1) + shift,
+                )
+            })
+            .filter(|_| band.read().as_ref().is_some_and(|shown| shown.moved));
         let table = track_modifiers(interaction.attach(rect(), true), held)
             .a11y_role(AccessibilityRole::Table)
             .a11y_alt(&*self.label)
@@ -1406,6 +1448,37 @@ impl Component for Table {
             .direction(Direction::Vertical)
             .cursor(drag.read().is_some().then_some(CursorIcon::ColResize))
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                let shown = band.peek().clone();
+                if let Some(mut moving) = shown {
+                    let (left, top, _) = *body_frame.peek();
+                    let at = event.global_location();
+                    let (x, y) = (at.x as f32 - left, at.y as f32 - top);
+                    // As CollectionView's band, one near the top or bottom edge scrolls the rows.
+                    let step = autoscroll(y, (0.0, *body_height.peek()), DRAG.autoscroll_edge);
+                    if step != 0.0 {
+                        controller.scroll_by_y(step);
+                    }
+                    let (_, scrolled): (i32, i32) = controller.into();
+                    moving.to = (x, y - scrolled as f32);
+                    let moved = (moving.to.0 - moving.from.0).hypot(moving.to.1 - moving.from.1);
+                    if moving.moved || moved > DRAG.threshold {
+                        moving.moved = true;
+                        band_moved.set(true);
+                        let crossed = band_rows(
+                            moving.from.1,
+                            moving.to.1,
+                            band_inset,
+                            band_row_height,
+                            band_count,
+                        );
+                        let mut chosen = moving.kept.clone();
+                        chosen.extend(crossed.filter(|row| !moving.kept.contains(row)));
+                        if let Some(choose) = &band_select {
+                            choose.call(chosen);
+                        }
+                    }
+                    band.set(Some(moving));
+                }
                 let pressed = drag_start.peek().clone();
                 if let Some((start, dragged)) = pressed {
                     if (event.global_location() - start).length() as f32 > DRAG.threshold {
@@ -1456,6 +1529,9 @@ impl Component for Table {
             })
             .on_global_pointer_up(move |_| {
                 interaction.release();
+                if band.peek().is_some() {
+                    band.set(None);
+                }
                 if drag.peek().is_some() {
                     drag.set(None);
                 }
@@ -1619,6 +1695,32 @@ impl Component for Table {
                 rect()
                     .expanded()
                     .overflow(Overflow::Clip)
+                    // A press beside a name or below the rows arms Finder's rubber band; ⌘ and ⇧ keep the selection.
+                    .on_mouse_down(move |event: Event<MouseEventData>| {
+                        if band_press.replace(false) || event.button != Some(MouseButton::Left) {
+                            return;
+                        }
+                        let (left, top, _) = *body_frame.peek();
+                        let (_, scrolled): (i32, i32) = controller.into();
+                        let from = (
+                            event.global_location.x as f32 - left,
+                            event.global_location.y as f32 - top - scrolled as f32,
+                        );
+                        let keeps = band_held
+                            .peek()
+                            .intersects(Modifiers::SHIFT | Modifiers::CONTROL | Modifiers::META);
+                        let kept = if keeps {
+                            band_selected.to_vec()
+                        } else {
+                            Vec::new()
+                        };
+                        band.set(Some(RowBand {
+                            from,
+                            to: from,
+                            kept,
+                            moved: false,
+                        }));
+                    })
                     .map(open_menu, |body, open_menu| {
                         body.on_secondary_down(move |event: Event<PressEventData>| {
                             if let PressEventData::Mouse(mouse) = event.data() {
@@ -1686,6 +1788,17 @@ impl Component for Table {
                             frames.report(frame, event.area);
                         }
                     })
+                    .maybe_child(band_area.map(|(left, top, right, bottom)| {
+                        rect()
+                            .position(Position::new_absolute().left(left).top(top))
+                            .width(Size::px(right - left))
+                            .height(Size::px(bottom - top))
+                            .painted(
+                                &band_paints,
+                                &StateValue::new(style.band_background.clone()),
+                            )
+                            .bordered(&band_paints, style.band_border.as_ref())
+                    }))
                     .maybe_child(bars.track)
                     .maybe_child(bars.thumb)
                     .child(
@@ -1700,6 +1813,29 @@ impl Component for Table {
             ));
         self.overrides.apply(interaction.inner_focus_ring(table))
     }
+}
+
+/// A rubber band in a table: its press and the pointer, across in the body and down in the rows' content, and the
+/// rows chosen before it.
+#[derive(Clone, PartialEq)]
+struct RowBand {
+    from: (f32, f32),
+    to: (f32, f32),
+    kept: Vec<usize>,
+    moved: bool,
+}
+
+/// The rows a band from `top` to `bottom` (content y, either order) crosses.
+fn band_rows(
+    top: f32,
+    bottom: f32,
+    inset: f32,
+    row_height: f32,
+    rows: usize,
+) -> std::ops::Range<usize> {
+    let row = |y: f32| ((y - inset) / row_height).floor().max(0.0) as usize;
+    let (first, last) = (row(top.min(bottom)), row(top.max(bottom)));
+    first.min(rows)..(last + 1).min(rows)
 }
 
 // Finder's list view opens a folder along Core Animation's ease-in-out and closes it along its ease-out
@@ -2147,6 +2283,17 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_band_selects_the_rows_it_crosses_either_way() {
+        // Rows 24 high below a 10 inset: 10..34 is row 0, 34..58 row 1, and so on.
+        assert_eq!(band_rows(40.0, 90.0, 10.0, 24.0, 10), 1..4);
+        assert_eq!(band_rows(90.0, 40.0, 10.0, 24.0, 10), 1..4);
+        assert_eq!(band_rows(0.0, 5.0, 10.0, 24.0, 10), 0..1);
+        // A band below the last row reaches it but no further.
+        assert_eq!(band_rows(30.0, 900.0, 10.0, 24.0, 3), 0..3);
+        assert_eq!(band_rows(500.0, 900.0, 10.0, 24.0, 3), 3..3);
+    }
 
     fn rows(names: &[&str]) -> Vec<Vec<String>> {
         names.iter().map(|name| vec![name.to_string()]).collect()

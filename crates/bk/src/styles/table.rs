@@ -39,6 +39,9 @@ pub struct TableStyle {
     pub alternate_row_background: StateValue<ShapeStyle>,
     /// Tengen: `Role(SelectedContentInactive)`, `Role(SelectedContent)` while the table has focus.
     pub selected_row_background: StateValue<ShapeStyle>,
+    /// The rubber band's fill and border, as `CollectionViewStyle`'s.
+    pub band_background: ShapeStyle,
+    pub band_border: Option<(ShapeStyle, f32)>,
     /// Tengen: `Role(Label)`.
     pub label: StateValue<ShapeStyle>,
     /// Tengen: `Role(Label)`, `Role(OnSelectedContent)` while the table has focus.
@@ -113,6 +116,11 @@ impl ControlStyle for TableStyle {
                 Role::SelectedContentInactive,
             ))
             .focused(ShapeStyle::Role(Role::SelectedContent)),
+            band_background: ShapeStyle::Color(ctdesign::Rgba {
+                a: ctdesign::COLLECTION.selection,
+                ..Palette::current().label
+            }),
+            band_border: Some((ShapeStyle::Role(Role::SecondaryLabel), ctdesign::HAIRLINE)),
             label: StateValue::new(ShapeStyle::Role(Role::Label)),
             selected_label: StateValue::new(ShapeStyle::Role(Role::Label))
                 .focused(ShapeStyle::Role(Role::OnSelectedContent)),
