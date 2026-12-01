@@ -836,7 +836,7 @@ fn moved(
 
 // The scroll a drag over `y` asks for: toward the end within `edge` of the bottom of the band
 // `shown`, toward the start within `edge` of its top, more the nearer the edge; 0 elsewhere.
-fn autoscroll(y: f32, (top, bottom): (f32, f32), edge: f32) -> f32 {
+pub(crate) fn autoscroll(y: f32, (top, bottom): (f32, f32), edge: f32) -> f32 {
     if !(top..=bottom).contains(&y) {
         return 0.0;
     }

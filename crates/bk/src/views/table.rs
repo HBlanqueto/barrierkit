@@ -29,7 +29,7 @@ use crate::styles::{
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{
-    DropDestination, FieldEditor, scroll_by_key, select, tab_select, type_select,
+    DropDestination, FieldEditor, autoscroll, scroll_by_key, select, tab_select, type_select,
     type_select_prefix,
 };
 use crate::views::split::InitialFocus;
@@ -1622,6 +1622,13 @@ impl Component for Table {
                         let (over, dropping, left) = (hovered.clone(), dropped.clone(), dropped);
                         let springs = hovers.clone();
                         body.on_global_file_hover(move |event: Event<FileEventData>| {
+                            // As CollectionView: a drag near the top or bottom edge scrolls the rows.
+                            let y = event.cursor.y as f32 - body_frame.peek().1;
+                            let step =
+                                autoscroll(y, (0.0, *body_height.peek()), DRAG.autoscroll_edge);
+                            if step != 0.0 {
+                                controller.scroll_by_y(step);
+                            }
                             let target = over(event.cursor);
                             if target == *drop_target.peek() {
                                 return;
