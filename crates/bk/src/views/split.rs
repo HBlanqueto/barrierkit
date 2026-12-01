@@ -307,6 +307,12 @@ impl Component for SplitView {
         let mut visible = use_state(|| self.sidebar_visible);
         let mut toggle_animation = use_state(|| style.animation);
         toggle_animation.set(style.animation);
+        // SwiftUI's `columnVisibility` binding: a new value from the app shows or hides the sidebar.
+        let mut asked = use_state(|| self.sidebar_visible);
+        if *asked.peek() != self.sidebar_visible {
+            asked.set(self.sidebar_visible);
+            with_animation(style.animation, || visible.set(self.sidebar_visible));
+        }
         let mut auto_hidden = use_state(|| false);
         let mut occupied = use_state(|| 0.0f32);
         let mut settled = use_state(|| false);

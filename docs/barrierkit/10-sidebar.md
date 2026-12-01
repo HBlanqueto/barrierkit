@@ -255,7 +255,7 @@ optional content column and a detail column.
 | `SplitView::new(sidebar, detail)` | — | Both panes |
 | `.content(view)` | none | A column between the sidebar and the detail: see [Content column](#content-column) |
 | `.sidebar_width(f32)` | `SPLIT_VIEW.sidebar_width` (144, SwiftUI's on macOS 27.2) | Width on the first render, clamped to the range |
-| `.sidebar_visible(bool)` | `true` | Visibility on the first render |
+| `.sidebar_visible(bool)` | `true` | Visibility on the first render; a new value later shows or hides the sidebar |
 | `.sidebar_range(min, max)` | `SPLIT_VIEW.sidebar_min` (140) and no maximum, as SwiftUI's | Width limits. A new range clamps the current width |
 | `.resizable(bool)` | `true` | With `false` there is no grip: the width is fixed |
 | `.narrow_sidebar(NarrowSidebar)` | `Push` | Where the sidebar opens in a narrow window: see [Narrow windows](#narrow-windows) |
@@ -266,8 +266,10 @@ optional content column and a detail column.
 | `.style(f)` | Tengen | A `SplitViewStyle`: inspector width, grip, background, scrim, inspector line and the animations ([`styles/split_view.rs`](../../crates/bk/src/styles/split_view.rs)) |
 | `.key(key)` | none | Diff key |
 
-`sidebar_width` and `sidebar_visible` are starting values. After the first
-render the user owns the layout; read it back with `on_layout`.
+`sidebar_width` is a starting value: after the first render the user owns the
+width; read it back with `on_layout`. A changed `sidebar_visible` shows or
+hides the sidebar with its animation, as SwiftUI's `columnVisibility` binding
+(Finder's Hide Toolbar hides the sidebar with the toolbar).
 
 ### Resizing
 
