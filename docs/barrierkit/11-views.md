@@ -607,7 +607,8 @@ CollectionView::new("Documents")
    other press or drag, as Finder's click-to-rename; `Table` does the same
    for a press on the first column's text of the only selected row. Both
    scroll under a drag that nears their top or bottom edge
-   (`DRAG.autoscroll_edge`).
+   (`DRAG.autoscroll_edge`), and Space springs the item under a file drag at
+   once instead of after `DRAG.spring_delay_ms`.
 2. A press on empty space clears the selection and starts a rubber band; the
    items whose icon or name it touches are selected. Shift, Ctrl or Super
    keep the selection the band started with.

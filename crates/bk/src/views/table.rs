@@ -1582,6 +1582,16 @@ impl Component for Table {
                             choose(next, false);
                         }
                     }
+                    // Space springs the folder under a file drag at once, as Finder's.
+                    Key::Character(typed) if typed == " " && drop_target.peek().is_some() => {
+                        let hovered = *drop_target.peek();
+                        if let (Some(row), Some(spring)) = (hovered, primary.as_ref()) {
+                            event.stop_propagation();
+                            let mut target = drop_target;
+                            target.set(None);
+                            spring.call(vec![offset + row]);
+                        }
+                    }
                     Key::Character(letters) if !command && !held.contains(Modifiers::ALT) => {
                         let mut typed = typed;
                         let mut state = typed.peek().clone();

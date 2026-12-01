@@ -1374,6 +1374,16 @@ impl Component for CollectionView {
                             }
                         })
                     }
+                    // Space springs the folder under a file drag at once, as Finder's.
+                    Key::Character(typed) if typed == " " && drop_target.peek().is_some() => {
+                        let hovered = *drop_target.peek();
+                        if let (Some(index), Some(spring)) = (hovered, primary.as_ref()) {
+                            event.stop_propagation();
+                            drop_target.set(None);
+                            spring.call(vec![index]);
+                        }
+                        None
+                    }
                     Key::Character(letters)
                         if !event
                             .modifiers
