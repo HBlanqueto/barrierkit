@@ -76,7 +76,7 @@ Finder's toolbar items are glass capsules on the 52 pt unified bar: View, Group,
 | Merges with | Adjacent bordered buttons share one platter; a flexible space or an unbordered item ends it | measured | CM "What fixes each size" 2 |
 | Dividers | Momentary group: 1 × 20 at 22.4 %, 8 from the platter top; select-one group: none | measured | CM "Groups and dividers" |
 | Union of shapes | Smoothness = container spacing; smooth minimum with blend 0.8 × spacing | measured | LG §1 item 10, §6 step 7 |
-| Finder's container spacing | — | missing | — |
+| Finder's container spacing | About 9 pt, between 8.75 and 10. When the overflow capsule splits off Search, the neck on the line between their centres is still joined at 175 ms, with the edges about 3.5 pt apart, and gone at 197 ms; at rest the two sit 4 pt apart with band between their outlines. With the union above, that neck breaks at a gap of 0.4 × spacing. Other neighbouring capsules rest 8 pt apart, glass to glass | inferred (from the measured frames and gaps) | FM §5 strip; 1x bar capture 2026-11-30 |
 | Lens on the content above the glass | `glassForeground`: refraction −16 over 16, aberration −5 over 6.6, on views with `_contentLensing` 2; whether Finder's toolbar sets it | measured / missing | LG §3 |
 
 Animations:
@@ -101,7 +101,7 @@ Animations:
 | Window active ↔ inactive | One frame; enabled glyphs luma 96–116 → 255 | measured | FM §8 |
 | Reduce Motion | Glass press and release stop (settle 6–17 ms) | measured (not Finder) | MC §2 |
 
-Token: `GLASS_CONTROL.height` (36), `GLASS_CONTROL.inset` (4); `TOOLGROUP` (`size.toolgroup-h` 38, the item's slot: its glass sits a `HAIRLINE` inside, so the capsule measures 36 from rim to rim, as Finder's does in 1x captures of both bars (2026-11-30); `item-width` 34.5, `separator-w` 1, `separator-h` 20); `TOOLGROUP_PALETTE` (`toolgroup-separator` `#…39` = 22.4 %, `toolgroup-rim`); `TOOLGROUP_BG_*` (`toolbar-glass-bg`); `TOOLBAR_ITEM_HIGHLIGHT` (32 pt hover circle and veils); `GLASS_CONTROL.hover_*`; `SETTINGS.toolbar_item_gap` (6); `BUTTON.pressed_scale` (1); `ICON_BUTTON.toolbar_icon` (21). None for the press offset, the interaction map, the glass release, the group-edge spring and the returning-glyph fade. Added for the compositor: `GLASS_TOOLGROUP_*` (morph spring, pressed offset, returning glyph) and `GLASS_INTERACTION_*` (hover and press maps, release).
+Token: `GLASS_CONTROL.height` (36), `GLASS_CONTROL.inset` (4); `TOOLGROUP` (`size.toolgroup-h` 38, the item's slot: its glass sits a `HAIRLINE` inside, so the capsule measures 36 from rim to rim, as Finder's does in 1x captures of both bars (2026-11-30); `item-width` 34.5, `separator-w` 1, `separator-h` 20); `TOOLGROUP_PALETTE` (`toolgroup-separator` `#…39` = 22.4 %, `toolgroup-rim`); `TOOLGROUP_BG_*` (`toolbar-glass-bg`); `TOOLBAR_ITEM_HIGHLIGHT` (32 pt hover circle and veils); `GLASS_CONTROL.hover_*`; `SETTINGS.toolbar_item_gap` (6); `BUTTON.pressed_scale` (1); `ICON_BUTTON.toolbar_icon` (21). None for the press offset, the interaction map, the glass release, the group-edge spring and the returning-glyph fade. Added for the compositor: `GLASS_TOOLGROUP_*` (morph spring, pressed offset, returning glyph, container spacing) and `GLASS_INTERACTION_*` (hover and press maps, release).
 
 ### A 36 pt capsule over content (measured 2026-11-30)
 
@@ -503,7 +503,7 @@ Token: `SCROLL_POCKET_BLUR` (3.4), `SCROLL_POCKET_SCALE_LIGHT` (0.5), `SCROLL_PO
 Nobody has measured these yet.
 
 1. **Real pointer on the toolbar glass:** the hover fill and its fade in and out; whether the press lasts the whole click; the release fade; any swell, squash or scale; the highlight that follows the pointer (`_NSFlexiglassInteractionDriver`); whether the search morph starts on mouse-down or mouse-up (FM "Needs a real pointer"; LG §12).
-2. **The toolbar platter's variant number** and Finder's container spacing (sections 1, 2).
+2. **The toolbar platter's variant number**, and Finder's container spacing measured directly rather than bracketed from one split (section 1).
 3. **Whether Finder's toolbar sets `_contentLensing`** on the content above its glass (section 1).
 4. **The shadow of glass shapes under 160 px** in pixels, except the 36 pt capsule, which has none beyond its one-pixel outline ([section 1](#a-36-pt-capsule-over-content-measured-2026-11-30)); its lens over a patterned backdrop.
 5. **Back/Forward seam:** AppKit's probe shows none, Finder's notes say a divider; a zoomed capture decides (section 2).

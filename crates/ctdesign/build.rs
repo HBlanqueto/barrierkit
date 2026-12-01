@@ -154,6 +154,7 @@ GLASS_TOOLGROUP_MORPH_MS u32 components.glass.toolgroup.morph-ms
 GLASS_TOOLGROUP_MORPH_BOUNCE f32 components.glass.toolgroup.morph-bounce
 GLASS_TOOLGROUP_PRESSED_OFFSET f32 components.glass.toolgroup.pressed-offset
 GLASS_TOOLGROUP_RETURN_GLYPH_MS u32 components.glass.toolgroup.return-glyph-ms
+GLASS_TOOLGROUP_CONTAINER_SPACING f32 components.glass.toolgroup.container-spacing
 GLASS_INTERACTION_HOVERED_DARK [f32;2] components.glass.interaction.hovered-dark
 GLASS_INTERACTION_HOVERED_LIGHT [f32;2] components.glass.interaction.hovered-light
 GLASS_INTERACTION_PRESSED_DARK [f32;2] components.glass.interaction.pressed-dark

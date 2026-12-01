@@ -323,6 +323,7 @@
   --bk-glass-toolgroup-morph-bounce: 0.15;
   --bk-glass-toolgroup-pressed-offset: 0.078;
   --bk-glass-toolgroup-return-glyph-ms: 115;
+  --bk-glass-toolgroup-container-spacing: 9;
   --bk-glass-interaction-hovered-dark: 0.9276 0.0962;
   --bk-glass-interaction-hovered-dark-0: 0.9276;
   --bk-glass-interaction-hovered-dark-1: 0.0962;
