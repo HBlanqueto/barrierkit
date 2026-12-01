@@ -440,6 +440,26 @@ type ContextMenu = (
     Callback<String, ()>,
 );
 
+/// A browser row's width beside its name: padding, icon, chevron and tag dots.
+fn row_chrome(style: &OutlineViewStyle, node: &TreeNode) -> f32 {
+    let dotted = !node.tag_dots.is_empty();
+    2.0 * style.column_padding_x
+        + node
+            .icon
+            .as_ref()
+            .map_or(0.0, |_| style.icon_size + style.spacing)
+        + if node.has_children() || dotted {
+            style.chevron_size
+        } else {
+            0.0
+        }
+        + if dotted {
+            TagDots::width(node.tag_dots.len()) + TAG_DOTS.chevron_gap
+        } else {
+            0.0
+        }
+}
+
 #[derive(PartialEq)]
 pub struct Browser {
     label: Cow<'static, str>,
@@ -451,6 +471,7 @@ pub struct Browser {
     primary_action: Option<Callback<Vec<usize>, ()>>,
     context_menu: Option<ContextMenu>,
     default_focus: bool,
+    fits_names: bool,
     style: Theme,
     overrides: Overrides,
 }
@@ -467,9 +488,16 @@ impl Browser {
             primary_action: None,
             context_menu: None,
             default_focus: false,
+            fits_names: false,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
+    }
+
+    /// Each column takes its longest name's width, within `DISCLOSURE.fitted_column_width`, as Finder's «Resize columns to fit filenames»; a dragged divider still wins.
+    pub fn sizes_columns_to_fit(mut self, fits: bool) -> Self {
+        self.fits_names = fits;
+        self
     }
 
     pub fn style(
@@ -597,10 +625,23 @@ impl Component for Browser {
         let (primary, menu) = (self.primary_action.clone(), self.context_menu.clone());
         let views = columns.into_iter().map(|(prefix, nodes)| {
             let depth = prefix.len();
+            let [narrowest, widest] = DISCLOSURE.fitted_column_width;
+            let fitted = self.fits_names.then(|| {
+                nodes
+                    .iter()
+                    .map(|node| {
+                        measure_face(&node.title, style.font)
+                            + row_chrome(&style, node)
+                            + divider_width
+                    })
+                    .fold(narrowest, f32::max)
+                    .min(widest)
+            });
             let width = widths
                 .read()
                 .get(&depth)
                 .copied()
+                .or(fitted)
                 .unwrap_or(style.column_width);
             let rows = nodes.iter().enumerate().map(|(index, node)| {
                 let mut target = prefix.clone();
@@ -650,23 +691,7 @@ impl Component for Browser {
                 } else {
                     &style.label
                 };
-                let room = width
-                    - divider_width
-                    - 2.0 * style.column_padding_x
-                    - node
-                        .icon
-                        .as_ref()
-                        .map_or(0.0, |_| style.icon_size + style.spacing)
-                    - if node.has_children() || dotted {
-                        style.chevron_size
-                    } else {
-                        0.0
-                    }
-                    - if dotted {
-                        TagDots::width(node.tag_dots.len()) + TAG_DOTS.chevron_gap
-                    } else {
-                        0.0
-                    };
+                let room = width - divider_width - row_chrome(&style, node);
                 let title = match editing.as_ref().filter(|(path, _)| *path == target) {
                     Some((_, editor)) => editor.field(style.font, 0.0, 0.0, interaction),
                     None => text(

@@ -1035,6 +1035,7 @@ pub struct DisclosureMetrics {
     pub column_grip_inset: f32,
     pub column_grip_line: f32,
     pub min_column_width: f32,
+    pub fitted_column_width: [f32; 2],
     pub inset: f32,
     pub lead: f32,
     pub label_gap: f32,

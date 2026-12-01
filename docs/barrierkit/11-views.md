@@ -740,7 +740,10 @@ last column into view, and each column scrolls its chosen row into view, as
 (3) in from the column's edge and from the bars, with a two-bar grip
 `DISCLOSURE.column_grip_inset` (5) above its foot. Dragging it sets that column's
 width, down to `DISCLOSURE.min_column_width` (100, `NSBrowser.minColumnWidth`
-read on macOS 27.2). The colors are Finder's dark column view; Light mirrors
+read on macOS 27.2). `.sizes_columns_to_fit(true)` gives each column its
+longest name's width, row chrome included, within
+`DISCLOSURE.fitted_column_width` (164 to 439 pt, the AX frames of Finder's
+«Resize columns to fit filenames»); a dragged divider still wins. The colors are Finder's dark column view; Light mirrors
 them and was not measured. Only the last chosen row takes the focus's accent;
 the chosen folders before it stay grey, as in Finder.
 `.selection(State<Vec<usize>>)` binds the chosen path; without it the view

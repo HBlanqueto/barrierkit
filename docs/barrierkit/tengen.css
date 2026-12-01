@@ -619,6 +619,9 @@
   --bk-disclosure-column-grip-inset: 5;
   --bk-disclosure-column-grip-line: 1;
   --bk-disclosure-min-column-width: 100;
+  --bk-disclosure-fitted-column-width: 164 439;
+  --bk-disclosure-fitted-column-width-0: 164;
+  --bk-disclosure-fitted-column-width-1: 439;
   --bk-disclosure-inset: 10;
   --bk-disclosure-lead: 16;
   --bk-disclosure-label-gap: 5;

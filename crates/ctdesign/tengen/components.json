@@ -290,6 +290,7 @@
       "column-grip-inset": 5,
       "column-grip-line": 1,
       "min-column-width": 100,
+      "fitted-column-width": [164, 439],
       "inset": 10,
       "lead": 16,
       "label-gap": 5,
