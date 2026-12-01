@@ -2458,4 +2458,38 @@ mod tests {
         window.sync_and_update();
         assert_eq!(*selection.peek(), vec![0]);
     }
+
+    thread_local! {
+        static RENAMED: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    #[test]
+    fn a_right_press_on_the_sole_chosen_name_starts_no_rename() {
+        use freya_core::integration::{MouseEventName, PlatformEvent};
+        fn files() -> impl IntoElement {
+            Table::new("Files", ["Name"])
+                .rows(vec![vec!["uno".into()], vec!["dos".into()]])
+                .selection(use_state(|| vec![0]))
+                .rename_action(|row: usize| RENAMED.with_borrow_mut(|renamed| renamed.push(row)))
+        }
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            files,
+            torin::prelude::Size2D::new(400.0, 300.0),
+            |_| {},
+            1.0,
+        );
+        window.sync_and_update();
+        let name = (
+            (TABLE.row_inset + TABLE.padding_x + 8.0) as f64,
+            (TABLE.header_height + TABLE.body_inset + TABLE.row_height / 2.0) as f64,
+        );
+        // Without a timer context in the test runner, an armed rename panics on `Timers::get`.
+        window.send_event(PlatformEvent::Mouse {
+            name: MouseEventName::MouseDown,
+            cursor: name.into(),
+            button: Some(MouseButton::Right),
+        });
+        window.sync_and_update();
+        assert!(RENAMED.with_borrow(|renamed| renamed.is_empty()));
+    }
 }
