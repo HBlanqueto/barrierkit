@@ -610,7 +610,8 @@ CollectionView::new("Documents")
    (`DRAG.autoscroll_edge`), and Space springs the item under a file drag at
    once instead of after `DRAG.spring_delay_ms`.
 2. A press on empty space clears the selection and starts a rubber band; the
-   items whose icon or name it touches are selected. Shift, Ctrl or Super
+   items whose icon or name it touches are selected, and a band that nears
+   the top or bottom edge scrolls the view as a drag does. Shift, Ctrl or Super
    keep the selection the band started with.
 3. The arrow keys move the selection through the grid and scroll it into
    view; Shift extends it. ⌘↓ runs `primary_action` on the selection, as

@@ -1273,6 +1273,21 @@ impl Component for CollectionView {
                     return;
                 };
                 let global = event.global_location();
+                // A band near the top or bottom edge scrolls the view, as a drag does; the band's origin follows the
+                // content by what the view really scrolled.
+                // shortcut: it steps on pointer motion only; add a timer if a resting band must keep scrolling.
+                let shown = (insets.top, *viewport.peek() - insets.bottom);
+                let step = autoscroll(
+                    global.y as f32 - origin.peek().1,
+                    shown,
+                    DRAG.autoscroll_edge,
+                );
+                if step != 0.0 {
+                    let (_, before): (i32, i32) = controller.into();
+                    controller.scroll_by_y(step);
+                    let (_, after): (i32, i32) = controller.into();
+                    moved.origin.1 += f64::from(after - before);
+                }
                 moved.to = (
                     (global.x - moved.origin.0) as f32,
                     (global.y - moved.origin.1) as f32,
