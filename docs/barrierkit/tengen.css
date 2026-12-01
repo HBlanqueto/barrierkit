@@ -3784,7 +3784,11 @@
   --bk-dialog-alert-help-size: 28;
   --bk-dialog-alert-help-inset: 12;
   --bk-dialog-alert-badge: 32;
-  --bk-dialog-alert-caution: #f7b928;
+  --bk-dialog-alert-caution-top: #ffe544;
+  --bk-dialog-alert-caution-bottom: #dea500;
+  --bk-dialog-alert-caution-rim-top: #f8f8f8;
+  --bk-dialog-alert-caution-rim-bottom: #e6e6e6;
+  --bk-dialog-alert-caution-rim: 3;
   --bk-dialog-alert-caution-size: 66;
   --bk-dialog-alert-caution-at: 1 -1;
   --bk-dialog-alert-caution-at-0: 1;

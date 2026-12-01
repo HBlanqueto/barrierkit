@@ -4,8 +4,10 @@ use std::hash::{Hash, Hasher};
 
 pub use ctappearance::icon_style::IconStyle;
 use ctdesign::{
-    Font, Rgba, SYMBOL, SYMBOL_HIERARCHY, SYMBOL_SCALE_SIZE, SYMBOL_WEIGHT_STROKE_LARGE,
-    SYMBOL_WEIGHT_STROKE_MEDIUM, SYMBOL_WEIGHT_STROKE_SMALL,
+    DIALOG_ALERT_CAUTION_BOTTOM, DIALOG_ALERT_CAUTION_RIM, DIALOG_ALERT_CAUTION_RIM_BOTTOM,
+    DIALOG_ALERT_CAUTION_RIM_TOP, DIALOG_ALERT_CAUTION_TOP, Font, Rgba, SYMBOL, SYMBOL_HIERARCHY,
+    SYMBOL_SCALE_SIZE, SYMBOL_WEIGHT_STROKE_LARGE, SYMBOL_WEIGHT_STROKE_MEDIUM,
+    SYMBOL_WEIGHT_STROKE_SMALL,
 };
 use freya_components::image_viewer::ImageViewer;
 use freya_components::svg_viewer::SvgViewer;
@@ -18,6 +20,7 @@ use freya_engine::prelude::{
 };
 use torin::prelude::Size;
 
+use crate::color_picker::hex;
 use crate::styles::{ControlState, ImageStyle, Paints, ShapeStyle, StateValue, Theme, resolve};
 use crate::transition::{ContentTransition, ContentTransitioned};
 
@@ -1475,6 +1478,39 @@ pub(crate) fn stroked_symbol(symbol: Symbol, size: f32, stroke: f32, color: Rgba
         size,
         color,
     )
+}
+
+// NSCaution is a colour icon, not the symbol: a gold triangle with a light rim inside its edge and a white mark.
+pub(crate) fn caution(size: f32) -> SvgViewer {
+    let parts = subpaths(Symbol::ExclamationMarkTriangleFill.path());
+    let (triangle, mark) = (parts[0], parts[1..].concat());
+    let gradient = |id: &str, top: Rgba, bottom: Rgba| {
+        format!(
+            r#"<linearGradient id="{id}" x2="0" y2="1"><stop stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient>"#,
+            hex(top),
+            hex(bottom)
+        )
+    };
+    let svg = format!(
+        r#"<svg viewBox="0 0 {grid} {grid}"><defs>{body}{rim}<clipPath id="edge"><path d="{triangle}"/></clipPath></defs><path d="{triangle}" fill="url(#body)" stroke="url(#rim)" stroke-width="{width}" clip-path="url(#edge)"/><path d="{mark}" fill="{ink}"/></svg>"#,
+        grid = SYMBOL.grid,
+        body = gradient(
+            "body",
+            DIALOG_ALERT_CAUTION_TOP,
+            DIALOG_ALERT_CAUTION_BOTTOM
+        ),
+        rim = gradient(
+            "rim",
+            DIALOG_ALERT_CAUTION_RIM_TOP,
+            DIALOG_ALERT_CAUTION_RIM_BOTTOM
+        ),
+        width = 2.0 * DIALOG_ALERT_CAUTION_RIM * SYMBOL.grid / size,
+        ink = hex(DIALOG_ALERT_CAUTION_RIM_TOP),
+    );
+    SvgViewer::new(Bytes::from(svg))
+        .width(Size::px(size))
+        .height(Size::px(size))
+        .show_loader(false)
 }
 
 pub(crate) fn tile_symbol(symbol: Symbol, size: f32, color: Rgba) -> SvgViewer {

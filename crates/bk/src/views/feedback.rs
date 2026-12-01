@@ -5,7 +5,7 @@ use std::rc::Rc;
 use freya_core::integration::AppComponent;
 
 use ctdesign::{
-    DIALOG_ALERT_BADGE, DIALOG_ALERT_CAUTION, DIALOG_ALERT_CAUTION_AT, DIALOG_ALERT_CAUTION_SIZE,
+    DIALOG_ALERT_BADGE, DIALOG_ALERT_CAUTION_AT, DIALOG_ALERT_CAUTION_SIZE,
     DIALOG_ALERT_HELP_INSET, DIALOG_ALERT_HELP_SIZE, DIALOG_ALERT_TEXT_INSET, DIALOG_BUTTON_WIDTH,
     DIALOG_SHEET_HEIGHT, DIALOG_SHEET_WIDTH, SPACE_2,
 };
@@ -26,7 +26,7 @@ use crate::styles::{
     AlertStyle, ButtonStyle, ContentUnavailableViewStyle, ControlState, ControlStyle,
     HelpLinkStyle, LayoutDirection, Paints, Role, ShapeStyle, SheetStyle, Theme, resolve,
 };
-use crate::symbol::{Symbol, symbol};
+use crate::symbol::{Symbol, caution, symbol};
 use crate::theme::color;
 
 pub struct ContentUnavailableView(
@@ -697,11 +697,7 @@ impl Component for Alert {
                     .child(
                         rect()
                             .position(Position::new_absolute().left(x).top(y))
-                            .child(symbol(
-                                Symbol::ExclamationMarkTriangleFill,
-                                DIALOG_ALERT_CAUTION_SIZE,
-                                DIALOG_ALERT_CAUTION,
-                            )),
+                            .child(caution(DIALOG_ALERT_CAUTION_SIZE)),
                     )
                     .child(
                         rect()

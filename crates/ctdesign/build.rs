@@ -51,7 +51,11 @@ DIALOG_ALERT_STACK_SPACING f32 components.dialog.alert-stack-spacing
 DIALOG_ALERT_HELP_SIZE f32 components.dialog.alert-help-size
 DIALOG_ALERT_HELP_INSET f32 components.dialog.alert-help-inset
 DIALOG_ALERT_BADGE f32 components.dialog.alert-badge
-DIALOG_ALERT_CAUTION Rgba components.dialog.alert-caution
+DIALOG_ALERT_CAUTION_TOP Rgba components.dialog.alert-caution-top
+DIALOG_ALERT_CAUTION_BOTTOM Rgba components.dialog.alert-caution-bottom
+DIALOG_ALERT_CAUTION_RIM_TOP Rgba components.dialog.alert-caution-rim-top
+DIALOG_ALERT_CAUTION_RIM_BOTTOM Rgba components.dialog.alert-caution-rim-bottom
+DIALOG_ALERT_CAUTION_RIM f32 components.dialog.alert-caution-rim
 DIALOG_ALERT_CAUTION_SIZE f32 components.dialog.alert-caution-size
 DIALOG_ALERT_CAUTION_AT [f32;2] components.dialog.alert-caution-at
 DIALOG_BUTTON_WIDTH f32 components.dialog.button-width
