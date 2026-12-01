@@ -604,7 +604,8 @@ CollectionView::new("Documents")
    down. A plain press on an item already selected writes nothing. A press on
    the name of the only selected item runs `rename_action` once the
    double-click pause (`TITLEBAR_DOUBLE_CLICK.interval_ms`) passes with no
-   other press or drag, as Finder's click-to-rename.
+   other press or drag, as Finder's click-to-rename; `Table` does the same
+   for a press on the first column's text of the only selected row.
 2. A press on empty space clears the selection and starts a rubber band; the
    items whose icon or name it touches are selected. Shift, Ctrl or Super
    keep the selection the band started with.

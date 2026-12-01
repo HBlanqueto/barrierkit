@@ -1,4 +1,4 @@
-use ctdesign::{DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE, TAG_DOTS};
+use ctdesign::{DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE, TAG_DOTS, TITLEBAR_DOUBLE_CLICK};
 use freya_animation::prelude::use_animation_transition;
 use freya_components::scrollviews::{
     ItemSize, ScrollController as Inner, VirtualItem, VirtualScrollView,
@@ -578,6 +578,11 @@ impl Component for Table {
                 .collect()
         }));
         let mut drop_target = use_state(|| None::<usize>);
+        // Each row press counts here, so a pending click-to-rename knows when another press, or a drag, came after it.
+        let mut rename_clock = use_state(|| 0u64);
+        // The name cell flags its press before the row's handler reads it.
+        let name_hit = Rc::new(Cell::new(false));
+        let (row_renames, row_selection) = (self.rename_action.clone(), self.selection);
         let chosen: HashSet<usize> = selected
             .iter()
             .copied()
@@ -1090,9 +1095,13 @@ impl Component for Table {
                                 } else {
                                     value
                                 };
+                                let hit = name_hit.clone();
                                 (
                                     text(value, *font, look.label)
                                         .text_overflow(TextOverflow::Ellipsis)
+                                        .maybe(column == 0, |title| {
+                                            title.on_mouse_down(move |_| hit.set(true))
+                                        })
                                         .into_element(),
                                     None,
                                 )
@@ -1244,6 +1253,9 @@ impl Component for Table {
                     }))
                     .on_mouse_down({
                         let on_open = on_open.clone();
+                        let (hit, renames) = (name_hit.clone(), row_renames.clone());
+                        let sole = selected.len() == 1 && selected.contains(&index);
+                        let selection = row_selection;
                         let dragged: Vec<usize> = if chosen.contains(&index) {
                             selected.iter().map(|row| offset + row).collect()
                         } else {
@@ -1254,10 +1266,32 @@ impl Component for Table {
                                 let mut drag_start = drag_start;
                                 drag_start.set(Some((event.global_location, dragged.clone())));
                             }
+                            let double =
+                                EventsCombos::<()>::pressed(event.global_location).is_double();
                             if let Some(on_open) = &on_open
-                                && EventsCombos::<()>::pressed(event.global_location).is_double()
+                                && double
                             {
                                 on_open.call(index);
+                            }
+                            // Finder renames the only selected row whose name is pressed again, after the
+                            // double-click pause; another press or a drag cancels it.
+                            let mut clock = rename_clock;
+                            let serial = *clock.peek() + 1;
+                            clock.set(serial);
+                            let plain = crate::platform::modifier_flags().is_empty();
+                            let on_name = hit.replace(false);
+                            if let Some(rename) = renames
+                                .clone()
+                                .filter(|_| on_name && sole && !double && plain)
+                            {
+                                let pause = TITLEBAR_DOUBLE_CLICK.interval_ms as u64;
+                                Timers::get().after(Duration::from_millis(pause), move || {
+                                    let still = selection
+                                        .is_none_or(|chosen| *chosen.peek() == [offset + index]);
+                                    if *clock.peek() == serial && still {
+                                        rename.call(offset + index);
+                                    }
+                                });
                             }
                         }
                     })
@@ -1377,6 +1411,8 @@ impl Component for Table {
                 if let Some((start, dragged)) = pressed {
                     if (event.global_location() - start).length() as f32 > DRAG.threshold {
                         drag_start.set(None);
+                        let pressed_after = *rename_clock.peek() + 1;
+                        rename_clock.set(pressed_after);
                         if let Some(payload) = draggable.as_ref() {
                             let (left, top, _) = *body_frame.peek();
                             let (_, scrolled): (i32, i32) = controller.into();
