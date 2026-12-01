@@ -1,4 +1,4 @@
-use ctdesign::{DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE, TAG_DOTS, TITLEBAR_DOUBLE_CLICK};
+use ctdesign::{DISCLOSURE, DRAG, Font, HAIRLINE, Rgba, TABLE, TAG_DOTS};
 use freya_animation::prelude::use_animation_transition;
 use freya_components::scrollviews::{
     ItemSize, ScrollController as Inner, VirtualItem, VirtualScrollView,
@@ -29,8 +29,8 @@ use crate::styles::{
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{
-    DropDestination, FieldEditor, autoscroll, scroll_by_key, select, tab_select, type_select,
-    type_select_prefix,
+    DropDestination, FieldEditor, autoscroll, rename_after_pause, rename_press, scroll_by_key,
+    select, tab_select, type_select, type_select_prefix,
 };
 use crate::views::split::InitialFocus;
 use ragnarok::CursorPoint;
@@ -579,7 +579,7 @@ impl Component for Table {
         }));
         let mut drop_target = use_state(|| None::<usize>);
         // Each row press counts here, so a pending click-to-rename knows when another press, or a drag, came after it.
-        let mut rename_clock = use_state(|| 0u64);
+        let rename_clock = use_state(|| 0u64);
         // The name cell flags its press before the row's handler reads it.
         let name_hit = Rc::new(Cell::new(false));
         let (row_renames, row_selection) = (self.rename_action.clone(), self.selection);
@@ -1275,23 +1275,22 @@ impl Component for Table {
                             }
                             // Finder renames the only selected row whose name is pressed again, after the
                             // double-click pause; another press or a drag cancels it.
-                            let mut clock = rename_clock;
-                            let serial = *clock.peek() + 1;
-                            clock.set(serial);
+                            let serial = rename_press(rename_clock);
                             let plain = crate::platform::modifier_flags().is_empty();
                             let on_name = hit.replace(false);
                             if let Some(rename) = renames
                                 .clone()
                                 .filter(|_| on_name && sole && !double && plain)
                             {
-                                let pause = TITLEBAR_DOUBLE_CLICK.interval_ms as u64;
-                                Timers::get().after(Duration::from_millis(pause), move || {
-                                    let still = selection
-                                        .is_none_or(|chosen| *chosen.peek() == [offset + index]);
-                                    if *clock.peek() == serial && still {
-                                        rename.call(offset + index);
-                                    }
-                                });
+                                rename_after_pause(
+                                    rename_clock,
+                                    serial,
+                                    move || {
+                                        selection
+                                            .is_none_or(|chosen| *chosen.peek() == [offset + index])
+                                    },
+                                    move || rename.call(offset + index),
+                                );
                             }
                         }
                     })
@@ -1411,8 +1410,7 @@ impl Component for Table {
                 if let Some((start, dragged)) = pressed {
                     if (event.global_location() - start).length() as f32 > DRAG.threshold {
                         drag_start.set(None);
-                        let pressed_after = *rename_clock.peek() + 1;
-                        rename_clock.set(pressed_after);
+                        rename_press(rename_clock);
                         if let Some(payload) = draggable.as_ref() {
                             let (left, top, _) = *body_frame.peek();
                             let (_, scrolled): (i32, i32) = controller.into();

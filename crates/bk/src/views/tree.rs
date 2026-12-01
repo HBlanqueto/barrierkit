@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use ctdesign::{DISCLOSURE, Rgba, TABLE, TAG_DOTS, TITLEBAR_DOUBLE_CLICK};
+use ctdesign::{DISCLOSURE, Rgba, TABLE, TAG_DOTS};
 use freya_core::prelude::*;
 use ragnarok::CursorPoint;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
@@ -22,7 +22,9 @@ use crate::styles::{
     resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
-use crate::views::collection::{FieldEditor, select, type_select, type_select_prefix};
+use crate::views::collection::{
+    FieldEditor, rename_after_pause, rename_press, select, type_select, type_select_prefix,
+};
 use crate::views::group::drawer;
 use crate::views::table::row_divider;
 
@@ -800,24 +802,19 @@ impl Component for Browser {
                         }
                         // Finder renames the sole chosen node whose name is pressed again, after the
                         // double-click pause; another press cancels it.
-                        let mut clock = rename_clock;
-                        let serial = *clock.peek() + 1;
-                        clock.set(serial);
+                        let serial = rename_press(rename_clock);
                         let plain = crate::platform::modifier_flags().is_empty();
                         let on_name = hit.replace(false);
                         if let Some(rename) = renames
                             .clone()
                             .filter(|_| on_name && sole && !double && plain)
                         {
-                            let (target, pause) =
-                                (target.clone(), TITLEBAR_DOUBLE_CLICK.interval_ms as u64);
-                            crate::platform::Timers::get().after(
-                                Duration::from_millis(pause),
-                                move || {
-                                    if *clock.peek() == serial && *path.peek() == target {
-                                        rename.call(target.clone());
-                                    }
-                                },
+                            let (chosen, target) = (target.clone(), target.clone());
+                            rename_after_pause(
+                                rename_clock,
+                                serial,
+                                move || *path.peek() == chosen,
+                                move || rename.call(target.clone()),
                             );
                         }
                     }

@@ -389,6 +389,29 @@ pub fn grid_step(current: Option<usize>, rows: &[Range<usize>], key: NamedKey) -
 /// follows it alphabetically, ignoring case.
 /// Adds `letters` to the name typed so far, which starts over after a pause of
 /// `COLLECTION.type_select_ms`; `None` for a space that would start it, as AppKit's type select.
+/// Counts a press, or a drag, for Finder's click-to-rename: one that comes before the pause cancels a pending rename.
+pub(crate) fn rename_press(mut clock: State<u64>) -> u64 {
+    let serial = *clock.peek() + 1;
+    clock.set(serial);
+    serial
+}
+
+/// Finder's click-to-rename: runs `rename` once the double-click pause passes with no other press, while `still`
+/// holds, as a second press on the sole selection's name.
+pub(crate) fn rename_after_pause(
+    clock: State<u64>,
+    serial: u64,
+    still: impl Fn() -> bool + 'static,
+    rename: impl Fn() + 'static,
+) {
+    let pause = Duration::from_millis(TITLEBAR_DOUBLE_CLICK.interval_ms as u64);
+    Timers::get().after(pause, move || {
+        if *clock.peek() == serial && still() {
+            rename();
+        }
+    });
+}
+
 pub fn type_select_prefix(typed: &mut (String, Instant), letters: &str) -> Option<String> {
     if typed.1.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64) {
         typed.0.clear();
@@ -979,7 +1002,7 @@ impl Component for CollectionView {
         let mut band = use_state(|| None::<Band>);
         let mut drag_start = use_state(|| None::<(CursorPoint, Vec<usize>)>);
         // Each press counts here, so a pending click-to-rename knows when another press, or a drag, came after it.
-        let mut rename_clock = use_state(|| 0u64);
+        let rename_clock = use_state(|| 0u64);
         let mut drop_target = use_state(|| None::<usize>);
         let mut origin = use_state(|| (0.0f32, 0.0f32));
         let dropped = use_hook(|| {
@@ -1135,20 +1158,19 @@ impl Component for CollectionView {
                             }
                             // Finder renames an item whose name is pressed again once it is the only one
                             // selected, after the double-click pause; another press or a drag cancels it.
-                            let serial = *rename_clock.peek() + 1;
-                            rename_clock.set(serial);
+                            let serial = rename_press(rename_clock);
                             if let Some(rename) = renames
                                 .clone()
                                 .filter(|_| on_name && sole && !double && held.is_empty())
                             {
-                                let pause = TITLEBAR_DOUBLE_CLICK.interval_ms as u64;
-                                Timers::get().after(Duration::from_millis(pause), move || {
-                                    let still =
-                                        selection.is_none_or(|chosen| *chosen.peek() == [index]);
-                                    if *rename_clock.peek() == serial && still {
-                                        rename.call(index);
-                                    }
-                                });
+                                rename_after_pause(
+                                    rename_clock,
+                                    serial,
+                                    move || {
+                                        selection.is_none_or(|chosen| *chosen.peek() == [index])
+                                    },
+                                    move || rename.call(index),
+                                );
                             }
                         }
                         Some(MouseButton::Right) => {
@@ -1237,8 +1259,7 @@ impl Component for CollectionView {
                 if let Some((start, dragged)) = pressed {
                     if (event.global_location() - start).length() as f32 > DRAG.threshold {
                         drag_start.set(None);
-                        let pressed_after = *rename_clock.peek() + 1;
-                        rename_clock.set(pressed_after);
+                        rename_press(rename_clock);
                         if let Some(payload) = draggable.as_ref().filter(|_| !dragged.is_empty()) {
                             let payload = payload.call(dragged.clone());
                             let mut paths = match &payload {
