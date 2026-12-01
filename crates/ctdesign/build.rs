@@ -444,6 +444,9 @@ DATE_FIELD Rgba themes.{theme}.date-field
 DATE_FIELD_BORDER Rgba themes.{theme}.date-field-border
 DATE_FIELD_CONTRAST Rgba themes.{theme}.date-field-contrast
 DATE_FIELD_BORDER_CONTRAST Rgba themes.{theme}.date-field-border-contrast
+COLUMN_DIVIDER Rgba themes.{theme}.column-divider
+COLUMN_GRIP Rgba themes.{theme}.column-grip
+COLUMN_GRIP_SHADE Rgba themes.{theme}.column-grip-shade
 STEPPER_DIVIDER Rgba themes.{theme}.stepper-divider
 STEPPER_DIVIDER_CONTRAST Rgba themes.{theme}.stepper-divider-contrast
 BEZEL BezelPalette themes.{theme}.bezel

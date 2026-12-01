@@ -477,6 +477,12 @@
   --bk-disclosure-row-radius: 7;
   --bk-disclosure-icon: 16;
   --bk-disclosure-column-width: 200;
+  --bk-disclosure-column-divider: 11;
+  --bk-disclosure-column-divider-inset: 3;
+  --bk-disclosure-column-grip: 5;
+  --bk-disclosure-column-grip-inset: 5;
+  --bk-disclosure-column-grip-line: 1;
+  --bk-disclosure-min-column-width: 100;
   --bk-disclosure-inset: 10;
   --bk-disclosure-lead: 16;
   --bk-disclosure-label-gap: 5;
@@ -2529,6 +2535,9 @@
   --bk-accent-toggle-disabled: #0074f3;
   --bk-date-field: #ffffffd9;
   --bk-date-field-border: #00000014;
+  --bk-column-divider: #0000000c;
+  --bk-column-grip: #0000003f;
+  --bk-column-grip-shade: #00000020;
   --bk-date-field-contrast: #ffffffd9;
   --bk-date-field-border-contrast: #00000026;
   --bk-stepper-divider: #0000001e;
@@ -2798,6 +2807,9 @@
     --bk-accent-toggle-disabled: #0b80ff;
     --bk-date-field: #161616d9;
     --bk-date-field-border: #ffffff0c;
+    --bk-column-divider: #ffffff0c;
+    --bk-column-grip: #ffffff3f;
+    --bk-column-grip-shade: #ffffff20;
     --bk-date-field-contrast: #0d0d0dd9;
     --bk-date-field-border-contrast: #ffffff19;
     --bk-stepper-divider: #ffffff1e;
@@ -3067,6 +3079,9 @@
   --bk-accent-toggle-disabled: #0b80ff;
   --bk-date-field: #161616d9;
   --bk-date-field-border: #ffffff0c;
+  --bk-column-divider: #ffffff0c;
+  --bk-column-grip: #ffffff3f;
+  --bk-column-grip-shade: #ffffff20;
   --bk-date-field-contrast: #0d0d0dd9;
   --bk-date-field-border-contrast: #ffffff19;
   --bk-stepper-divider: #ffffff1e;
@@ -3335,6 +3350,9 @@
   --bk-accent-toggle-disabled: #0b80ff;
   --bk-date-field: #161616d9;
   --bk-date-field-border: #ffffff0c;
+  --bk-column-divider: #ffffff0c;
+  --bk-column-grip: #ffffff3f;
+  --bk-column-grip-shade: #ffffff20;
   --bk-date-field-contrast: #0d0d0dd9;
   --bk-date-field-border-contrast: #ffffff19;
   --bk-stepper-divider: #ffffff1e;

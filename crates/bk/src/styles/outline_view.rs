@@ -1,8 +1,13 @@
 use ctdesign::{
-    BODY, DISCLOSURE, DURATION_OUTLINE_EXPAND_MS, Font, HAIRLINE, SPACE_1, ease_out_appkit,
+    BODY, COLUMN_DIVIDER_DARK, COLUMN_DIVIDER_DARK_TINT, COLUMN_DIVIDER_LIGHT, COLUMN_GRIP_DARK,
+    COLUMN_GRIP_DARK_TINT, COLUMN_GRIP_LIGHT, COLUMN_GRIP_SHADE_DARK, COLUMN_GRIP_SHADE_DARK_TINT,
+    COLUMN_GRIP_SHADE_LIGHT, DISCLOSURE, DURATION_OUTLINE_EXPAND_MS, Font, SPACE_1,
+    ease_out_appkit,
 };
 
-use crate::styles::{Animation, ControlStyle, CornerStyle, Role, Shape, ShapeStyle, StateValue};
+use crate::styles::{
+    Animation, ControlStyle, CornerStyle, Role, Shape, ShapeStyle, StateValue, per_scheme,
+};
 
 #[derive(Clone, Debug)]
 pub struct OutlineViewStyle {
@@ -54,8 +59,10 @@ pub struct OutlineViewStyle {
     pub column_chevron: StateValue<ShapeStyle>,
     /// Tengen: `Role(SecondaryLabel)`, `Role(OnSelectedContent)` on a selected row while the view has focus.
     pub selected_chevron: StateValue<ShapeStyle>,
-    /// Tengen: `(Role(Separator), HAIRLINE)`, between `Browser` columns.
-    pub column_separator: (ShapeStyle, f32),
+    /// Tengen: `COLUMN_DIVIDER`, `DISCLOSURE.column_divider` (11): the rounded strip at a `Browser` column's trailing edge that drags its width, as Finder's (docs/barrierkit/11-views.md#browser).
+    pub column_divider: (ShapeStyle, f32),
+    /// Tengen: `COLUMN_GRIP` and `COLUMN_GRIP_SHADE`, the two lines of each bar of the grip at the divider's foot.
+    pub column_grip: (ShapeStyle, ShapeStyle),
     /// Tengen: `Custom { duration_ms: DURATION_OUTLINE_EXPAND_MS, curve: ease_out_appkit }`, `NSOutlineView`'s `animator().expandItem`: only an expansion animates; the chevron and a collapse are instant. `None` makes the expansion jump.
     pub animation: Animation,
     /// Tengen: `BODY`.
@@ -126,7 +133,26 @@ impl ControlStyle for OutlineViewStyle {
             column_chevron: StateValue::new(ShapeStyle::Role(Role::TertiaryLabel)),
             selected_chevron: StateValue::new(ShapeStyle::Role(Role::SecondaryLabel))
                 .focused(ShapeStyle::Role(Role::OnSelectedContent)),
-            column_separator: (ShapeStyle::Role(Role::Separator), HAIRLINE),
+            column_divider: (
+                ShapeStyle::Color(per_scheme([
+                    COLUMN_DIVIDER_LIGHT,
+                    COLUMN_DIVIDER_DARK,
+                    COLUMN_DIVIDER_DARK_TINT,
+                ])),
+                DISCLOSURE.column_divider,
+            ),
+            column_grip: (
+                ShapeStyle::Color(per_scheme([
+                    COLUMN_GRIP_LIGHT,
+                    COLUMN_GRIP_DARK,
+                    COLUMN_GRIP_DARK_TINT,
+                ])),
+                ShapeStyle::Color(per_scheme([
+                    COLUMN_GRIP_SHADE_LIGHT,
+                    COLUMN_GRIP_SHADE_DARK,
+                    COLUMN_GRIP_SHADE_DARK_TINT,
+                ])),
+            ),
             animation: Animation::Custom {
                 duration_ms: DURATION_OUTLINE_EXPAND_MS,
                 curve: ease_out_appkit,

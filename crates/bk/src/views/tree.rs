@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ctdesign::{Rgba, TABLE, TAG_DOTS};
+use ctdesign::{DISCLOSURE, Rgba, TABLE, TAG_DOTS};
 use freya_core::prelude::*;
 use ragnarok::CursorPoint;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
@@ -18,7 +18,8 @@ use crate::scroll::{IdentityModifiers, ScrollPosition, ScrollView};
 use crate::style::text;
 use crate::styles::Painted;
 use crate::styles::{
-    ControlState, Edge, LayoutDirection, OutlineViewStyle, Paints, StateValue, Theme, resolve,
+    ControlState, Edge, LayoutDirection, OutlineViewStyle, Paints, ShapeStyle, StateValue, Theme,
+    resolve,
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{FieldEditor, select, type_select, type_select_prefix};
@@ -586,16 +587,33 @@ impl Component for Browser {
                     })
                     .child(preview.call(current.clone()))
             });
-        let (separator, separator_width) = &style.column_separator;
-        let separator_width = *separator_width;
+        let (strip, strip_width) = (&style.column_divider.0, style.column_divider.1);
+        let divider_width = strip_width + DISCLOSURE.column_divider_inset;
+        let insets = crate::modifiers::use_safe_area_insets();
+        // A column keeps the width its divider was dragged to, as NSBrowser's `setWidth:ofColumn:`.
+        let mut widths = use_state(HashMap::<usize, f32>::new);
+        let mut resizing = use_state(|| None::<(usize, f32, f32)>);
         let (editing, selection_frame) = (&self.editing, &self.selection_frame);
         let (primary, menu) = (self.primary_action.clone(), self.context_menu.clone());
         let views = columns.into_iter().map(|(prefix, nodes)| {
+            let depth = prefix.len();
+            let width = widths
+                .read()
+                .get(&depth)
+                .copied()
+                .unwrap_or(style.column_width);
             let rows = nodes.iter().enumerate().map(|(index, node)| {
                 let mut target = prefix.clone();
                 target.push(index);
                 let chosen =
                     current.get(prefix.len()) == Some(&index) && current.starts_with(&prefix);
+                // Only the last chosen row takes the focus's accent; the folders above it stay grey, as Finder's.
+                let row_state = ControlState {
+                    focused: state.focused && target == current,
+                    ..state
+                };
+                let dimmed = (row_state != state).then(|| Paints::current(row_state));
+                let (paints, state) = (dimmed.as_ref().unwrap_or(&paints), row_state);
                 let trail = node.has_children().then(|| {
                     symbol(
                         Symbol::ChevronRight,
@@ -632,8 +650,8 @@ impl Component for Browser {
                 } else {
                     &style.label
                 };
-                let room = style.column_width
-                    - separator_width
+                let room = width
+                    - divider_width
                     - 2.0 * style.column_padding_x
                     - node
                         .icon
@@ -660,7 +678,7 @@ impl Component for Browser {
                 };
                 let element = row(
                     &style,
-                    &paints,
+                    paints,
                     state,
                     node,
                     chosen,
@@ -715,8 +733,9 @@ impl Component for Browser {
                 rows: rows.collect(),
             };
             let (menu, column_path) = (menu.clone(), prefix.clone());
+            let inset = DISCLOSURE.column_divider_inset;
             rect()
-                .width(Size::px(style.column_width))
+                .width(Size::px(width))
                 .height(Size::fill())
                 .direction(Direction::Horizontal)
                 .on_secondary_down(move |event: Event<PressEventData>| {
@@ -729,9 +748,29 @@ impl Component for Browser {
                 .child(column)
                 .child(
                     rect()
-                        .width(Size::px(separator_width))
+                        .width(Size::px(divider_width))
                         .height(Size::fill())
-                        .background(paints.fill(&StateValue::new(separator.clone()))),
+                        .padding(Gaps::new(
+                            insets.top + inset,
+                            inset,
+                            insets.bottom + inset,
+                            0.0,
+                        ))
+                        .cursor(CursorIcon::ColResize)
+                        .on_mouse_down(move |event: Event<MouseEventData>| {
+                            resizing.set(Some((depth, event.global_location.x as f32, width)));
+                        })
+                        .child(
+                            rect()
+                                .width(Size::px(strip_width))
+                                .height(Size::fill())
+                                .corner_radius(strip_width / 2.0)
+                                .background(paints.fill(&StateValue::new(strip.clone())))
+                                .main_align(Alignment::End)
+                                .cross_align(Alignment::Center)
+                                .padding(Gaps::new(0.0, 0.0, DISCLOSURE.column_grip_inset, 0.0))
+                                .child(column_grip(&style, &paints)),
+                        ),
                 )
                 .content(torin::prelude::Content::flex())
                 .into_element()
@@ -745,6 +784,15 @@ impl Component for Browser {
             .attach(rect(), true)
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(&*self.label)
+            .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                if let Some((depth, from, width)) = *resizing.peek() {
+                    let dragged = width + event.global_location().x as f32 - from;
+                    widths
+                        .write()
+                        .insert(depth, dragged.max(DISCLOSURE.min_column_width));
+                }
+            })
+            .on_global_pointer_up(move |_| resizing.set_if_modified(None))
             .on_key_down(move |event: Event<KeyboardEventData>| {
                 let current = path.peek().clone();
                 let command = event
@@ -800,6 +848,25 @@ impl Component for Browser {
             );
         self.overrides.apply(root)
     }
+}
+
+// Finder's grip: two bars, each a light and a shaded line, mirrored about a line's gap.
+fn column_grip(style: &OutlineViewStyle, paints: &Paints) -> Rect {
+    let (light, shade) = &style.column_grip;
+    let line = |fill: &ShapeStyle| {
+        rect()
+            .width(Size::px(DISCLOSURE.column_grip_line))
+            .height(Size::fill())
+            .background(paints.fill(&StateValue::new(fill.clone())))
+    };
+    rect()
+        .direction(Direction::Horizontal)
+        .height(Size::px(DISCLOSURE.column_grip))
+        .child(line(light))
+        .child(line(shade))
+        .child(rect().width(Size::px(DISCLOSURE.column_grip_line)))
+        .child(line(shade))
+        .child(line(light))
 }
 
 // A column scrolls its chosen row into view when the choice changes, as NSBrowser's `scrollRowToVisible:`.
@@ -984,5 +1051,47 @@ mod tests {
             }
             assert!(shown(), "after {levels} levels");
         }
+    }
+
+    fn two_columns() -> impl IntoElement {
+        let folder =
+            |index: usize| TreeNode::new(format!("{index}")).icon(Image::system(Symbol::Folder));
+        let nodes = (0..10)
+            .map(|index| match index {
+                5 => (0..10).map(folder).fold(folder(index), TreeNode::child),
+                _ => folder(index),
+            })
+            .collect();
+        let selection = use_state(|| vec![5, 5]);
+        Browser::new("Columns", nodes)
+            .selection(selection)
+            .on_selection_frame(|frame| FRAME.set(frame))
+    }
+
+    #[test]
+    fn dragging_a_columns_divider_sets_its_width_down_to_the_minimum() {
+        let size = torin::prelude::Size2D::new(800.0, 300.0);
+        let (mut window, _) = freya_testing::TestingRunner::new(two_columns, size, |_| {}, 1.0);
+        let settle = |window: &mut freya_testing::TestingRunner| {
+            for _ in 0..3 {
+                window.sync_and_update();
+            }
+        };
+        settle(&mut window);
+        let before = FRAME.get().min_x();
+        let divider = DISCLOSURE.column_width - DISCLOSURE.column_divider_inset - 5.0;
+        let mut drag = |from: f64, to: f64| {
+            window.press_cursor((from, 150.0));
+            window.move_cursor((to, 150.0));
+            window.release_cursor((to, 150.0));
+            settle(&mut window);
+            FRAME.get().min_x() - before
+        };
+        assert_eq!(drag(divider as f64, divider as f64 + 50.0), 50.0);
+        // NSBrowser's `minColumnWidth`, 100 on macOS 27, stops a narrower drag.
+        assert_eq!(
+            drag(divider as f64 + 50.0, 0.0),
+            DISCLOSURE.min_column_width - DISCLOSURE.column_width
+        );
     }
 }

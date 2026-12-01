@@ -726,7 +726,14 @@ like Finder's column view (`NSBrowser`). Choosing a node with children, or
 one marked `expandable`, opens the next column. Columns are
 `DISCLOSURE.column_width` (200) wide and scroll sideways. A new path scrolls the
 last column into view, and each column scrolls its chosen row into view, as
-`NSBrowser` does.
+`NSBrowser` does. Each column ends in Finder's divider: a
+`DISCLOSURE.column_divider` (11) rounded strip, `DISCLOSURE.column_divider_inset`
+(3) in from the column's edge and from the bars, with a two-bar grip
+`DISCLOSURE.column_grip_inset` (5) above its foot. Dragging it sets that column's
+width, down to `DISCLOSURE.min_column_width` (100, `NSBrowser.minColumnWidth`
+read on macOS 27.2). The colors are Finder's dark column view; Light mirrors
+them and was not measured. Only the last chosen row takes the focus's accent;
+the chosen folders before it stay grey, as in Finder.
 `.selection(State<Vec<usize>>)` binds the chosen path; without it the view
 keeps its own. `.on_selection_frame(|frame| ..)` gets the frame of the chosen
 node's icon, in the last column with a selection, as in
