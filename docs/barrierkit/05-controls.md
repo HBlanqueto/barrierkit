@@ -80,6 +80,7 @@ do. The padding is always inside the background; outer space is `.margin`.
 | `.background(_:)`, `.border(_:)`, `.cornerRadius(_:)`, `.shadow(…)` | `.background(Fill)`, `.border`, `.corner_radius`, `.shadow` | `BackgroundExt`, `DecorationExt` |
 | `.opacity(_:)`, `.scaleEffect(_:)`, `.rotationEffect(_:)`, `.clipShape(_:)` | `.opacity`, `.scale`, `.rotation`, `.overflow` | `EffectExt` |
 | `.help(_:)`, `.contextMenu(…)` | `.help`, `.context_menu`, any `.on_*` handler | `ViewModifiers`, `EventHandlersExt` |
+| `.dropDestination(for: URL.self)` | `.drop_destination(\|paths\| …)`: the files dropped on the view, once the drag ends | `ViewModifiers` |
 
 ✗ A `rect()` that only carries the modifiers of a control:
 

@@ -111,6 +111,26 @@ pub trait ViewModifiers: EventHandlersExt + Sized {
         crate::tooltip::use_tooltip(text).attach(self)
     }
 
+    /// SwiftUI's `.dropDestination(for:action:)` for files: `action` gets the paths dropped on the view once the drag
+    /// ends.
+    fn drop_destination(self, action: impl Into<Callback<Vec<PathBuf>, ()>>) -> Self {
+        let action = action.into();
+        let dropped = use_hook(|| std::rc::Rc::new(std::cell::RefCell::new(Vec::<PathBuf>::new())));
+        let ended = dropped.clone();
+        // Each file comes as its own drop; the hover's end after them closes the drop, as on Linux it follows at once.
+        self.on_file_drop(move |event: Event<FileEventData>| {
+            dropped
+                .borrow_mut()
+                .extend(event.file_paths.iter().cloned());
+        })
+        .on_global_file_hover_cancelled(move |_| {
+            let paths = std::mem::take(&mut *ended.borrow_mut());
+            if !paths.is_empty() {
+                action.call(paths);
+            }
+        })
+    }
+
     fn focus_ring(self, corner_radius: f32, color: Rgba) -> Self
     where
         Self: DecorationExt,
@@ -430,5 +450,50 @@ mod tests {
         });
         assert_eq!(holders.len(), 2, "one edge per bar: {holders:?}");
         assert!(holders.iter().all(|&children| children > 1), "{holders:?}");
+    }
+
+    thread_local! {
+        static DROPPED: std::cell::RefCell<Vec<std::path::PathBuf>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    fn drop_zone() -> impl IntoElement {
+        rect()
+            .width(Size::px(100.0))
+            .height(Size::px(50.0))
+            .drop_destination(|paths: Vec<std::path::PathBuf>| {
+                DROPPED.with(|dropped| dropped.borrow_mut().extend(paths))
+            })
+    }
+
+    fn file(
+        window: &mut TestingRunner,
+        name: freya_core::integration::FileEventName,
+        y: f64,
+        paths: &[&str],
+    ) {
+        window.send_event(freya_core::integration::PlatformEvent::File {
+            name,
+            cursor: torin::prelude::CursorPoint::new(40.0, y),
+            file_paths: paths.iter().map(std::path::PathBuf::from).collect(),
+        });
+        window.sync_and_update();
+    }
+
+    #[test]
+    fn a_drop_destination_gets_the_files_dropped_on_it_when_the_drag_ends() {
+        use freya_core::integration::FileEventName::*;
+        let (mut window, _) = TestingRunner::new(drop_zone, Size2D::new(200.0, 200.0), |_| {}, 1.0);
+        window.sync_and_update();
+        file(&mut window, FileHover, 20.0, &[]);
+        file(&mut window, FileDrop, 20.0, &["/tmp/a.txt"]);
+        file(&mut window, FileDrop, 20.0, &["/tmp/b.txt"]);
+        assert!(DROPPED.with(|dropped| dropped.borrow().is_empty()));
+        file(&mut window, FileHoverCancelled, 20.0, &[]);
+        assert_eq!(DROPPED.with(|dropped| dropped.borrow().len()), 2);
+        // A drop outside the view never reaches it.
+        file(&mut window, FileDrop, 150.0, &["/tmp/c.txt"]);
+        file(&mut window, FileHoverCancelled, 150.0, &[]);
+        assert_eq!(DROPPED.with(|dropped| dropped.borrow().len()), 2);
     }
 }
