@@ -877,7 +877,13 @@ impl ToolbarSearch {
                 _ => None,
             })
             .collect();
+        // As Finder's, a sheet closes the suggestions until the text changes.
+        let sheet_open = crate::views::feedback::OpenSheets::any();
+        if sheet_open {
+            dismissed_at.set_if_modified(Some(text.clone()));
+        }
         let shown = focused
+            && !sheet_open
             && !text.is_empty()
             && !choices.is_empty()
             && dismissed_at.read().as_deref() != Some(text.as_str());
