@@ -103,6 +103,20 @@ Animations:
 
 Token: `GLASS_CONTROL.height` (36), `GLASS_CONTROL.inset` (4); `TOOLGROUP` (`size.toolgroup-h` 38, the item's slot: its glass sits a `HAIRLINE` inside, so the capsule measures 36 from rim to rim, as Finder's does in 1x captures of both bars (2026-11-30); `item-width` 34.5, `separator-w` 1, `separator-h` 20); `TOOLGROUP_PALETTE` (`toolgroup-separator` `#…39` = 22.4 %, `toolgroup-rim`); `TOOLGROUP_BG_*` (`toolbar-glass-bg`); `TOOLBAR_ITEM_HIGHLIGHT` (32 pt hover circle and veils); `GLASS_CONTROL.hover_*`; `SETTINGS.toolbar_item_gap` (6); `BUTTON.pressed_scale` (1); `ICON_BUTTON.toolbar_icon` (21). None for the press offset, the interaction map, the glass release, the group-edge spring and the returning-glyph fade. Added for the compositor: `GLASS_TOOLGROUP_*` (morph spring, pressed offset, returning glyph) and `GLASS_INTERACTION_*` (hover and press maps, release).
 
+### A 36 pt capsule over content (measured 2026-11-30)
+
+The Back/Forward capsule of a lab Finder window at 1x, Dark, with uniform gray pictures scrolled under the bar at nine levels (0 to 255), in a key window and in one that is not key (captures `fushi-lab/qa/glass/tone-<level>-{active,inactive}.png`). The glass does not see the content: it sees the bar's hard scroll-edge band (section 14), which turns black content into luma 46 and white into 94, and the window's own background into 53. The band `b` below is read in the same rows a few points beside the capsule. Values are luma 0 to 255; the band and the glass carry the same +3 to +4 blue as the window.
+
+| Property | Value | Status |
+|---|---|---|
+| Interior, key window | 40.5 + 0.458 `b`: 61.6 over 46, 65.4 over 53, 67.9 over 59, 71.4 over 66, 73.9 over 72, 76.5 over 78, 79.2 over 83, 81.8 over 89.4, 83.6 over 94; it equals the band at 74.7. Flat across the middle rows; over a band brighter than the glass, the rows near the bottom rim are up to 16 brighter than those near the top | measured |
+| Tone delta, key window | Interior minus band: +15.6, +12.4, +8.9, +5.4, +1.9, −1.5, −3.8, −7.6, −10.4 at the nine bands above (40.5 − 0.542 `b`) | measured |
+| Rim, key window | At the top and bottom (normal at 90°) the outer pixel row is 88.8 + 0.333 `b` at the top and 68 + 0.69 `b` at the bottom (+36 to +49 over the interior); one pixel in it is +7 to +16, two pixels in +4 to +12, then it fades into the interior. At the ends (normal at 0°) there is no bright rim; at 45° about +4 to +9 | measured |
+| Outline, key window | One pixel outside the glass, darker than the band by about 35 levels at the ends (0°), 7 to 16 at 45°, none at the top and bottom | measured |
+| Shadow | None beyond the outline pixel, key or not: the rows 2 to 7 pixels above and below and the columns beside the ends stay within ±2.6 of the band | measured |
+| Window not key | 35.9 + 0.4375 `b`, flat to the edge (56 over 46, 77 over 94; equal to the band at 63.8); no bright rim and no edge brightening; the outline pixel darkens all around, about 15 levels at the top and bottom and 26 at the ends | measured |
+| Lens | Not seen: a uniform band shows no displacement | missing |
+
 ## 2. Back/Forward pair
 
 | Property | Value | Status | Source |
@@ -491,7 +505,7 @@ Nobody has measured these yet.
 1. **Real pointer on the toolbar glass:** the hover fill and its fade in and out; whether the press lasts the whole click; the release fade; any swell, squash or scale; the highlight that follows the pointer (`_NSFlexiglassInteractionDriver`); whether the search morph starts on mouse-down or mouse-up (FM "Needs a real pointer"; LG §12).
 2. **The toolbar platter's variant number** and Finder's container spacing (sections 1, 2).
 3. **Whether Finder's toolbar sets `_contentLensing`** on the content above its glass (section 1).
-4. **The shadow of glass shapes under 160 px** in pixels; the toolbar values are size rules only (LG §12).
+4. **The shadow of glass shapes under 160 px** in pixels, except the 36 pt capsule, which has none beyond its one-pixel outline ([section 1](#a-36-pt-capsule-over-content-measured-2026-11-30)); its lens over a patterned backdrop.
 5. **Back/Forward seam:** AppKit's probe shows none, Finder's notes say a divider; a zoomed capture decides (section 2).
 6. **SwiftUI's held-segment lens and search focus glow** sizes and timings (sections 3, 4).
 7. **Escape, a click outside or a chosen row** for Finder's menus, search field and tags popover (sections 4, 8, 9).
