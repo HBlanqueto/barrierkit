@@ -1979,6 +1979,7 @@ pub struct SidebarPalette {
     pub inactive_selected_ink: Rgba,
     pub inactive_bg: Rgba,
     pub section_ink: Rgba,
+    pub section_ink_inactive: Rgba,
     pub count_ink: Rgba,
     pub line: Rgba,
 }

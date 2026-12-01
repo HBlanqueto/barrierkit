@@ -629,7 +629,8 @@ SIDEBAR_GLASS_BASE Rgba themes.{theme}.sidebar-glass-base
 SIDEBAR_GLASS_SOLID Rgba themes.{theme}.sidebar-glass-solid
 TOOLGROUP_BG Rgba themes.{theme}.toolbar-glass-bg
 SIDEBAR_PALETTE SidebarPalette components.window.sidebar.item item_ink=ink item_icon=icon-ink
-    section_ink=components.window.sidebar.section.ink line=components.window.sidebar.line
+    section_ink=components.window.sidebar.section.ink section_ink_inactive=components.window.sidebar.section.inactive-ink
+    line=components.window.sidebar.line
 TOOLGROUP_PALETTE ToolgroupPalette components.window.toolgroup
 MENU MenuPalette components.shell.menu bg=panel.bg padding=panel.padding shadow=panel.shadow
     min_width=panel.min-width max_width=panel.max-width font_size=item.font-size

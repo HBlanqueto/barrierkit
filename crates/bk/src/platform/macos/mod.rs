@@ -1240,6 +1240,8 @@ impl Runtime {
                 }
             }
         }
+        // A window shown while the app is in the background is not main and gets no notification until it becomes main.
+        self.main_changed(id);
         self.resized(id);
     }
 

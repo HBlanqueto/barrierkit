@@ -3227,7 +3227,8 @@
   --bk-window-sidebar-section-padding-x: 4;
   --bk-window-sidebar-section-size: 11;
   --bk-window-sidebar-section-weight: 600;
-  --bk-window-sidebar-section-ink: var(--bk-ink-muted);
+  --bk-window-sidebar-section-ink: var(--bk-sidebar-section-ink);
+  --bk-window-sidebar-section-inactive-ink: var(--bk-sidebar-section-ink-inactive);
   --bk-window-sidebar-section-chevron: 12;
   --bk-window-toolgroup-height: var(--bk-size-toolgroup-h);
   --bk-window-toolgroup-item-width: 34.5;
@@ -4168,6 +4169,8 @@
   --bk-ink-inactive: #8d8d8d;
   --bk-sidebar-selection-inactive: #e6e6e6;
   --bk-sidebar-selected-ink-inactive: #828282;
+  --bk-sidebar-section-ink: #0000007f;
+  --bk-sidebar-section-ink-inactive: #0000007f;
   --bk-sidebar-bg-inactive: #f1f1f1;
   --bk-ink-strong: #000000d8;
   --bk-sidebar-ink: #000000ff;
@@ -4440,6 +4443,8 @@
     --bk-ink-inactive: #ffffff80;
     --bk-sidebar-selection-inactive: #313131;
     --bk-sidebar-selected-ink-inactive: #808080;
+    --bk-sidebar-section-ink: #ffffff8c;
+    --bk-sidebar-section-ink-inactive: #ffffff3c;
     --bk-sidebar-bg-inactive: #252525;
     --bk-ink-strong: #ffffffd8;
     --bk-sidebar-ink: #ffffffff;
@@ -4712,6 +4717,8 @@
   --bk-ink-inactive: #ffffff80;
   --bk-sidebar-selection-inactive: #313131;
   --bk-sidebar-selected-ink-inactive: #808080;
+  --bk-sidebar-section-ink: #ffffff8c;
+  --bk-sidebar-section-ink-inactive: #ffffff3c;
   --bk-sidebar-bg-inactive: #252525;
   --bk-ink-strong: #ffffffd8;
   --bk-sidebar-ink: #ffffffff;
@@ -4983,6 +4990,8 @@
   --bk-ink-inactive: #ffffff80;
   --bk-sidebar-selection-inactive: #313131;
   --bk-sidebar-selected-ink-inactive: #808080;
+  --bk-sidebar-section-ink: #ffffff8c;
+  --bk-sidebar-section-ink-inactive: #ffffff3c;
   --bk-sidebar-bg-inactive: #252628;
   --bk-ink-strong: #f4f5f6;
   --bk-sidebar-ink: #f4f5f6;

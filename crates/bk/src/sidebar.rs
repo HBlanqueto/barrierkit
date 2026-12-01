@@ -63,6 +63,7 @@ pub(crate) fn sidebar_palette() -> SidebarPalette {
         inactive_ink: ink.secondary_label,
         inactive_selected_ink: ink.secondary_label,
         section_ink: ink.secondary_label,
+        section_ink_inactive: ink.secondary_label,
         count_ink: ink.secondary_label,
         line: ink.separator,
         ..palette

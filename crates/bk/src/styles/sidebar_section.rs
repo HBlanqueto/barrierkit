@@ -22,14 +22,19 @@ pub struct SidebarSectionStyle {
 
 impl ControlStyle for SidebarSectionStyle {
     fn tengen() -> Self {
-        let ink = ShapeStyle::Color(crate::sidebar::sidebar_palette().section_ink);
+        let palette = crate::sidebar::sidebar_palette();
+        // Finder dims the header's title in a window that is not key; its hover chevron stays near the active ink.
+        let title = match crate::platform::window_activated() {
+            true => palette.section_ink,
+            false => palette.section_ink_inactive,
+        };
         Self {
             height: SIDEBAR.section_height as f32,
             margin_bottom: SIDEBAR.section_margin_bottom as f32,
             padding_x: SIDEBAR.section_padding_x as f32,
             chevron_size: SIDEBAR.chevron as f32,
-            title: StateValue::new(ink.clone()),
-            chevron: StateValue::new(ink),
+            title: StateValue::new(ShapeStyle::Color(title)),
+            chevron: StateValue::new(ShapeStyle::Color(palette.section_ink)),
             font: Font {
                 size: SIDEBAR.section_size,
                 weight: SIDEBAR.section_weight,

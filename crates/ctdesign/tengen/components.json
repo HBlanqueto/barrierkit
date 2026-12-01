@@ -1620,7 +1620,8 @@
           "padding-x": 4,
           "size": 11,
           "weight": 600,
-          "ink": "ink-muted",
+          "ink": "sidebar-section-ink",
+          "inactive-ink": "sidebar-section-ink-inactive",
           "chevron": 12
         }
       },
