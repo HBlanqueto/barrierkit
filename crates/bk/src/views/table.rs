@@ -958,6 +958,13 @@ impl Component for Table {
         };
         let selection = self.selection;
         let offset = self.offset;
+        // A table whose rows open is AppKit's outline, as Finder's list view: its rows are outline rows, which
+        // AccessKit lets an assistive app select (AXSelected); a plain table's rows are not.
+        // shortcut: AccessKit takes a set of AXSelected only on item-like roles, which leave out a plain row.
+        let (container_role, row_role) = match self.disclosure.is_some() {
+            true => (AccessibilityRole::Tree, AccessibilityRole::TreeItem),
+            false => (AccessibilityRole::Table, AccessibilityRole::Row),
+        };
         let on_open = self.primary_action.clone().map(|action| {
             Callback::new(move |index: usize| {
                 action.call(
@@ -1244,7 +1251,7 @@ impl Component for Table {
                     .height(Size::px(*row_height))
                     .padding(Gaps::new(0.0, *inset, 0.0, *inset))
                     .on_wheel(row_elastic.wheel(controller, false))
-                    .a11y_role(AccessibilityRole::Row)
+                    .a11y_role(row_role)
                     .a11y_builder(move |node| node.set_selected(selected_row))
                     .child(
                         cells(padding_x, *column_shift, values)
@@ -1440,7 +1447,7 @@ impl Component for Table {
             })
             .filter(|_| band.read().as_ref().is_some_and(|shown| shown.moved));
         let table = track_modifiers(interaction.attach(rect(), true), held)
-            .a11y_role(AccessibilityRole::Table)
+            .a11y_role(container_role)
             .a11y_alt(&*self.label)
             .expanded()
             // Finder's list view keeps its header under the toolbar and its last row above the bottom bar.
@@ -2378,5 +2385,76 @@ mod tests {
         );
         let second = rearranged(&first, 0.5, &rows(&["a", "c"]), |_| None);
         assert_eq!(shown(&second, 0.0), shown(&first, 0.5));
+    }
+
+    #[test]
+    fn an_outline_tables_rows_are_outline_rows_an_assistive_app_can_select() {
+        thread_local! {
+            static OUTLINE: Cell<Option<State<bool>>> = const { Cell::new(None) };
+            static SELECTION: Cell<Option<State<Vec<usize>>>> = const { Cell::new(None) };
+        }
+        fn files() -> impl IntoElement {
+            let (outline, selection) = (use_state(|| false), use_state(|| vec![1]));
+            OUTLINE.set(Some(outline));
+            SELECTION.set(Some(selection));
+            let table = Table::new("Files", ["Name"])
+                .rows(vec![vec!["Fotos".into()], vec!["nota.txt".into()]])
+                .selection(selection);
+            let rows = vec![
+                DisclosureTableRow {
+                    level: 0,
+                    expanded: Some(false),
+                },
+                DisclosureTableRow {
+                    level: 0,
+                    expanded: None,
+                },
+            ];
+            match *outline.read() {
+                true => table.disclosure_rows(rows, |_| {}),
+                false => table,
+            }
+        }
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            files,
+            torin::prelude::Size2D::new(400.0, 300.0),
+            |_| {},
+            1.0,
+        );
+        window.sync_and_update();
+        // An update names only what changed: turning the table into an outline renews it and its rows.
+        let (mut outline, selection) = (
+            OUTLINE.get().expect("the outline flag"),
+            SELECTION.get().expect("the selection"),
+        );
+        window.run_in(|| outline.set(true));
+        let update = window.sync_and_update();
+        let found = |role| {
+            update
+                .nodes
+                .iter()
+                .filter(move |(_, node)| node.role() == role)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(found(AccessibilityRole::Tree).len(), 1);
+        let rows = found(AccessibilityRole::TreeItem);
+        assert_eq!(rows.len(), 2);
+        // AccessKit's macOS adapter turns a set of AXSelected into a click on an item-like node that can be
+        // clicked and has a selected state (accesskit_macos `setAccessibilitySelected:`).
+        assert!(rows.iter().all(|(_, row)| {
+            row.is_selected().is_some() && row.supports_action(accesskit::Action::Click)
+        }));
+        let (unselected, _) = rows
+            .iter()
+            .find(|(_, row)| row.is_selected() == Some(false))
+            .expect("the row not selected");
+        window.send_accessibility_action(accesskit::ActionRequest {
+            action: accesskit::Action::Click,
+            target_tree: accesskit::TreeId::ROOT,
+            target_node: *unselected,
+            data: None,
+        });
+        window.sync_and_update();
+        assert_eq!(*selection.peek(), vec![0]);
     }
 }

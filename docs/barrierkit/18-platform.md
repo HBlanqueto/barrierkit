@@ -341,7 +341,10 @@ It is lazy: the runner builds the tree only after VoiceOver or the AX API first
 asks, and answers that first query with the whole tree. A client then reads the
 role, title, value, help, identifier, frame and children of each node,
 `AXPress` clicks it, and setting `AXSelected` on a list item, a tree item or a
-collection's item selects it.
+collection's item selects it. A table with disclosure rows is an outline
+(`AXOutline` of `AXRow`, as Finder's list view), so its rows take `AXSelected`
+too; a plain table's rows do not, since AccessKit takes it only on item-like
+roles.
 
 | Screen reader asks | The runner does |
 |---|---|
