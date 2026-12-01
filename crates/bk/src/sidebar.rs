@@ -97,6 +97,14 @@ fn unemphasized(s: SidebarItemStyle) -> SidebarItemStyle {
     }
 }
 
+// In an inactive window AppKit's sidebar greys an unselected row's glyph, a tag's colored dot too.
+fn glyph_color(tint: Rgba, selected: bool, activated: bool, inactive: Rgba) -> Rgba {
+    match activated || selected {
+        true => tint,
+        false => inactive,
+    }
+}
+
 // Over glass the selection is a veil the glass shows through, as in SwiftUI; elsewhere it is the opaque token.
 fn glass_selection() -> Option<GlassSelection> {
     crate::glass_panel::sidebar_glass().map(|_| match theme::resolved().scheme {
@@ -720,7 +728,12 @@ impl Component for SidebarItem {
                                 glyph,
                                 style.symbol_size,
                                 style.symbol_stroke,
-                                paints.color(ink.resolve(state)),
+                                glyph_color(
+                                    paints.color(ink.resolve(state)),
+                                    selected,
+                                    crate::platform::window_activated(),
+                                    sidebar_palette().inactive_ink,
+                                ),
                             ))
                             .into_element()
                     }
@@ -1029,6 +1042,22 @@ impl Component for SidebarAccount {
                     )),
             );
         self.overrides.apply(root)
+    }
+}
+
+#[cfg(test)]
+mod glyph_tests {
+    use super::*;
+
+    #[test]
+    fn an_inactive_window_greys_an_unselected_rows_tinted_glyph() {
+        let (red, gray) = (
+            Rgba::rgba8(255, 66, 69, 1.0),
+            Rgba::rgba8(152, 152, 157, 1.0),
+        );
+        assert_eq!(glyph_color(red, false, false, gray), gray);
+        assert_eq!(glyph_color(red, false, true, gray), red);
+        assert_eq!(glyph_color(red, true, false, gray), red);
     }
 }
 
