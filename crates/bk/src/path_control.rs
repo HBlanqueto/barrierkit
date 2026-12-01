@@ -1,9 +1,10 @@
-use ctdesign::{Rgba, SYMBOL};
+use ctdesign::{DRAG, Rgba, SYMBOL};
 use freya_core::prelude::*;
 use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Duration;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 
 use crate::animation::use_animated;
@@ -12,6 +13,7 @@ use crate::controls::dimmed;
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::menu::MenuItem;
 use crate::menu::measure_face;
+use crate::platform::Timers;
 use crate::style::with_font;
 use crate::styles::{
     ControlState, Paints, PathControlStyle, Role, ShapeStyle, StateValue, Theme, resolve,
@@ -262,6 +264,8 @@ impl Component for Crumb {
         let mut area = use_state(Area::default);
         let mut targeted = use_state(|| false);
         let dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
+        // Each change of the hovered segment counts, so a pending spring knows the drag moved on.
+        let springs = use_hook(|| Rc::new(Cell::new(0u64)));
         let cut = self.fitted < self.natural;
         // Under the pointer or a drag a cut item opens to its whole name and pushes the items after it, as Finder's.
         let opened = use_animated(
@@ -310,9 +314,27 @@ impl Component for Crumb {
             })
             .map(self.on_drop.clone(), |el, action| {
                 let (dropping, left) = (dropped.clone(), dropped);
+                let (spring, moved) = (self.primary_action.clone(), springs.clone());
                 el.on_global_file_hover(move |event: Event<FileEventData>| {
                     let at = (event.cursor.x as f32, event.cursor.y as f32);
-                    targeted.set_if_modified(area.peek().contains(at.into()));
+                    let inside = area.peek().contains(at.into());
+                    if inside == *targeted.peek() {
+                        return;
+                    }
+                    targeted.set(inside);
+                    springs.set(springs.get() + 1);
+                    // A segment held under the drag opens, as Finder's path bar springs.
+                    if let (true, Some(spring)) = (inside, spring.clone()) {
+                        let (hover, springs) = (springs.get(), springs.clone());
+                        Timers::get().after(
+                            Duration::from_millis(DRAG.spring_delay_ms as u64),
+                            move || {
+                                if springs.get() == hover {
+                                    spring.call(index);
+                                }
+                            },
+                        );
+                    }
                 })
                 .on_file_drop(move |event: Event<FileEventData>| {
                     if *targeted.peek() {
@@ -323,6 +345,7 @@ impl Component for Crumb {
                 })
                 // Each dropped file comes as its own event; the hover's end after them closes the drop.
                 .on_global_file_hover_cancelled(move |_| {
+                    moved.set(moved.get() + 1);
                     targeted.set_if_modified(false);
                     let paths = std::mem::take(&mut *left.borrow_mut());
                     if !paths.is_empty() {
