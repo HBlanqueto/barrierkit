@@ -164,7 +164,7 @@ impl SplitView {
         self
     }
 
-    /// AppKit's `automaticallyAdjustsSafeAreaInsets`: the detail lays out under the inspector, whose width it gets as its trailing safe-area inset, so content shows blurred through the pane's glass, as Finder's. On AppKit's own panes only.
+    /// AppKit's `automaticallyAdjustsSafeAreaInsets`: the detail lays out under the inspector, whose width it gets as its trailing safe-area inset, so content shows blurred through the pane's glass, as Finder's. On AppKit's own panes, and on Linux where the compositor draws the pane's glass.
     pub fn automatically_adjusts_safe_area_insets(mut self, adjusts: bool) -> Self {
         self.adjusts_safe_area = adjusts;
         self
@@ -233,6 +233,9 @@ impl Component for SplitView {
             crate::animation::use_animated(f32::from(u8::from(*presented.read())), style.animation);
         let native_panes = crate::glass_panel::native_pane_glass();
         let drawn_panes = !native_panes && crate::glass_panel::sidebar_glass().is_some();
+        // Where the compositor serves glass (Malaysia), the inspector is a chrome of its own whose glass blurs the
+        // detail under it, as AppKit's pane; a glass on the window's own surface would show what lies behind it.
+        let compositor_pane = drawn_panes && crate::glass::native_glass();
         let mut inspector_span = use_state(|| 0.0f32);
         // The room the columns before the detail leave, as last laid out: a pane keeps the detail at
         // `inspector_detail_min` beside it, as Finder's preview pane.
@@ -261,7 +264,8 @@ impl Component for SplitView {
             }
         };
         let inspector_width = pixel_aligned(inspector_column * inspector_shown);
-        let under = self.adjusts_safe_area && native_panes && self.inspector.is_some();
+        let under =
+            self.adjusts_safe_area && (native_panes || compositor_pane) && self.inspector.is_some();
         let outer = crate::modifiers::use_safe_area_insets();
         // A detail laid out under the inspector already spans it: its bar runs over the pane without an overhang.
         inspector_span.set_if_modified(match (&self.inspector, under) {
@@ -287,7 +291,9 @@ impl Component for SplitView {
         let mut inspector_area = use_state(Area::default);
         let mut detail_area = use_state(Area::default);
         crate::glass_panel::use_publish_inspector(
-            ((native_panes || drawn_panes) && self.inspector.is_some() && inspector_shown > 0.0)
+            ((native_panes || (drawn_panes && !compositor_pane))
+                && self.inspector.is_some()
+                && inspector_shown > 0.0)
                 .then(|| {
                     let mut area = *inspector_area.read();
                     area.origin.y += divider_top;
@@ -571,13 +577,14 @@ impl Component for SplitView {
                     )),
             )
             .maybe_child(
-                (!native_panes && self.inspector.is_some() && inspector_shown > 0.0).then(|| {
-                    rect()
-                        .width(Size::px(style.inspector_line.1))
-                        .height(Size::fill())
-                        .padding(Gaps::new(divider_top, 0.0, 0.0, 0.0))
-                        .child(line())
-                }),
+                (!native_panes && !under && self.inspector.is_some() && inspector_shown > 0.0)
+                    .then(|| {
+                        rect()
+                            .width(Size::px(style.inspector_line.1))
+                            .height(Size::fill())
+                            .padding(Gaps::new(divider_top, 0.0, 0.0, 0.0))
+                            .child(line())
+                    }),
             )
             .maybe_child(
                 self.inspector
@@ -596,14 +603,20 @@ impl Component for SplitView {
                             .on_sized(move |event: Event<SizedEventData>| {
                                 inspector_area.set_if_modified(event.area)
                             })
-                            .maybe_child(native_panes.then(Declared::pane))
+                            .maybe_child((native_panes || compositor_pane).then(Declared::pane))
                             .maybe_child(drawn_panes.then(|| {
                                 let height = inspector_area.read().size.height - divider_top;
-                                crate::glass_panel::hole(
-                                    (0.0, divider_top),
-                                    (inspector_width, height),
-                                    0.0,
-                                )
+                                match compositor_pane {
+                                    true => Declared::pane_glass(
+                                        (0.0, divider_top),
+                                        (inspector_width, height),
+                                    ),
+                                    false => crate::glass_panel::hole(
+                                        (0.0, divider_top),
+                                        (inspector_width, height),
+                                        0.0,
+                                    ),
+                                }
                             }))
                             .child(
                                 rect()
@@ -615,7 +628,7 @@ impl Component for SplitView {
                                         inspector.clone(),
                                     )),
                             )
-                            .maybe_child(native_panes.then(|| {
+                            .maybe_child((native_panes || under).then(|| {
                                 // SwiftUI's divider starts under the bar's veil, as the bar runs over the inspector.
                                 // Freya paints deeper nodes later; the divider runs to the window's bottom over the inspector's bars, as the grip does.
                                 line()
@@ -624,7 +637,7 @@ impl Component for SplitView {
                                     .layer(crate::scroll::THUMB_LAYER + 1)
                             }))
                             .maybe_child(
-                                (native_panes && divided)
+                                ((native_panes || under) && divided)
                                     .then(|| inspector_bar_line(bar_height))
                                     .flatten(),
                             )
@@ -671,16 +684,17 @@ impl Component for SplitView {
                 )
             }))
             .maybe_child(
-                (bleeds && self.inspector.is_some() && inspector_width > 0.0).then(|| {
-                    crate::glass_panel::bleed(
-                        (inspector_width, height),
-                        Position::new_absolute().right(0.0).top(0.0),
-                        false,
-                    )
-                }),
+                (bleeds && !compositor_pane && self.inspector.is_some() && inspector_width > 0.0)
+                    .then(|| {
+                        crate::glass_panel::bleed(
+                            (inspector_width, height),
+                            Position::new_absolute().right(0.0).top(0.0),
+                            false,
+                        )
+                    }),
             )
             // The detail under the pane shows through its material, below the bar's band; over the content's own layers.
-            .maybe_child((under && inspector_width > 0.0).then(|| {
+            .maybe_child((under && native_panes && inspector_width > 0.0).then(|| {
                 rect()
                     .position(Position::new_absolute().right(0.0).top(divider_top))
                     .layer(crate::scroll::THUMB_LAYER)

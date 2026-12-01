@@ -396,8 +396,8 @@ window with a 213 pt sidebar. Not built: Finder's collapse of a pane dragged
 below about half its minimum.
 
 `.automatically_adjusts_safe_area_insets(true)` is AppKit's
-`NSSplitViewItem.automaticallyAdjustsSafeAreaInsets`, on AppKit's own panes: the
-detail lays out under the inspector and gets its width as the
+`NSSplitViewItem.automaticallyAdjustsSafeAreaInsets`, on AppKit's own panes and
+on Linux where the compositor serves glass: the detail lays out under the inspector and gets its width as the
 `SafeAreaInsets.trailing` of its views. A vertical `ScrollView` keeps its bar
 left of it, a sideways one ends its range and its bar there, a `Table` lays its
 columns out in the clear width (wider ones run under the pane) and a
@@ -409,7 +409,11 @@ what lies under it: blurred by `MATERIAL_INSPECTOR_BLUR` (9; the research's σ o
 (grey 42 at 0.64 in Dark), uniform and in the active and the inactive window, as
 Finder's preview pane over the items under it
 ([content-under-pane.md](https://github.com/HBlanqueto/fushi/blob/main/docs/finder-behavior/content-under-pane.md)
-§2). Light's tint mirrors the sidebar's and was not measured.
+§2). Light's tint mirrors the sidebar's and was not measured. On Linux the
+compositor draws that glass instead: the pane is a chrome of its own with a
+square `regular` glass ([15](15-backdrops-and-media.md)), so Malaysia blurs the
+detail under it; a glass on the window's own surface would show what lies
+behind the window.
 
 As SwiftUI's, the inspector starts below the bar, and the bar runs over it to
 the window's edge, so the trailing items sit above the inspector. A `Form` in

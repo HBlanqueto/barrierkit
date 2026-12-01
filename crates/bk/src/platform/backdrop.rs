@@ -187,6 +187,24 @@ impl Declared {
         })
     }
 
+    // The inspector's own glass where the compositor draws it: regular and square, with no rim, as AppKit's pane.
+    pub(crate) fn pane_glass((left, top): (f32, f32), (width, height): (f32, f32)) -> Element {
+        crate::glass::leaf(Self {
+            effect: Effect::Glass {
+                radius: 0,
+                clear: false,
+                spacing: 0,
+                tint: None,
+                rim: None,
+            },
+            layout: crate::glass::layout(
+                Size::px(width),
+                Size::px(height),
+                Position::new_absolute().top(top).left(left),
+            ),
+        })
+    }
+
     pub(crate) fn titlebar(height: f32) -> Element {
         crate::glass::leaf(Self {
             effect: Effect::Titlebar,

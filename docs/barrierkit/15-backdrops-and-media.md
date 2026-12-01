@@ -196,7 +196,9 @@ the toolbar's groups) keeps its HAIRLINE rim in the toolbar group's `rim`
 colour: AppKit draws it on macOS, and on Linux the kit draws it just outside the
 glass, since Malaysia draws none yet (`SYSTEM_GLASS_RIM`). The sidebar stays
 the kit's own `behind_window` panel: no split view of the system draws it on
-Linux (`NATIVE_PANES`). The kit blurs nothing itself: where the
+Linux (`NATIVE_PANES`). The inspector's pane does not: a chrome of its own
+holds a square `regular` glass with no rim over its rect, below the toolbar's
+chromes, so the compositor blurs the detail laid out under it. The kit blurs nothing itself: where the
 compositor does not serve a glass, `GlassContainer` draws a flat rounded
 rectangle of its tint (the opaque solid under Reduce Transparency), and a
 `ShapeStyle::Material(Thickness)` paints its tint with no blur. The sidebar is
