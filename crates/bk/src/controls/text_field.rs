@@ -20,8 +20,8 @@ use crate::password::PasswordField;
 use crate::spelling::{InputParagraphs, Squiggles, char_index, use_misspellings};
 use crate::style::text_style;
 use crate::styles::{
-    ControlState, Painted, Paints, SearchFieldStyle, SecureFieldStyle, ShapeStyle, StateValue,
-    TextFieldStyle, Theme, TokenFieldStyle, resolve,
+    ControlState, Painted, Paints, SearchFieldStyle, SecureFieldStyle, Shape, ShapeStyle,
+    StateValue, TextFieldStyle, Theme, TokenFieldStyle, resolve,
 };
 use crate::symbol::{Symbol, stroked_symbol};
 use crate::theme::color;
@@ -448,7 +448,11 @@ impl Component for SearchField {
 
     fn render(&self) -> impl IntoElement {
         let style: SearchFieldStyle = resolve(&self.style);
-        let token_style: TokenFieldStyle = resolve(&Theme::tengen());
+        // SwiftUI's searchable tokens are capsules, where NSTokenField's are 2 pt rounded rectangles.
+        let token_style = TokenFieldStyle {
+            token_shape: Shape::Capsule,
+            ..resolve(&Theme::tengen())
+        };
         let mut value = self.value;
         let padding = style.padding_x;
         let icon = style.icon_size;
