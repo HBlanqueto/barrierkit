@@ -126,7 +126,7 @@ Token: `GLASS_TOOLGROUP_TONE_DARK` and `GLASS_TOOLGROUP_INACTIVE_DARK`, `[gain, 
 | Glass | Regular glass capsule of its own: `isNavigational` items sit at the leading edge in their own platter | measured | CM "What fixes each size" 3 |
 | Size | 73 × 36 (AppKit unified); Finder draws 75 wide (x 236–311), AX inner group 75 × 38 | measured | CM "What fixes each size" 2; FW "Toolbar" |
 | Shape | Capsule, radius 18 | measured | CM "What fixes each size" 1 |
-| Seam | AppKit's pair has no divider (a row at mid-height reads the same on both sides); Finder's notes say "one capsule with a divider" | measured; the two disagree | CM "Groups and dividers"; FW "Toolbar" |
+| Seam | Finder's pair has a divider: 1 pt wide and 20 pt tall, centred, 8 pt below the top rim, white at about 30 % over the glass (29 to 32 % in a key window over bands of 46 to 94, 30 % in one that is not key). AppKit's own pair has none (a row at mid-height reads the same on both sides) | measured | 1x Finder captures `fushi-lab/qa/glass/tone-*.png`, 2026-11-30; CM "Groups and dividers" |
 | Glyphs | Chevron ink 8.75 × 14.75; centres 36.9 apart (18.1 and 55.0 of 73) | measured | CM "What fixes each size" 2, 4 |
 | Blur, lens, rim, shadow | As section 1 (`m` = 36) | inferred: same size and glass | LG §5 |
 | Merges with | Nothing: its own platter | measured | CM "What fixes each size" 3 |
@@ -509,15 +509,14 @@ Nobody has measured these yet.
 2. **The toolbar platter's variant number**, and Finder's container spacing measured directly rather than bracketed from one split (section 1).
 3. **Whether Finder's toolbar sets `_contentLensing`** on the content above its glass (section 1).
 4. **The shadow of glass shapes under 160 px** in pixels, except the 36 pt capsule, which has none beyond its one-pixel outline ([section 1](#a-36-pt-capsule-over-content-measured-2026-11-30)); its lens over a patterned backdrop.
-5. **Back/Forward seam:** AppKit's probe shows none, Finder's notes say a divider; a zoomed capture decides (section 2).
-6. **SwiftUI's held-segment lens and search focus glow** sizes and timings (sections 3, 4).
-7. **Escape, a click outside or a chosen row** for Finder's menus, search field and tags popover (sections 4, 8, 9).
-8. **The sidebar's lens**, and Finder's own sidebar hide and show (only AppKit and SwiftUI probes were measured) (section 6).
-9. **The inspector material in light** (section 6).
-10. **The tab bar appearing and leaving** (section 7).
-11. **The menu's kernel under the slider at 1** (section 8).
-12. **The alert's glass:** variant, tone, rendered silhouette and slider (section 11).
-13. **The tooltip's edge and shadow**, and whether tooltips, alerts and sheets follow the slider (sections 10–12).
-14. **The blur behind the path bar** (section 13).
-15. **How the scroll pocket fades in** as content scrolls under it (section 14).
-16. **Reduce Motion** for sheets, alerts, popovers, menus and every Finder motion; **Light appearance** for every Finder colour; **scale 2** for every glass figure (MP §4; FM "What could not be measured"; LG §2).
+5. **SwiftUI's held-segment lens and search focus glow** sizes and timings (sections 3, 4).
+6. **Escape, a click outside or a chosen row** for Finder's menus, search field and tags popover (sections 4, 8, 9).
+7. **The sidebar's lens**, and Finder's own sidebar hide and show (only AppKit and SwiftUI probes were measured) (section 6).
+8. **The inspector material in light** (section 6).
+9. **The tab bar appearing and leaving** (section 7).
+10. **The menu's kernel under the slider at 1** (section 8).
+11. **The alert's glass:** variant, tone and slider; its frame's silhouette is measured (section 11).
+12. **The tooltip's edge and shadow**, and whether tooltips, alerts and sheets follow the slider (sections 10–12).
+13. **The blur behind the path bar** (section 13).
+14. **How the scroll pocket fades in** as content scrolls under it (section 14).
+15. **Reduce Motion** for sheets, alerts, popovers, menus and every Finder motion; **Light appearance** for every Finder colour; **scale 2** for every glass figure (MP §4; FM "What could not be measured"; LG §2).
