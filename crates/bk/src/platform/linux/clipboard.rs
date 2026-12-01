@@ -35,6 +35,10 @@ const PNG: &str = "image/png";
 // GNOME's clipboard type for files: "copy" or "cut", then one URI per line (Nautilus, Thunar and Caja read it).
 const GNOME_COPIED_FILES: &str = "x-special/gnome-copied-files";
 const FILE_MIMES: [&str; 2] = [URI_LIST, GNOME_COPIED_FILES];
+// A reference drag (a sidebar row) carries its URI list under a type of the kit's own: no other app takes it, so a drop
+// outside ends cancelled, as AppKit's source that offers nothing outside the app.
+const REFERENCE: &str = "application/x-barrierkit-reference";
+const DROPPED_MIMES: [&str; 2] = [URI_LIST, REFERENCE];
 pub(super) const TEXT_MIMES: [&str; 3] = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING"];
 const MAX_RECEIVED: u64 = 16 << 20;
 
@@ -88,6 +92,7 @@ impl Runtime {
         surface: &ObjectId,
         payload: DragPayload,
         picture: Option<DragPicture>,
+        reference: bool,
         on_end: Option<DragEnding>,
     ) {
         let Some(index) = self.surface_index_by_id(surface) else {
@@ -105,9 +110,13 @@ impl Runtime {
         let icon = picture
             .zip(self.shm.as_ref())
             .and_then(|(picture, shm)| drag_icon(&picture, scale, &self.compositor, shm, &self.qh));
-        let source =
-            data.manager
-                .create_drag_and_drop_source(&self.qh, payload.mimes(), DndAction::Copy);
+        let mimes = match reference {
+            true => vec![REFERENCE],
+            false => payload.mimes(),
+        };
+        let source = data
+            .manager
+            .create_drag_and_drop_source(&self.qh, mimes, DndAction::Copy);
         source.start_drag(device, &origin, icon.as_ref().map(|(icon, _)| icon), serial);
         // The icon's buffer and offset are committed once it holds the drag icon role.
         if let Some((icon, _)) = &icon {
@@ -249,6 +258,13 @@ struct Drag {
     icon: Option<DragIcon>,
     on_end: Option<DragEnding>,
     action: DndAction,
+}
+
+// The type a drop's files come under: the URI list, or a reference drag's own.
+fn dropped_mime(offered: &[String]) -> Option<&'static str> {
+    DROPPED_MIMES
+        .into_iter()
+        .find(|mime| offered.iter().any(|offer| offer == mime))
 }
 
 fn dnd_operation(action: DndAction) -> DragOperation {
@@ -439,9 +455,9 @@ impl DataDeviceHandler for Runtime {
         let Some(offer) = self.drag_offer() else {
             return;
         };
-        let has_files = offer.with_mime_types(|mimes| mimes.iter().any(|mime| mime == URI_LIST));
-        offer.accept_mime_type(offer.serial, has_files.then(|| URI_LIST.to_owned()));
-        if has_files {
+        let files = offer.with_mime_types(dropped_mime);
+        offer.accept_mime_type(offer.serial, files.map(str::to_owned));
+        if files.is_some() {
             offer.set_actions(DndAction::Copy, DndAction::Copy);
             self.hover(surface, x, y);
         }
@@ -481,7 +497,10 @@ impl DataDeviceHandler for Runtime {
         let (Some(offer), Some(target)) = (self.drag_offer(), self.drag_target.clone()) else {
             return;
         };
-        let Ok(pipe) = offer.receive(URI_LIST.to_owned()) else {
+        let Some(mime) = offer.with_mime_types(dropped_mime) else {
+            return;
+        };
+        let Ok(pipe) = offer.receive(mime.to_owned()) else {
             return;
         };
         let uris = Arc::new(OnceLock::new());
@@ -635,7 +654,7 @@ impl DragPayload {
                     .join("\n")
                     .into_bytes()
             }
-            DragPayload::Files(paths) if mime == URI_LIST => paths
+            DragPayload::Files(paths) if mime == URI_LIST || mime == REFERENCE => paths
                 .iter()
                 .map(|path| file_uri(path) + "\r\n")
                 .collect::<String>()
@@ -668,6 +687,24 @@ sctk::delegate_shm!(Runtime);
 #[cfg(test)]
 mod drag_tests {
     use super::*;
+
+    #[test]
+    fn a_reference_drag_drops_its_files_only_into_the_kit() {
+        let offered = |mimes: &[&str]| {
+            mimes
+                .iter()
+                .map(|mime| mime.to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            dropped_mime(&offered(&[URI_LIST, "text/plain"])),
+            Some(URI_LIST)
+        );
+        assert_eq!(dropped_mime(&offered(&[REFERENCE])), Some(REFERENCE));
+        assert_eq!(dropped_mime(&offered(&["text/plain"])), None);
+        let payload = DragPayload::Files(vec![PathBuf::from("/tmp/a b")]);
+        assert_eq!(payload.bytes(REFERENCE), payload.bytes(URI_LIST));
+    }
 
     #[test]
     fn wayland_actions_map_to_one_drag_operation() {

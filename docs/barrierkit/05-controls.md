@@ -1026,7 +1026,8 @@ drag.attach(rect(), || DragPayload::Files(paths.clone()))
 
 A sidebar row's drag ([`SidebarItem::draggable`](10-sidebar.md#sidebaritem)) hears its `DragEnd`: on macOS
 `draggingSession:endedAtPoint:operation:` reports it and the row offers no operation outside the app, so a drop there
-ends as `None`; on Wayland the last `action` event with `dnd_finished` reports it, and `cancelled` is `None`. The
+ends as `None`; on Wayland the row offers only the kit's own type (`application/x-barrierkit-reference`), which no
+other app takes, the last `action` event with `dnd_finished` reports the end, and `cancelled` is `None`. The
 callback runs on the kit's next turn, as the system reports the end outside Freya's.
 
 A type of the app joins in through `Transferable` ([13](13-app.md#clipboard)): `drag.attach(rect(), move || note.payload())`.
