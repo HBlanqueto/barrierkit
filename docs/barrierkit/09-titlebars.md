@@ -319,6 +319,8 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
 - Items in a zone are `item_gap` (`SETTINGS.toolbar_item_gap`, 6, as NSToolbar spaces Finder's capsules) apart; the bar's ends keep `sidebar_padding_x` (7). A `.left` view comes first in
   the left zone and replaces the sidebar toggle.
 - A bar with toolbar items is the unified one.
+- `ToolbarItem::help(text)` (`NSToolbarItem.toolTip`) shows the item's tooltip, as Finder's
+  toolbar shows one over every item; on Linux it is a `tool_tip` popup the compositor draws.
 - Overflow, as Finder: `ToolbarItem::menu_form(rows, on_activate)` (AppKit's
   `menuFormRepresentation`) lets an item leave the unified bar. When the title
   would get narrower than `TITLEBAR_TITLE_MIN_WIDTH` (160, measured in Finder

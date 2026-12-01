@@ -7,6 +7,16 @@ use crate::buttons::MenuButton;
 use crate::compact::IconButton;
 use crate::controls::ToolGroup;
 use crate::menu::MenuItem;
+use crate::modifiers::ViewModifiers;
+
+#[derive(PartialEq)]
+struct Help(Element, Cow<'static, str>);
+
+impl Component for Help {
+    fn render(&self) -> impl IntoElement {
+        rect().child(self.0.clone()).help(self.1.clone())
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolbarItemPlacement {
@@ -91,6 +101,17 @@ impl ToolbarItem {
         on_activate: impl Into<Callback<String, ()>>,
     ) -> Self {
         self.menu_form = Some((rows, on_activate.into()));
+        self
+    }
+
+    /// `NSToolbarItem.toolTip`, SwiftUI's `.help`: the tooltip over the item's view and its collapsed form; call it after
+    /// `collapsed`. The tooltip lives in a component of its own, so a bar that builds its items conditionally keeps its hooks.
+    pub fn help(mut self, text: impl Into<Cow<'static, str>>) -> Self {
+        let text = text.into();
+        self.view = Help(self.view, text.clone()).into_element();
+        self.collapsed = self
+            .collapsed
+            .map(|view| Help(view, text.clone()).into_element());
         self
     }
 
@@ -232,5 +253,53 @@ pub(crate) fn row(mut views: Vec<Element>, gap: f32) -> Option<Element> {
                 .children(views)
                 .into_element(),
         ),
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod help_tests {
+    use freya_testing::TestingRunner;
+    use torin::prelude::Size2D;
+
+    use super::*;
+    use crate::platform::{WindowControls, WindowOptions};
+    use crate::titlebar::Titlebar;
+
+    // As Fushi's Hide Toolbar: the bar's items come and go between renders, each with its tooltip.
+    fn bar() -> impl IntoElement {
+        let mut shown = use_state(|| false);
+        use_side_effect(move || {
+            let now = *shown.peek();
+            shown.set(!now);
+        });
+        let bar = Titlebar::new().title("Fotos");
+        if *shown.read() {
+            bar.toolbar(
+                ToolbarItem::new(
+                    ToolbarItemPlacement::PrimaryAction,
+                    IconButton::new(crate::symbol::Symbol::Folder, "New Folder"),
+                )
+                .help("Create a new folder in the current location"),
+            )
+        } else {
+            bar
+        }
+    }
+
+    #[test]
+    fn items_with_tooltips_can_come_and_go_between_renders() {
+        let (controls, timers) = WindowControls::detached(&WindowOptions::new("Fotos", "fotos"));
+        let (mut window, ()) = TestingRunner::new(
+            bar,
+            Size2D::new(600.0, 120.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+                runner.provide_root_context(move || controls);
+            },
+            1.0,
+        );
+        for _ in 0..6 {
+            window.sync_and_update();
+        }
     }
 }
