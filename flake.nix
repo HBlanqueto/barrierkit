@@ -91,6 +91,7 @@
             <dir>${pkgs.adwaita-fonts}/share/fonts</dir>
             <dir>${pkgs.geist-font}/share/fonts</dir>
             <dir>${pkgs.inter}/share/fonts</dir>
+            <dir>${pkgs.noto-fonts-color-emoji}/share/fonts</dir>
           </fontconfig>
         '';
       in {
@@ -137,6 +138,7 @@
             pkgs.adwaita-fonts
             pkgs.geist-font
             pkgs.inter
+            pkgs.noto-fonts-color-emoji
           ];
 
           RUSTFLAGS = "-C link-arg=-fuse-ld=mold -C link-arg=-Wl,-rpath,${libraryPath}";
