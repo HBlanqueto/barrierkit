@@ -139,6 +139,8 @@ pub struct Table {
     scroll_bar: bool,
     hidden_columns: Option<State<Vec<usize>>>,
     fixed_columns: Vec<usize>,
+    column_order: Option<State<Vec<usize>>>,
+    column_widths: Option<State<Vec<Option<f32>>>>,
     style: Theme,
     overrides: Overrides,
     key: DiffKey,
@@ -177,6 +179,8 @@ impl Table {
             scroll_bar: true,
             hidden_columns: None,
             fixed_columns: Vec::new(),
+            column_order: None,
+            column_widths: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
             key: DiffKey::None,
@@ -189,9 +193,23 @@ impl Table {
         self
     }
 
-    /// Keeps `column` shown and out of the header's menu, as Finder's Name.
+    /// Keeps `column` shown, in its place and out of the header's menu, as Finder's Name.
     pub fn disabled_customization(mut self, column: usize) -> Self {
         self.fixed_columns.push(column);
+        self
+    }
+
+    /// The columns' left-to-right order, kept by the app: dragging a header sideways moves its column, as
+    /// `NSTableView.allowsColumnReordering`; a column missing from it shows after the others.
+    pub fn column_order(mut self, order: State<Vec<usize>>) -> Self {
+        self.column_order = Some(order);
+        self
+    }
+
+    /// The columns' widths, kept by the app: dragging a header's divider sets one, and a double click on it fits
+    /// the column to its widest cell; `None` shares the room left.
+    pub fn column_widths(mut self, widths: State<Vec<Option<f32>>>) -> Self {
+        self.column_widths = Some(widths);
         self
     }
 
@@ -474,6 +492,35 @@ pub fn shown_columns(hidden: &[usize], count: usize) -> Vec<usize> {
 }
 
 /// The columns the header's menu offers: all but the fixed ones.
+/// The columns as they stand: `order` first, then the ones it misses, all but the hidden.
+fn arranged(order: &[usize], hidden: &[usize], count: usize) -> Vec<usize> {
+    let listed = order.iter().copied().filter(|&column| column < count);
+    let missing = (0..count).filter(|column| !order.contains(column));
+    let mut seen = Vec::new();
+    listed
+        .chain(missing)
+        .filter(|column| !hidden.contains(column))
+        .filter(|column| {
+            let fresh = !seen.contains(column);
+            seen.push(*column);
+            fresh
+        })
+        .collect()
+}
+
+/// `shown` with `column` placed so `before` of the others stand left of it, never left of a fixed column that leads.
+fn moved_column(shown: &[usize], column: usize, before: usize, fixed: &[usize]) -> Vec<usize> {
+    let mut rest: Vec<usize> = shown.iter().copied().filter(|&c| c != column).collect();
+    let leading = rest.iter().take_while(|c| fixed.contains(c)).count();
+    rest.insert(before.clamp(leading, rest.len()), column);
+    rest
+}
+
+/// The width that shows a column's widest cell and its title, with `extra` for its padding and icon.
+fn fitting_width(texts: &[f32], title: f32, extra: f32) -> f32 {
+    texts.iter().copied().fold(title, f32::max) + extra
+}
+
 fn customizable_columns(count: usize, fixed: &[usize]) -> Vec<usize> {
     (0..count)
         .filter(|column| !fixed.contains(column))
@@ -559,11 +606,20 @@ impl Component for Table {
         });
         let own_hidden = use_state(Vec::<usize>::new);
         let mut hidden = self.hidden_columns.unwrap_or(own_hidden);
-        let mut widths = use_state(|| {
+        let fixed = self.fixed_columns.clone();
+        let own_order = use_state(Vec::<usize>::new);
+        let mut order = self.column_order.unwrap_or(own_order);
+        let own_widths = use_state(|| {
             let mut widths = self.widths.clone();
             widths.resize(self.columns.len(), None);
             widths
         });
+        let mut widths = self.column_widths.unwrap_or(own_widths);
+        // A header pressed to move: its column, where the press began and where the pointer is.
+        let mut header_drag = use_state(|| None::<(usize, f64, f64)>);
+        // Whether the last header press moved its column, so its release does not also sort.
+        let mut header_moved = use_state(|| false);
+        let mut header_left = use_state(|| 0.0f32);
         let mut measured = use_state(|| vec![0.0f32; self.columns.len()]);
         let mut drag = use_state(|| None::<(usize, f64, f32)>);
         let typed = use_state(|| (String::new(), Instant::now()));
@@ -588,9 +644,11 @@ impl Component for Table {
         let scroll_style: ScrollViewStyle = resolve(&self.style);
         if widths.peek().len() != self.columns.len() {
             widths.write().resize(self.columns.len(), None);
+        }
+        if measured.peek().len() != self.columns.len() {
             measured.write().resize(self.columns.len(), 0.0);
         }
-        let shown = shown_columns(&hidden.read(), self.columns.len());
+        let shown = arranged(&order.read(), &hidden.read(), self.columns.len());
         let width_of = move |column: usize| widths.read().get(column).copied().flatten();
 
         // Finder's Name title starts past the disclosure chevron and the icon, over the names.
@@ -610,8 +668,29 @@ impl Component for Table {
                 arrow,
                 style: self.style.clone(),
                 on_press: self.sort_order.map(|mut order| {
-                    Callback::new(move |_| order.set(Some(next_sort(sort, index))))
+                    Callback::new(move |_| {
+                        if !*header_moved.peek() {
+                            order.set(Some(next_sort(sort, index)));
+                        }
+                    })
                 }),
+            };
+            let movable = !self.fixed_columns.contains(&index);
+            // A double click on the divider fits the column to its widest cell, as AppKit's.
+            let fitting = {
+                let font = style.font;
+                let texts: Vec<f32> = self
+                    .rows
+                    .iter()
+                    .filter_map(|row| row.get(index))
+                    .map(|text| measure_face(text, font))
+                    .collect();
+                let title = measure_face(&self.columns[index], style.header_font);
+                let icon = match position == 0 && !self.icons.is_empty() {
+                    true => icon_box(style.icon_size) + style.icon_spacing,
+                    false => 0.0,
+                };
+                fitting_width(&texts, title, 2.0 * padding_x + icon)
             };
             let handle = rect()
                 .position(
@@ -622,6 +701,10 @@ impl Component for Table {
                 .cursor(CursorIcon::ColResize)
                 .on_pointer_down(move |event: Event<PointerEventData>| {
                     event.stop_propagation();
+                    if EventsCombos::<()>::pressed(event.global_location()).is_double() {
+                        widths.write()[index] = Some(fitting);
+                        return;
+                    }
                     let start = measured.peek()[index];
                     drag.set(Some((index, event.global_location().x, start)));
                 });
@@ -641,6 +724,13 @@ impl Component for Table {
                     0.0,
                     if position == 0 { title_lead } else { 0.0 },
                 ))
+                .on_pointer_down(move |event: Event<PointerEventData>| {
+                    header_moved.set(false);
+                    if movable {
+                        let x = event.global_location().x;
+                        header_drag.set(Some((index, x, x)));
+                    }
+                })
                 .child(cell)
                 .child(handle);
             (width_of(index), content.into_element())
@@ -676,6 +766,9 @@ impl Component for Table {
                 .width(Size::fill())
                 .height(Size::px(style.header_height))
                 .padding(Gaps::new(0.0, bars.reserved, 0.0, 0.0))
+                .on_sized(move |event: Event<SizedEventData>| {
+                    header_left.set_if_modified(event.area.min_x())
+                })
                 .child(
                     rect()
                         .width(Size::fill())
@@ -1318,11 +1411,40 @@ impl Component for Table {
                         .max(TABLE.min_column_width);
                     widths.write()[column] = Some(width);
                 }
+                let pressed_header = *header_drag.peek();
+                if let Some((column, origin, _)) = pressed_header {
+                    let x = event.global_location().x;
+                    header_drag.set(Some((column, origin, x)));
+                    if (x - origin).abs() as f32 > DRAG.threshold && !*header_moved.peek() {
+                        header_moved.set(true);
+                    }
+                }
             })
             .on_global_pointer_up(move |_| {
                 interaction.release();
                 if drag.peek().is_some() {
                     drag.set(None);
+                }
+                let released_header = *header_drag.peek();
+                if let Some((column, _, x)) = released_header {
+                    header_drag.set(None);
+                    if *header_moved.peek() {
+                        let shown = arranged(&order.peek(), &hidden.peek(), count);
+                        let edges = shown.iter().scan(*header_left.peek() + inset, |edge, &c| {
+                            let left = *edge;
+                            *edge += measured.peek()[c];
+                            Some((c, left + measured.peek()[c] / 2.0))
+                        });
+                        let before = edges
+                            .filter(|&(c, center)| c != column && (x as f32) > center)
+                            .count();
+                        let next = moved_column(&shown, column, before, &fixed);
+                        order.set(
+                            next.into_iter()
+                                .chain((0..count).filter(|c| !shown.contains(c)))
+                                .collect(),
+                        );
+                    }
                 }
                 if drag_start.peek().is_some() {
                     drag_start.set(None);
@@ -1950,6 +2072,23 @@ impl Component for HeaderCell {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn columns_stand_in_their_order_and_a_moved_one_never_passes_the_fixed() {
+        assert_eq!(super::arranged(&[0, 2, 1], &[], 3), vec![0, 2, 1]);
+        assert_eq!(super::arranged(&[0, 2], &[1], 4), vec![0, 2, 3]);
+        assert_eq!(super::arranged(&[], &[], 2), vec![0, 1]);
+        assert_eq!(
+            super::moved_column(&[0, 1, 2, 3], 3, 1, &[0]),
+            vec![0, 3, 1, 2]
+        );
+        assert_eq!(
+            super::moved_column(&[0, 1, 2, 3], 2, 0, &[0]),
+            vec![0, 2, 1, 3]
+        );
+        assert_eq!(super::moved_column(&[0, 1, 2], 1, 9, &[0]), vec![0, 2, 1]);
+        assert_eq!(super::fitting_width(&[30.0, 80.0], 50.0, 12.0), 92.0);
+    }
+
     #[test]
     fn the_header_menu_offers_every_column_but_the_fixed_ones() {
         assert_eq!(super::customizable_columns(4, &[0]), vec![1, 2, 3]);
