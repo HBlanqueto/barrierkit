@@ -1,7 +1,11 @@
 use crate::{
-    GlassLens, GlassLook, GlassRim, GlassScale, LIQUID_GLASS_UNION, RIM_ANGLE_BIN, RIM_BINS,
-    RIM_COARSE_STEP, RIM_FINE_BINS, RIM_FINE_STEP, RIM_REFERENCE, RIM_SHADOW_FROM, RIM_START,
+    GlassLens, GlassLook, GlassRim, GlassScale, GlassSet, LIQUID_GLASS_UNION, RIM_ANGLE_BIN,
+    RIM_BINS, RIM_COARSE_STEP, RIM_FINE_BINS, RIM_FINE_STEP, RIM_REFERENCE, RIM_SHADOW_FROM,
+    RIM_START,
 };
+
+// A deep-blur share this small is the rounding of the rule's zero, at 64 pt: no blur, so the glass is small.
+const NO_BLUR: f32 = 1e-3;
 
 fn rule(rule: [f32; 4], shorter: f32) -> f32 {
     (rule[0] * shorter + rule[1]).clamp(rule[2].min(rule[3]), rule[2].max(rule[3]))
@@ -22,15 +26,29 @@ fn rim_center(bin: usize) -> f32 {
     }
 }
 
+impl GlassSet {
+    /// The set for a shape whose shorter side is `shorter` points: the size rules, measured on the active look, adapt it
+    /// and the rim; the other looks keep what was measured at 200 x 160.
+    pub fn adapted(&self, shorter: f32) -> Self {
+        Self {
+            active: self.active.adapted(&self.scale, shorter),
+            rim: self.rim.adapted(&self.scale, shorter),
+            ..*self
+        }
+    }
+}
+
 impl GlassLook {
-    /// The look of a shape whose shorter side is `shorter` points, by the size rules of `scale`.
+    /// The active look of a shape whose shorter side is `shorter` points, by the size rules of `scale`; a shape with no
+    /// deep blur (64 pt and under) has no tone delta. Between 64 and 160 pt the delta is not measured: it is whole.
     pub fn adapted(&self, scale: &GlassScale, shorter: f32) -> Self {
         let mut adapted = *self;
         adapted.refraction = [
             rule(scale.refraction_amount, shorter),
             rule(scale.refraction_height, shorter),
         ];
-        adapted.blur_opacity[0] = rule(scale.blur_opacity_0, shorter);
+        let deep = rule(scale.blur_opacity_0, shorter);
+        adapted.blur_opacity[0] = if deep < NO_BLUR { 0.0 } else { deep };
         adapted.blur_opacity[1] = rule(scale.blur_opacity_1, shorter);
         adapted.blur_distance[0] = rule(scale.blur_distance_0, shorter);
         adapted.max_luma = rule(scale.max_luma, shorter);
@@ -71,13 +89,16 @@ impl GlassRim {
     }
 
     /// Levels of 255 added to every channel at signed `distance` (negative inside) and the normal's `angle` in degrees.
+    /// Past the last bin, where the captures end, the table fades to 0 over one more bin.
     pub fn levels(&self, distance: f32, angle: f32) -> f32 {
         let folded = 90.0 - ((angle.rem_euclid(180.0)) - 90.0).abs();
         let angle_at = (folded / RIM_ANGLE_BIN - 0.5).clamp(0.0, 11.0);
         let centers: [f32; RIM_BINS] = std::array::from_fn(rim_center);
-        if distance < centers[0] - 0.25 || distance > centers[RIM_BINS - 1] + 1.0 {
+        let last = centers[RIM_BINS - 1];
+        if distance < centers[0] - 0.25 || distance >= last + RIM_COARSE_STEP {
             return 0.0;
         }
+        let fade = ((last + RIM_COARSE_STEP - distance) / RIM_COARSE_STEP).min(1.0);
         let at = centers
             .windows(2)
             .position(|pair| distance < pair[1])
@@ -91,7 +112,8 @@ impl GlassRim {
         .map(|(profile, angles)| {
             lerp(*angles, angle_at) * (profile[at] + (profile[at + 1] - profile[at]) * t)
         })
-        .sum()
+        .sum::<f32>()
+            * fade
     }
 }
 
@@ -182,6 +204,36 @@ mod tests {
         assert_eq!(rim_center(23), 3.75);
         assert_eq!(rim_center(24), 5.0);
         assert_eq!(rim_center(RIM_BINS - 1), 25.0);
+    }
+
+    #[test]
+    fn the_size_rules_adapt_the_active_look_and_leave_the_inactive_one_as_measured() {
+        let set = LIQUID_GLASS_REGULAR_DARK;
+        for shorter in [40.0, 400.0] {
+            let adapted = set.adapted(shorter);
+            assert_eq!(adapted.inactive, set.inactive);
+            assert_eq!(adapted.inactive.blur_opacity, [0.8, 0.8, 1.0, 1.0]);
+            assert_eq!(adapted.active, set.active.adapted(&set.scale, shorter));
+        }
+    }
+
+    #[test]
+    fn a_glass_of_64_points_is_small_and_one_just_larger_blurs() {
+        let set = LIQUID_GLASS_REGULAR_DARK;
+        let at = |shorter: f32| set.active.adapted(&set.scale, shorter);
+        assert_eq!(at(64.0).blur_opacity[0], 0.0);
+        assert_eq!(at(64.0).tone_delta, [0.0; 9]);
+        assert!(at(66.0).blur_opacity[0] > 0.0);
+        assert_eq!(at(66.0).tone_delta, set.active.tone_delta);
+    }
+
+    #[test]
+    fn the_rim_fades_to_nothing_past_its_last_bin() {
+        let rim = LIQUID_GLASS_REGULAR_DARK.rim;
+        let edge = rim.levels(25.0, 90.0);
+        let half = rim.levels(26.0, 90.0);
+        assert!((half - edge / 2.0).abs() < 1e-4, "{edge} {half}");
+        assert_eq!(rim.levels(27.0, 90.0), 0.0);
     }
 
     #[test]

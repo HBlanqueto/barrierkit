@@ -1059,8 +1059,9 @@ The compositor draws the glass a window asks for from `LIQUID_GLASS_*`
 | `LIQUID_GLASS_SHADOW_OFFSET` | `[f32; 2]` | The outer shadow's offset, (0, 8) |
 | `LIQUID_GLASS_SHADOW_COLOR_REGULAR`, `_CLEAR` | `Rgba` | The outer shadow's colour, black at 0.3 for regular and 0.1 for clear (`ShadowColorMatrixFillColor`) |
 
-`GlassLook::adapted` applies the size rules to a look and drops the tone delta of a
-shape too small to blur (under 64 pt), `GlassRim::adapted` weakens the shadow part
+`GlassSet::adapted` applies the size rules, measured on the active look, to that look
+and the rim and keeps the other looks as measured; `GlassLook::adapted` does it for one
+look and drops the tone delta of a shape too small to blur (64 pt and under), `GlassRim::adapted` weakens the shadow part
 of the rim by the shadow-opacity rule, `GlassLook::lens_offset`
 gives the lens's displacement, `GlassRim::levels` the rim and `smooth_union`
 joins two shapes: the CPU reference a shader is checked against.
