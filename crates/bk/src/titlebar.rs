@@ -338,7 +338,7 @@ impl Component for Titlebar {
             (Some(preview), _) => (preview.status, preview.title.clone(), preview.fixed),
             (None, Some(controls)) => (
                 *controls.status.read(),
-                controls.title.clone(),
+                controls.shown_title.read().clone(),
                 controls.fixed,
             ),
             (None, None) => (WindowStatus::default(), Cow::default(), false),

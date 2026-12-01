@@ -127,6 +127,9 @@ pub struct Runtime {
     pub(crate) last_pointer_serial: Cell<u32>,
     pub(crate) resize_hover: Option<crate::platform::WindowEdge>,
     pub(crate) pointer_pressed: bool,
+    // The last press's place, and a window move asked on it that waits for the pointer to travel `DRAG.threshold`.
+    pub(crate) press_position: (f64, f64),
+    pub(crate) pending_move: Option<(usize, u32, (f64, f64))>,
     pub(crate) pointer_surface: Option<WlSurface>,
     pub(crate) cursor_icon: CursorIcon,
     pub(crate) touchpad_scrolling: bool,
@@ -580,6 +583,8 @@ impl Runtime {
             last_pointer_serial: Cell::new(0),
             resize_hover: None,
             pointer_pressed: false,
+            press_position: (0.0, 0.0),
+            pending_move: None,
             pointer_surface: None,
             cursor_icon: CursorIcon::Default,
             touchpad_scrolling: false,

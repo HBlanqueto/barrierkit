@@ -353,6 +353,12 @@ impl PointerHandler for Runtime {
             if self.resize_from_edge(index, event) {
                 continue;
             }
+            match event.kind {
+                PointerEventKind::Press { .. } => self.press_position = event.position,
+                PointerEventKind::Release { .. } => self.pending_move = None,
+                PointerEventKind::Motion { .. } => self.start_pending_move(index, event.position),
+                _ => {}
+            }
             let position = physical_point(event.position, self.surfaces[index].scale);
             let platform_event = match event.kind {
                 PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
@@ -737,6 +743,22 @@ impl TouchHandler for Runtime {
 }
 
 impl Runtime {
+    fn start_pending_move(&mut self, index: usize, position: (f64, f64)) {
+        let Some((window_index, serial, from)) = self.pending_move else {
+            return;
+        };
+        let travelled = (position.0 - from.0).hypot(position.1 - from.1);
+        if window_index != index || travelled < f64::from(ctdesign::DRAG.threshold) {
+            return;
+        }
+        self.pending_move = None;
+        if let (Some(seat), SurfaceRole::Window(window)) =
+            (&self.seat_handle, &self.surfaces[index].role)
+        {
+            window.move_(seat, serial);
+        }
+    }
+
     fn record_press_serial(&mut self, index: usize, serial: u32) -> Option<&WindowControls> {
         self.last_input_serial.set(serial);
         self.last_input_surface = Some(self.surfaces[index].surface.clone());

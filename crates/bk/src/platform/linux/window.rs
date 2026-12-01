@@ -510,10 +510,10 @@ impl Runtime {
                                     window.set_fullscreen(None);
                                 }
                             }
+                            // xdg_toplevel.move takes the pointer and its release at once, so a click on a control in
+                            // the bar (a Settings tab) would never end: the move waits for motion, as AppKit's drag does.
                             WindowCommand::Move(serial) => {
-                                if let Some(seat) = &self.seat_handle {
-                                    window.move_(seat, serial);
-                                }
+                                self.pending_move = Some((index, serial, self.press_position));
                                 self.request_keyboard(index, serial);
                             }
                             WindowCommand::Resize(serial, edge) => {
