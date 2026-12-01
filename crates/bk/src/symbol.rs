@@ -1746,7 +1746,7 @@ fn cached_image(source: &Source, size: f32, treatment: Treatment) -> Option<Imag
             return cached.clone();
         }
         let image = raster(source, side).and_then(|raster| match treatment {
-            Treatment::Tint(color) => tint(&raster, (side, side), color),
+            Treatment::Tint(color) => tint(&raster, fitted(&raster, side), color),
             Treatment::Style(IconStyle::Default | IconStyle::Dark, ..) => {
                 Some(ImageHandle::new(raster, Bytes::new()))
             }
@@ -1917,6 +1917,13 @@ pub(crate) fn rasterize_svg(bytes: &[u8], side: u32) -> Option<SkImage> {
     Some(surface.image_snapshot())
 }
 
+// A raster that is not square keeps its proportions, as `image()`'s own `AspectRatio::Min` does.
+fn fitted(raster: &SkImage, side: u32) -> (u32, u32) {
+    let scale = side as f32 / raster.width().max(raster.height()).max(1) as f32;
+    let pixels = |length: i32| (length as f32 * scale).round().max(1.0) as u32;
+    (pixels(raster.width()), pixels(raster.height()))
+}
+
 fn tint(raster: &SkImage, size: (u32, u32), color: Rgba) -> Option<ImageHandle> {
     let mut paint = Paint::default();
     paint.set_color_filter(color_filters::blend(
@@ -2015,5 +2022,13 @@ mod tests {
             .unwrap();
         assert_eq!(pixel_size(png.as_bytes()), Some((3, 2)));
         assert_eq!(pixel_size(b"not a picture"), None);
+    }
+
+    #[test]
+    fn a_template_raster_keeps_its_proportions_in_its_square() {
+        let wide = raster_n32_premul((22, 15)).unwrap().image_snapshot();
+        assert_eq!(fitted(&wide, 44), (44, 30));
+        let square = raster_n32_premul((16, 16)).unwrap().image_snapshot();
+        assert_eq!(fitted(&square, 34), (34, 34));
     }
 }
