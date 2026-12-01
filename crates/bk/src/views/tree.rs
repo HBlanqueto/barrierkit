@@ -710,10 +710,10 @@ impl Component for Browser {
             .map(|(prefix, nodes)| (prefix.clone(), nodes.len()))
             .collect();
         // The folder row under a drag springs after DRAG.spring_delay_ms or on Space; a drag that ends without a
-        // drop takes the path back to where it found it, as Finder's.
+        // drop takes the path and the chosen rows back to where it found them, as Finder's.
         let springs = use_hook(|| Rc::new(Cell::new(0u64)));
         let mut hover_row = use_state(|| None::<Vec<usize>>);
-        let mut sprung_from = use_state(|| None::<Vec<usize>>);
+        let mut sprung_from = use_state(|| None::<(Vec<usize>, Vec<usize>)>);
         // Each column's longest name, within `DISCLOSURE.fitted_column_width`.
         let [narrowest, widest] = DISCLOSURE.fitted_column_width;
         let fits: Rc<HashMap<usize, f32>> = Rc::new(
@@ -1004,7 +1004,7 @@ impl Component for Browser {
         let spring_to = move |target: Vec<usize>| {
             let (mut from, mut chosen_rows, mut chosen) = (sprung_from, rows, path);
             if from.peek().is_none() {
-                from.set(Some(chosen.peek().clone()));
+                from.set(Some((chosen.peek().clone(), chosen_rows.peek().clone())));
             }
             chosen_rows.set_if_modified(Vec::new());
             chosen.set(target);
@@ -1089,8 +1089,9 @@ impl Component for Browser {
                     match target.filter(|_| !paths.is_empty()) {
                         Some(target) => action.call((paths, target)),
                         None => {
-                            if let Some(origin) = origin {
+                            if let Some((origin, origin_rows)) = origin {
                                 path.set(origin);
+                                rows.set(origin_rows);
                             }
                         }
                     }
@@ -1591,6 +1592,65 @@ mod tests {
         let drops = DROPS.with(|drops| drops.borrow().clone());
         assert_eq!(drops[0], (vec![PathBuf::from("/tmp/below.txt")], vec![]));
         assert_eq!(drops[1], (vec![PathBuf::from("/tmp/on.txt")], vec![0]));
+    }
+
+    thread_local! {
+        static SPRUNG_PATH: std::cell::Cell<Option<State<Vec<usize>>>> = const { std::cell::Cell::new(None) };
+        static SPRUNG_ROWS: std::cell::Cell<Option<State<Vec<usize>>>> = const { std::cell::Cell::new(None) };
+    }
+
+    fn springing_browser() -> impl IntoElement {
+        let nodes = vec![
+            TreeNode::new("folder").child(TreeNode::new("inside")),
+            TreeNode::new("a"),
+            TreeNode::new("b"),
+        ];
+        let (path, rows) = (use_state(|| vec![2]), use_state(|| vec![1, 2]));
+        SPRUNG_PATH.set(Some(path));
+        SPRUNG_ROWS.set(Some(rows));
+        Browser::new("x", nodes)
+            .selection(path)
+            .multiple_selection(rows)
+            .drop_destination(
+                |path: Vec<usize>| path == [0],
+                |_: (Vec<PathBuf>, Vec<usize>)| {},
+            )
+    }
+
+    #[test]
+    fn a_drag_that_ends_without_a_drop_chooses_the_path_and_rows_it_found_again() {
+        use freya_core::integration::{FileEventName, PlatformEvent};
+        let (timers, queue) = crate::platform::Timers::for_tests();
+        let size = torin::prelude::Size2D::new(600.0, 300.0);
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            springing_browser,
+            size,
+            move |runner| {
+                runner.provide_root_context(move || timers);
+            },
+            1.0,
+        );
+        window.sync_and_update();
+        let hover = |window: &mut freya_testing::TestingRunner, name| {
+            window.send_event(PlatformEvent::File {
+                name,
+                cursor: CursorPoint::new(30.0, 10.0),
+                file_paths: vec![],
+            });
+            window.sync_and_update();
+        };
+        let (path, rows) = (SPRUNG_PATH.get(), SPRUNG_ROWS.get());
+        let (path, rows) = (path.expect("the browser's path"), rows.expect("its rows"));
+        let chosen = || (path.peek().clone(), rows.peek().clone());
+        hover(&mut window, FileEventName::FileHover);
+        let due: Vec<_> = queue.borrow_mut().drain(..).collect();
+        for (_, spring) in due {
+            window.run_in(|| spring());
+        }
+        window.sync_and_update();
+        assert_eq!(chosen(), (vec![0], vec![]));
+        hover(&mut window, FileEventName::FileHoverCancelled);
+        assert_eq!(chosen(), (vec![2], vec![1, 2]));
     }
 
     #[test]
