@@ -32,7 +32,7 @@ use crate::platform::{
 };
 
 pub(crate) struct PopupInfo {
-    id: PopupId,
+    pub(crate) id: PopupId,
     parent: Option<PopupId>,
     on_dismissed: Option<Rc<dyn Fn()>>,
     opens_left: Rc<Cell<bool>>,

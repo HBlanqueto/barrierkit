@@ -48,7 +48,7 @@ use objc2_quartz_core::{CADisplayLink, CAMetalDrawable, CAMetalLayer, kCACornerC
 use super::app::{AppInstance, Host, InstanceRole};
 use super::backdrop::{Effect as Declared, Pass, Placement, Requests, render_pass, render_passes};
 use super::clipboard::Clipboard;
-use super::popup::PopupCommand;
+use super::popup::{PopupCommand, closing};
 use super::timer::{Wake, WakeQueue};
 use super::window::{
     OpenUtility, WindowCommand, WindowControls, WindowOptions, WindowStyle, below_bar,
@@ -1900,6 +1900,13 @@ impl Runtime {
 
     fn poll_all(&mut self) {
         for window in &mut self.windows {
+            if window
+                .popup
+                .as_ref()
+                .is_some_and(|popup| closing(&self.popup_commands, popup.id))
+            {
+                continue;
+            }
             window.needs_redraw |= window.app.pump();
         }
         self.process_window_commands();

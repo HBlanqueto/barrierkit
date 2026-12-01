@@ -10,7 +10,7 @@ use crate::platform::{
     linux::activation::TokenRequest,
     linux::seat::{RepeatState, cursor_shape_from_icon},
     main_menu_export::MainMenuAddress,
-    popup::PopupCommand,
+    popup::{PopupCommand, closing},
     timer::{TimerQueue, Wake},
     window::WindowControls,
 };
@@ -655,6 +655,13 @@ impl Runtime {
 impl Runtime {
     pub(crate) fn poll_all(&mut self) {
         for window in &mut self.surfaces {
+            if window
+                .popup
+                .as_ref()
+                .is_some_and(|popup| closing(&self.popup_commands, popup.id))
+            {
+                continue;
+            }
             window.needs_redraw |= window.app.pump();
             for tab in &mut window.parked {
                 tab.app.pump();

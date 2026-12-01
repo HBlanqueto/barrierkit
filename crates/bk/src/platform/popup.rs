@@ -236,6 +236,14 @@ pub(crate) enum PopupCommand {
     },
 }
 
+// A popup whose close is queued is not pumped again: the owner that queued it may have dropped the states its content reads.
+pub(crate) fn closing(queue: &RefCell<Vec<PopupCommand>>, id: PopupId) -> bool {
+    queue
+        .borrow()
+        .iter()
+        .any(|command| matches!(command, PopupCommand::Close { id: closed } if *closed == id))
+}
+
 pub(crate) fn anchor_rect(area: torin::prelude::Area) -> (i32, i32, u32, u32) {
     (
         area.origin.x.round() as i32,
@@ -339,6 +347,19 @@ fn shadow_reach(blur: f32, y_offset: f32, spread: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_popup_whose_close_is_queued_is_closing_and_the_others_are_not() {
+        let queue = RefCell::new(vec![
+            PopupCommand::Reposition {
+                id: PopupId(1),
+                spec: PopupSpec::default(),
+            },
+            PopupCommand::Close { id: PopupId(2) },
+        ]);
+        assert!(closing(&queue, PopupId(2)));
+        assert!(!closing(&queue, PopupId(1)));
+    }
 
     #[test]
     fn the_kit_draws_a_popup_surface_only_when_the_system_does_not() {
