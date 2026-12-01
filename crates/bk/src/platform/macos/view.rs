@@ -48,7 +48,10 @@ pub(super) struct ViewIvars {
     marked: RefCell<String>,
     routed: RefCell<Vec<u16>>,
     grab: Cell<Option<NSPoint>>,
-    drag: RefCell<Option<(crate::drag::DragPayload, Option<crate::drag::DragPicture>)>>,
+    drag: RefCell<Option<crate::drag::StartDrag>>,
+    // The drag under way: whether it is a reference (a sidebar row), and where and how AppKit says it ended.
+    reference_drag: Cell<bool>,
+    drag_end: Cell<Option<(NSPoint, NSDragOperation)>>,
 }
 
 define_class!(
@@ -180,8 +183,8 @@ define_class!(
                 window.setFrameOrigin(NSPoint::new(at.x - grab.x, at.y - grab.y));
                 return;
             }
-            if let Some((payload, picture)) = self.ivars().drag.take() {
-                self.start_drag(&payload, picture.as_ref(), event);
+            if let Some(drag) = self.ivars().drag.take() {
+                self.start_drag(&drag, event);
             }
             self.motion(event);
         }
@@ -277,12 +280,13 @@ define_class!(
     // SAFETY: the method keeps the selector and signature of NSDraggingSource.
     unsafe impl NSDraggingSource for ContentView {
         #[unsafe(method(draggingSession:sourceOperationMaskForDraggingContext:))]
-        fn source_operation_mask(&self, _: &NSDraggingSession, _: NSDraggingContext) -> NSDragOperation {
-            // As Finder's: the place a drop lands on chooses to move, copy or link.
-            NSDragOperation::Copy
-                | NSDragOperation::Move
-                | NSDragOperation::Link
-                | NSDragOperation::Generic
+        fn source_operation_mask(&self, _: &NSDraggingSession, context: NSDraggingContext) -> NSDragOperation {
+            source_operations(self.ivars().reference_drag.get(), context)
+        }
+
+        #[unsafe(method(draggingSession:endedAtPoint:operation:))]
+        fn dragging_ended(&self, _: &NSDraggingSession, at: NSPoint, operation: NSDragOperation) {
+            self.ivars().drag_end.set(Some((at, operation)));
         }
     }
 
@@ -409,23 +413,19 @@ impl ContentView {
     // AppKit starts a session only inside the mouse event that makes it, and the kit asks for one
     // after that event, so the next mouseDragged: starts it.
     pub(super) fn begin_drag(&self, drag: &crate::drag::StartDrag) {
-        self.ivars()
-            .drag
-            .replace(Some((drag.0.clone(), drag.1.clone())));
+        self.ivars().drag.replace(Some(drag.clone()));
     }
 
     // AppKit begins a beginDraggingSessionWithItems:event:source: session on a later run-loop turn,
     // which never came in this loop; the synchronous drag runs inside the event
     // (https://lists.apple.com/archives/cocoa-dev/2012/Mar/msg00403.html).
     #[allow(deprecated)]
-    fn start_drag(
-        &self,
-        payload: &crate::drag::DragPayload,
-        picture: Option<&crate::drag::DragPicture>,
-        event: &NSEvent,
-    ) {
+    fn start_drag(&self, drag: &crate::drag::StartDrag, event: &NSEvent) {
         use crate::drag::DragPayload;
         use crate::platform::pasteboard::{DRAG_IMAGE, drag_board, drag_picture};
+        let (payload, picture) = (&drag.payload, drag.picture.as_ref());
+        self.ivars().reference_drag.set(drag.reference);
+        self.ivars().drag_end.set(None);
         let (board, icon) = drag_board(payload);
         let at = self.convertPoint_fromView(event.locationInWindow(), None);
         let scale = self
@@ -461,6 +461,17 @@ impl ContentView {
         };
         // The drag's loop takes the button's release, so the kit hears it here.
         self.mouse(event, MouseEventName::MouseUp);
+        self.ivars().reference_drag.set(false);
+        let ended = self.ivars().drag_end.take();
+        if let (Some(on_end), Some((at, operation))) = (&drag.on_end, ended) {
+            on_end(crate::drag::DragEnd {
+                operation: drag_operation(operation),
+                location: self.window().map(|window| {
+                    let point = self.convertPoint_fromView(window.convertPointFromScreen(at), None);
+                    (point.x, point.y)
+                }),
+            });
+        }
     }
 
     pub(super) fn new(mtm: MainThreadMarker, id: u64, frame: NSRect) -> Retained<Self> {
@@ -471,6 +482,8 @@ impl ContentView {
             routed: RefCell::new(Vec::new()),
             grab: Cell::new(None),
             drag: RefCell::new(None),
+            reference_drag: Cell::new(false),
+            drag_end: Cell::new(None),
         });
         // SAFETY: initWithFrame: is NSView's designated initializer, called once on the allocated object.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -1400,4 +1413,59 @@ impl Panel {
 // AppKit sends no flagsChanged: while a drag runs, so a drop reads the keys held from NSEvent.
 fn store_drag_modifiers() {
     super::super::input::store_modifier_flags(input::modifiers(NSEvent::modifierFlags_class()));
+}
+
+// What a drag offers: anything inside the app, and nothing outside it for a reference (a sidebar row), as Finder's.
+fn source_operations(reference: bool, context: NSDraggingContext) -> NSDragOperation {
+    match (reference, context) {
+        (true, NSDraggingContext::OutsideApplication) => NSDragOperation::None,
+        // As Finder's: the place a drop lands on chooses to move, copy or link.
+        _ => {
+            NSDragOperation::Copy
+                | NSDragOperation::Move
+                | NSDragOperation::Link
+                | NSDragOperation::Generic
+        }
+    }
+}
+
+fn drag_operation(operation: NSDragOperation) -> crate::drag::DragOperation {
+    crate::drag::operation_of(
+        operation.intersects(NSDragOperation::Copy | NSDragOperation::Generic),
+        operation.contains(NSDragOperation::Move),
+        operation.contains(NSDragOperation::Link),
+    )
+}
+
+#[cfg(test)]
+mod drag_tests {
+    use super::*;
+    use crate::drag::DragOperation;
+
+    #[test]
+    fn a_sidebar_row_drag_offers_nothing_outside_the_app() {
+        assert_eq!(
+            source_operations(true, NSDraggingContext::OutsideApplication),
+            NSDragOperation::None
+        );
+        assert!(
+            source_operations(true, NSDraggingContext::WithinApplication)
+                .contains(NSDragOperation::Move)
+        );
+        assert!(
+            source_operations(false, NSDraggingContext::OutsideApplication)
+                .contains(NSDragOperation::Copy)
+        );
+    }
+
+    #[test]
+    fn appkit_operations_map_to_one_drag_operation() {
+        assert_eq!(drag_operation(NSDragOperation::None), DragOperation::None);
+        assert_eq!(
+            drag_operation(NSDragOperation::Generic),
+            DragOperation::Copy
+        );
+        assert_eq!(drag_operation(NSDragOperation::Move), DragOperation::Move);
+        assert_eq!(drag_operation(NSDragOperation::Link), DragOperation::Link);
+    }
 }

@@ -1022,6 +1022,12 @@ drag.attach(rect(), || DragPayload::Files(paths.clone()))
 | `DragPayload::Html { text, html }` | Offered as plain text and as `text/html` (`public.html` on macOS) |
 | `DragPayload::Image(Vec<u8>)` | PNG bytes; offered as `image/png` (PNG and TIFF on macOS) |
 | `URI_LIST` | `"text/uri-list"` |
+| `DragEnd { operation, location }` | How a drag the app started ended: the `DragOperation` (`None`, `Copy`, `Move`, `Link`) the place it landed on did, and the window point on macOS (`None` on Wayland, which tells a source no place) |
+
+A sidebar row's drag ([`SidebarItem::draggable`](10-sidebar.md#sidebaritem)) hears its `DragEnd`: on macOS
+`draggingSession:endedAtPoint:operation:` reports it and the row offers no operation outside the app, so a drop there
+ends as `None`; on Wayland the last `action` event with `dnd_finished` reports it, and `cancelled` is `None`. The
+callback runs on the kit's next turn, as the system reports the end outside Freya's.
 
 A type of the app joins in through `Transferable` ([13](13-app.md#clipboard)): `drag.attach(rect(), move || note.payload())`.
 On macOS the drag runs inside the next `mouseDragged:` with AppKit's synchronous

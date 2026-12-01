@@ -1,5 +1,7 @@
 use std::borrow::Cow;
 use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
 
 pub use ctdesign::DRAG;
 use ctdesign::{Font, Rgba};
@@ -30,7 +32,55 @@ pub enum DragPayload {
     Image(Vec<u8>),
 }
 
-pub(crate) struct StartDrag(pub(crate) DragPayload, pub(crate) Option<DragPicture>);
+/// How a drag the app started ended, as AppKit's `draggingSession:endedAtPoint:operation:`: what the place it landed
+/// on did with it, and where in the window, when the system says (Wayland tells the source no place).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DragEnd {
+    pub operation: DragOperation,
+    pub location: Option<(f64, f64)>,
+}
+
+/// What a drop did with a drag, as AppKit's `NSDragOperation` and Wayland's `dnd_action`; `None` when nothing took it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragOperation {
+    None,
+    Copy,
+    Move,
+    Link,
+}
+
+// One operation from the flags a system reports: a move wins over a copy, a copy over a link.
+pub(crate) fn operation_of(copied: bool, moved: bool, linked: bool) -> DragOperation {
+    match (moved, copied, linked) {
+        (true, ..) => DragOperation::Move,
+        (false, true, _) => DragOperation::Copy,
+        (false, false, true) => DragOperation::Link,
+        (false, false, false) => DragOperation::None,
+    }
+}
+
+// A drag's end runs on the system's thread of events, outside Freya's: the callback waits for the runner's next turn.
+pub(crate) type DragEnding = Rc<dyn Fn(DragEnd)>;
+
+#[derive(Clone)]
+pub(crate) struct StartDrag {
+    pub(crate) payload: DragPayload,
+    pub(crate) picture: Option<DragPicture>,
+    /// A sidebar row's drag: no other app may take it, so a drop outside ends it untaken, as Finder's removes the row.
+    pub(crate) reference: bool,
+    pub(crate) on_end: Option<DragEnding>,
+}
+
+impl StartDrag {
+    pub(crate) fn new(payload: DragPayload, picture: Option<DragPicture>) -> Self {
+        Self {
+            payload,
+            picture,
+            reference: false,
+            on_end: None,
+        }
+    }
+}
 
 /// One item of a drag's picture, from the pointer, as the view draws it selected: the icon's left,
 /// top and side, the name's lines with their widths, and the backing behind them.
@@ -218,6 +268,30 @@ pub fn use_drag_source() -> DragSource {
 
 impl DragSource {
     pub fn attach(self, element: Rect, payload: impl Fn() -> DragPayload + 'static) -> Rect {
+        self.attach_with(element, payload, None)
+    }
+
+    // A sidebar row's drag, which hears how it ended.
+    pub(crate) fn attach_reference(
+        self,
+        element: Rect,
+        payload: impl Fn() -> DragPayload + 'static,
+        on_end: Callback<DragEnd, ()>,
+    ) -> Rect {
+        let timers = crate::platform::Timers::get();
+        let ending: DragEnding = Rc::new(move |end| {
+            let on_end = on_end.clone();
+            timers.after(Duration::ZERO, move || on_end.call(end));
+        });
+        self.attach_with(element, payload, Some(ending))
+    }
+
+    fn attach_with(
+        self,
+        element: Rect,
+        payload: impl Fn() -> DragPayload + 'static,
+        on_end: Option<DragEnding>,
+    ) -> Rect {
         let mut origin = self.origin;
         let runtime = crate::platform::KitSender::get();
         element
@@ -232,7 +306,12 @@ impl DragSource {
                 };
                 if (event.global_location() - start).length() as f32 > DRAG.threshold {
                     origin.set(None);
-                    runtime.send(StartDrag(payload(), None));
+                    runtime.send(StartDrag {
+                        payload: payload(),
+                        picture: None,
+                        reference: on_end.is_some(),
+                        on_end: on_end.clone(),
+                    });
                 }
             })
             .on_global_pointer_up(move |_| {
@@ -246,6 +325,14 @@ impl DragSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drag_ends_with_one_operation_and_none_when_nothing_took_it() {
+        assert_eq!(operation_of(true, true, true), DragOperation::Move);
+        assert_eq!(operation_of(true, false, true), DragOperation::Copy);
+        assert_eq!(operation_of(false, false, true), DragOperation::Link);
+        assert_eq!(operation_of(false, false, false), DragOperation::None);
+    }
 
     fn tile(left: f32, top: f32) -> DragTile {
         DragTile {

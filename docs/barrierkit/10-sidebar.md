@@ -171,6 +171,7 @@ A row with an optional symbol and a one-line label.
 | `.tag(State<T>, value)` | not selected | Draws the row as selected while the `State` holds `value`; a press stores `value` in it (SwiftUI `List(selection:)` with `.tag`) |
 | `.on_eject(\|_\| ..)` | none | Finder's eject button at the row's end (`Symbol::EjectFill` at `SIDEBAR.item_eject_glyph`, 12.1, a 9 pt ink as Finder's), as on a removable volume; a press runs the callback, not the row's. The label, like every row's, truncates with "…" before it |
 | `.drop_destination(\|paths: Vec<PathBuf>\| ..)` | none | SwiftUI's `dropDestination`: files dropped on the row reach the callback when the drag ends. A drag held over it shows it selected and, after `DRAG.spring_delay_ms`, selects it, as Finder's spring-loaded sidebar. The row takes the drop, not the section around it |
+| `.draggable(\|\| payload, \|end: DragEnd\| ..)` | none | SwiftUI's `.draggable`: the row drags out the payload as a reference, which no other app may take, and the callback hears how the drag ended ([`DragEnd`](05-controls.md#drag-source)), as Finder's sidebar removes a row dropped outside it |
 | `.emphasized(bool)` | `true` | With `false`, the selection is gray instead of accent and a symbol keeps its tint. Inside a `Sidebar` it turns gray on its own until the sidebar is clicked or focused, and while the keyboard focus is outside it, as in AppKit |
 | `.style(f)` | Tengen | A `SidebarItemStyle` ([Style](#style)) |
 | `.key(key)` | none | Diff key |

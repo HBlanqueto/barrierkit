@@ -457,6 +457,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `sidebar::Sidebar::style` | method | — | — | — | Changes the style of one sidebar | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarItem::style` | method | — | — | — | Changes the style of one sidebar row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarItem::on_eject` | method | — | — | — | Finder's eject button at the row's end | [10](10-sidebar.md#sidebaritem) |
+| `sidebar::SidebarItem::draggable` | method | `draggable(_:)` | `NSDraggingSource` | — | The row drags out a reference and hears how the drag ended | [10](10-sidebar.md#sidebaritem) |
 | `sidebar::SidebarItem::drop_destination` | method | `dropDestination(for:action:isTargeted:)` | `NSDraggingDestination` | — | Files dropped on the row; a drag held over it selects it | [10](10-sidebar.md#sidebaritem) |
 | `sidebar::SidebarSection::on_insert` | method | `onInsert(of:perform:)` | `NSOutlineViewDropOnItemIndex` / drop between rows | — | Files dropped between the section's rows, with the index they land before | [10](10-sidebar.md#sidebarsection) |
 | `sidebar::SidebarSection::is_expanded` | method | `Section(isExpanded:)` | — | — | Folds and opens the section with a `State<bool>` | [10](10-sidebar.md#sidebarsection) |
@@ -1199,6 +1200,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `controls::IdentityModifiers::id` | method | `.id(_:)` | — | — | Names a view so that `ScrollPosition::id` finds it inside a `ScrollView` | [5](05-controls.md#scroll-position) |
 | `drag::DragSource` | struct | `≈ .draggable(_:)` | `NSDraggingSource` | ≈ `UIDragInteractionDelegate` | Starts a drag to another app past a threshold | [5](05-controls.md#drag-source) |
 | `drag::use_drag_source` | fn | `≈ .draggable(_:)` | — | `UIDragInteraction` | Creates a `DragSource` | [5](05-controls.md#drag-source) |
+| `drag::DragEnd`, `drag::DragOperation` | struct, enum | — | `draggingSession(_:endedAt:operation:)`, `NSDragOperation` | — | How a drag the app started ended: the operation the drop did and where | [5](05-controls.md#drag-source) |
 | `drag::DragPayload` | enum | — | `≈ NSDraggingItem`, `NSPasteboardItem` | `UIDragItem` | `Files`, `Text`, `Html { text, html }` or `Image(png bytes)`: what a drag or the pasteboard holds | [5](05-controls.md#drag-source) |
 | `pasteboard::Transferable` | trait | `Transferable` | `NSPasteboardWriting`, `NSPasteboardReading` | `NSItemProviderWriting` | A value with a `DragPayload` and a way back from one; `String`, `Vec<PathBuf>` and `DragPayload` have it | [13](13-app.md#clipboard) |
 | `pasteboard::Pasteboard` | struct | `≈ .copyable(_:)`, `.pasteDestination(for:)` | `NSPasteboard` | `UIPasteboard` | The system clipboard (`general`) or a private board (`named`) | [13](13-app.md#clipboard) |

@@ -1508,7 +1508,7 @@ impl Component for Table {
                                 tiles,
                                 ..picture.clone()
                             };
-                            kit.send(StartDrag(payload.call(dragged), Some(picture)));
+                            kit.send(StartDrag::new(payload.call(dragged), Some(picture)));
                         }
                     }
                     return;

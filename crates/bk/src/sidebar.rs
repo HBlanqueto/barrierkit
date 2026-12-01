@@ -15,6 +15,7 @@ use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 use crate::ProbeExt;
 use crate::adornments::Avatar;
 use crate::animation::with_animation;
+use crate::drag::{DragEnd, DragPayload, use_drag_source};
 use crate::focus::{FocusState, Focused, use_focus_state};
 use crate::i18n::text;
 use crate::interaction::{control_state, use_interaction};
@@ -458,6 +459,8 @@ pub struct SidebarItem {
     on_select: Option<Callback<(), ()>>,
     on_eject: Option<Callback<(), ()>>,
     on_drop: Option<Callback<Vec<PathBuf>, ()>>,
+    dragged: Option<Callback<(), DragPayload>>,
+    on_drag_end: Option<Callback<DragEnd, ()>>,
     probe: Option<&'static str>,
     key: DiffKey,
     overrides: Overrides,
@@ -480,6 +483,8 @@ impl SidebarItem {
             on_select: None,
             on_eject: None,
             on_drop: None,
+            dragged: None,
+            on_drag_end: None,
             probe: None,
             key: DiffKey::None,
             overrides: Overrides::default(),
@@ -514,6 +519,19 @@ impl SidebarItem {
     /// and after `DRAG.spring_delay_ms` selects it, as Finder's spring-loaded sidebar.
     pub fn drop_destination(mut self, action: impl Into<Callback<Vec<PathBuf>, ()>>) -> Self {
         self.on_drop = Some(action.into());
+        self
+    }
+
+    /// SwiftUI's `.draggable`: the row drags out what `payload` gives, as a reference no other app may take, so a
+    /// drop outside the app ends the drag untaken; `on_end` hears how it ended, as Finder's sidebar removes a row
+    /// dragged out of it.
+    pub fn draggable(
+        mut self,
+        payload: impl Fn() -> DragPayload + 'static,
+        on_end: impl Into<Callback<DragEnd, ()>>,
+    ) -> Self {
+        self.dragged = Some(Callback::new(move |()| payload()));
+        self.on_drag_end = Some(on_end.into());
         self
     }
 
@@ -562,6 +580,7 @@ impl Component for SidebarItem {
         let mut targeted = use_state(|| false);
         let dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
+        let drag = use_drag_source();
         let selected = self.selected || *targeted.read();
         // A selected Label (symbol and title) is semibold in SwiftUI's sidebar; a selected text is not.
         let (background, ink, font) = if selected {
@@ -584,8 +603,14 @@ impl Component for SidebarItem {
                 .shape
                 .corner_radius(style.height, style.height, LayoutDirection::LeftToRight);
 
-        let row = interaction
-            .attach(rect(), true)
+        let row = interaction.attach(rect(), true);
+        let row = match (self.dragged.clone(), self.on_drag_end.clone()) {
+            (Some(payload), Some(on_end)) => {
+                drag.attach_reference(row, move || payload.call(()), on_end)
+            }
+            _ => row,
+        };
+        let row = row
             .width(Size::fill())
             .height(Size::px(style.height))
             .direction(Direction::Horizontal)

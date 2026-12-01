@@ -325,8 +325,13 @@ fn insert_ping(event_loop: &mut EventLoop<Runtime>, shell: &mut Runtime) -> Resu
                     }
                     Sent::Kit(event) if event.is::<crate::drag::StartDrag>() => {
                         if let Ok(drag) = event.downcast::<crate::drag::StartDrag>() {
-                            let crate::drag::StartDrag(payload, picture) = *drag;
-                            shell.start_drag(&surface_id, payload, picture);
+                            let crate::drag::StartDrag {
+                                payload,
+                                picture,
+                                on_end,
+                                ..
+                            } = *drag;
+                            shell.start_drag(&surface_id, payload, picture, on_end);
                         }
                     }
                     Sent::Kit(event) if event.is::<TokenRequest>() => {

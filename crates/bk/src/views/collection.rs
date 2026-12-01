@@ -1285,7 +1285,7 @@ impl Component for CollectionView {
                                 ..look.clone()
                             };
                             *flight.borrow_mut() = Some((dragged, start, scrolled, paths));
-                            kit.send(StartDrag(payload, Some(picture)));
+                            kit.send(StartDrag::new(payload, Some(picture)));
                         }
                     }
                     return;

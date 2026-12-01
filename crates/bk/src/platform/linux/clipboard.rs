@@ -27,7 +27,7 @@ use torin::prelude::CursorPoint;
 
 use super::runtime::Runtime;
 use super::surface::physical_point;
-use crate::drag::{DragPayload, DragPicture, URI_LIST};
+use crate::drag::{DragEnd, DragEnding, DragOperation, DragPayload, DragPicture, URI_LIST};
 use crate::portal::file_uri;
 
 const HTML: &str = "text/html";
@@ -88,6 +88,7 @@ impl Runtime {
         surface: &ObjectId,
         payload: DragPayload,
         picture: Option<DragPicture>,
+        on_end: Option<DragEnding>,
     ) {
         let Some(index) = self.surface_index_by_id(surface) else {
             return;
@@ -112,18 +113,43 @@ impl Runtime {
         if let Some((icon, _)) = &icon {
             icon.commit();
         }
-        data.drag = Some((source, payload, icon));
+        data.drag = Some(Drag {
+            source,
+            payload,
+            icon,
+            on_end,
+            action: DndAction::empty(),
+        });
     }
 
-    fn end_drag(&mut self, source: &WlDataSource) {
-        if let Some(data) = self.clipboard_device.as_mut()
-            && data
-                .drag
-                .as_ref()
-                .is_some_and(|(drag, ..)| drag.inner() == source)
-            && let Some((_, _, Some((icon, _)))) = data.drag.take()
+    // `finished`: the target took the drop with the last action it chose; otherwise the drag was cancelled.
+    fn end_drag(&mut self, source: &WlDataSource, finished: bool) {
+        let Some(data) = self.clipboard_device.as_mut() else {
+            return;
+        };
+        if !data
+            .drag
+            .as_ref()
+            .is_some_and(|drag| drag.source.inner() == source)
         {
+            return;
+        }
+        let Some(drag) = data.drag.take() else {
+            return;
+        };
+        if let Some((icon, _)) = drag.icon {
             icon.destroy();
+        }
+        if let Some(on_end) = drag.on_end {
+            let operation = match finished {
+                true => dnd_operation(drag.action),
+                false => DragOperation::None,
+            };
+            // Wayland tells a drag's source no place for the drop.
+            on_end(DragEnd {
+                operation,
+                location: None,
+            });
         }
     }
 
@@ -213,7 +239,24 @@ pub(crate) struct ClipboardDevice {
     pub(crate) manager: DataDeviceManagerState,
     pub(crate) device: Option<DataDevice>,
     source: Option<CopyPasteSource>,
-    drag: Option<(DragSource, DragPayload, Option<DragIcon>)>,
+    drag: Option<Drag>,
+}
+
+// A drag this app started: its source, what it holds, its icon, who hears its end, and the action its target chose.
+struct Drag {
+    source: DragSource,
+    payload: DragPayload,
+    icon: Option<DragIcon>,
+    on_end: Option<DragEnding>,
+    action: DndAction,
+}
+
+fn dnd_operation(action: DndAction) -> DragOperation {
+    crate::drag::operation_of(
+        action.contains(DndAction::Copy) || action.contains(DndAction::Ask),
+        action.contains(DndAction::Move),
+        false,
+    )
 }
 
 impl ClipboardDevice {
@@ -497,8 +540,8 @@ impl DataSourceHandler for Runtime {
             .clipboard_device
             .as_ref()
             .and_then(|data| data.drag.as_ref())
-            .filter(|(drag, ..)| drag.inner() == source)
-            .map(|(_, payload, _)| payload.bytes(&mime));
+            .filter(|drag| drag.source.inner() == source)
+            .map(|drag| drag.payload.bytes(&mime));
         if let Some(bytes) = dragged {
             std::thread::spawn(move || {
                 if let Err(error) = pipe.write_all(&bytes) {
@@ -523,7 +566,7 @@ impl DataSourceHandler for Runtime {
     }
 
     fn cancelled(&mut self, _: &Connection, _: &QueueHandle<Self>, source: &WlDataSource) {
-        self.end_drag(source);
+        self.end_drag(source, false);
         let Some(data) = self.clipboard_device.as_mut() else {
             return;
         };
@@ -542,10 +585,25 @@ impl DataSourceHandler for Runtime {
     fn dnd_dropped(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataSource) {}
 
     fn dnd_finished(&mut self, _: &Connection, _: &QueueHandle<Self>, source: &WlDataSource) {
-        self.end_drag(source);
+        self.end_drag(source, true);
     }
 
-    fn action(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataSource, _: DndAction) {}
+    fn action(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        source: &WlDataSource,
+        action: DndAction,
+    ) {
+        if let Some(drag) = self
+            .clipboard_device
+            .as_mut()
+            .and_then(|data| data.drag.as_mut())
+            .filter(|drag| drag.source.inner() == source)
+        {
+            drag.action = action;
+        }
+    }
 }
 
 impl DragPayload {
@@ -606,3 +664,16 @@ impl ShmHandler for Runtime {
 }
 
 sctk::delegate_shm!(Runtime);
+
+#[cfg(test)]
+mod drag_tests {
+    use super::*;
+
+    #[test]
+    fn wayland_actions_map_to_one_drag_operation() {
+        assert_eq!(dnd_operation(DndAction::empty()), DragOperation::None);
+        assert_eq!(dnd_operation(DndAction::Copy), DragOperation::Copy);
+        assert_eq!(dnd_operation(DndAction::Ask), DragOperation::Copy);
+        assert_eq!(dnd_operation(DndAction::Move), DragOperation::Move);
+    }
+}

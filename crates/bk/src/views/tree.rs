@@ -962,7 +962,7 @@ impl Component for Browser {
                 {
                     drag_start.set(None);
                     if let Some(payload) = &payload {
-                        kit.send(StartDrag(payload.call(chosen), None));
+                        kit.send(StartDrag::new(payload.call(chosen), None));
                     }
                 }
                 if let Some((depth, from, width)) = *resizing.peek() {
