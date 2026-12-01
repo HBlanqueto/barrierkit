@@ -734,21 +734,19 @@ impl Component for Titlebar {
             }
             None => bar,
         };
-        let bar = match shield {
-            Some(drag) => rect()
-                .width(Size::fill())
-                .child(bar)
-                .child(
-                    rect()
-                        .position(Position::new_absolute().top(0.0).left(0.0))
-                        .width(Size::fill())
-                        .height(Size::px(height))
-                        .layer(crate::views::feedback::SHEET_TITLEBAR)
-                        .on_mouse_down(drag),
-                )
-                .into_element(),
-            None => bar,
-        };
+        // The wrapper stays without a sheet, so opening one does not remount the toolbar's items.
+        let bar = rect()
+            .width(Size::fill())
+            .child(bar)
+            .maybe_child(shield.map(|drag| {
+                rect()
+                    .position(Position::new_absolute().top(0.0).left(0.0))
+                    .width(Size::fill())
+                    .height(Size::px(height))
+                    .layer(crate::views::feedback::SHEET_TITLEBAR)
+                    .on_mouse_down(drag)
+            }))
+            .into_element();
         // Over content that does not scroll under it, AppKit draws its own title bar beneath the row, as under SwiftUI's toolbar.
         let bar = if system_bar(height) && !expanded && !preference {
             rect()
@@ -3017,5 +3015,65 @@ mod title_drop_tests {
         // The plain bar's title stands after the traffic lights, 94 points in and 12.5 down.
         assert_eq!(drop_at(110.0, 20.0), vec![PathBuf::from("/tmp/a.txt")]);
         assert!(drop_at(20.0, 100.0).is_empty());
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod sheet_shield_tests {
+    use std::cell::Cell;
+
+    use freya_testing::TestingRunner;
+    use torin::prelude::Size2D;
+
+    use super::*;
+    use crate::platform::WindowOptions;
+    use crate::views::feedback::OpenSheets;
+
+    thread_local! {
+        static MOUNTS: Cell<u32> = const { Cell::new(0) };
+    }
+
+    #[derive(PartialEq)]
+    struct Counted;
+
+    impl Component for Counted {
+        fn render(&self) -> impl IntoElement {
+            use_hook(|| MOUNTS.with(|mounts| mounts.set(mounts.get() + 1)));
+            rect().width(Size::px(30.0)).height(Size::px(30.0))
+        }
+    }
+
+    fn bar() -> impl IntoElement {
+        let open = try_consume_root_context::<OpenSheets>();
+        use_side_effect(move || {
+            if let Some(OpenSheets(mut open)) = open
+                && *open.peek() == 0
+            {
+                open.set(1);
+            }
+        });
+        Titlebar::new().title("Fotos").toolbar(ToolbarItem::new(
+            ToolbarItemPlacement::PrimaryAction,
+            Counted,
+        ))
+    }
+
+    #[test]
+    fn a_sheet_opening_keeps_the_toolbar_items_mounted() {
+        let (controls, timers) = WindowControls::detached(&WindowOptions::new("Fotos", "fotos"));
+        let (mut window, ()) = TestingRunner::new(
+            bar,
+            Size2D::new(600.0, 120.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+                runner.provide_root_context(move || controls);
+                runner.provide_root_context(|| OpenSheets(State::create(0)));
+            },
+            1.0,
+        );
+        for _ in 0..4 {
+            window.sync_and_update();
+        }
+        assert_eq!(MOUNTS.with(Cell::get), 1);
     }
 }
