@@ -55,6 +55,18 @@ pub(crate) fn open_menu_below(
     );
 }
 
+// The menu a press opens: the alternate one while Option is held.
+fn shown_items(
+    items: &[MenuItem],
+    alternate: Option<&Vec<MenuItem>>,
+    held: Modifiers,
+) -> Vec<MenuItem> {
+    match alternate {
+        Some(alternate) if held.contains(Modifiers::ALT) => alternate.clone(),
+        _ => items.to_vec(),
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LabelStyle {
     IconOnly,
@@ -197,11 +209,11 @@ impl Component for MenuButton {
                 if disabled {
                     return;
                 }
-                let option = crate::platform::modifier_flags().contains(Modifiers::ALT);
-                let shown = alternate
-                    .clone()
-                    .filter(|_| option)
-                    .unwrap_or_else(|| items.clone());
+                let shown = shown_items(
+                    &items,
+                    alternate.as_ref(),
+                    crate::platform::modifier_flags(),
+                );
                 open_menu_below(shown, *area.peek(), on_activate.clone());
             })
             .map(self.image.filter(|_| icon_only), |button, image| {
@@ -606,5 +618,29 @@ impl Component for ShareLink {
             }
         });
         self.overrides.delegate(root)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn option_opens_the_alternate_menu_and_nothing_else_does() {
+        let items = vec![MenuItem::action("group", "Group")];
+        let alternate = vec![MenuItem::action("sort", "Sort")];
+        assert_eq!(
+            shown_items(&items, Some(&alternate), Modifiers::ALT),
+            alternate
+        );
+        assert_eq!(
+            shown_items(&items, Some(&alternate), Modifiers::empty()),
+            items
+        );
+        assert_eq!(
+            shown_items(&items, Some(&alternate), Modifiers::CONTROL),
+            items
+        );
+        assert_eq!(shown_items(&items, None, Modifiers::ALT), items);
     }
 }

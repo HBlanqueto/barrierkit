@@ -551,7 +551,7 @@ impl Component for Titlebar {
                     .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
                     // Finder's title also opens the path on a Command click, below the title.
                     .on_press(move |_| {
-                        if crate::platform::modifier_flags().contains(Modifiers::CONTROL) {
+                        if opens_path_menu(crate::platform::modifier_flags()) {
                             crate::buttons::open_menu_below(
                                 shown.clone(),
                                 *area.peek(),
@@ -1811,15 +1811,8 @@ impl ToolbarHost {
         })
     }
 
-    // AppKit's menu on a customizable item: Remove Item, then the bar's own menu.
     fn attach_item(self, element: Rect, id: &'static str) -> Rect {
-        let items = [
-            MenuItem::action(REMOVE_ITEM, text!("toolbar-remove-item")),
-            MenuItem::Separator,
-        ]
-        .into_iter()
-        .chain(display_menu(self.mode()))
-        .collect();
+        let items = item_menu(self.mode());
         element.context_menu(items, move |chosen: String| match chosen == REMOVE_ITEM {
             true => self.set_items(
                 self.arranged()
@@ -1846,6 +1839,22 @@ pub(crate) fn toolbar_host() -> Option<ToolbarHost> {
 }
 
 const REMOVE_ITEM: &str = "toolbar-remove-item";
+
+// AppKit's menu on a customizable item: Remove Item, then the bar's own menu.
+fn item_menu(mode: ToolbarDisplayMode) -> Vec<MenuItem> {
+    [
+        MenuItem::action(REMOVE_ITEM, text!("toolbar-remove-item")),
+        MenuItem::Separator,
+    ]
+    .into_iter()
+    .chain(display_menu(mode))
+    .collect()
+}
+
+// The title's path menu opens on a Command click, which BK reports as Control.
+fn opens_path_menu(held: Modifiers) -> bool {
+    held.contains(Modifiers::CONTROL)
+}
 
 const DISPLAY_MODES: [(&str, ToolbarDisplayMode); 3] = [
     ("toolbar-icon-and-text", ToolbarDisplayMode::IconAndLabel),
@@ -2651,6 +2660,22 @@ fn run_action(controls: &WindowControls, action: TitlebarAction) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn an_items_menu_starts_with_remove_item_above_the_bars_menu() {
+        let menu = item_menu(ToolbarDisplayMode::IconOnly);
+        assert!(matches!(&menu[0], MenuItem::Action { id, .. } if id == REMOVE_ITEM));
+        assert_eq!(menu[1], MenuItem::Separator);
+        assert_eq!(menu[2..], display_menu(ToolbarDisplayMode::IconOnly)[..]);
+    }
+
+    #[test]
+    fn the_title_opens_its_path_menu_on_a_command_click_only() {
+        assert!(opens_path_menu(Modifiers::CONTROL));
+        assert!(opens_path_menu(Modifiers::CONTROL | Modifiers::SHIFT));
+        assert!(!opens_path_menu(Modifiers::empty()));
+        assert!(!opens_path_menu(Modifiers::ALT));
+    }
     use super::*;
 
     // Finder's View control, Group, Share, Edit Tags, Action and Keka at sidebar 222 (micro-animations.md §1, §5).
