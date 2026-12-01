@@ -181,10 +181,14 @@ GLASS_MENU_CHOICE_CLOSE_CURVE [f32;4] components.glass.menu.choice-close-curve
 GLASS_MENU_CHOICE_BLINK_MS u32 components.glass.menu.choice-blink-ms
 GLASS_MENU_SHADOW_ALPHA f32 components.glass.menu.shadow-alpha
 GLASS_MENU_SHADOW_DECAY f32 components.glass.menu.shadow-decay
+GLASS_MENU_RIM_DARK [f32;5] components.glass.menu.rim-dark
+GLASS_MENU_OUTLINE_DARK [f32;4] components.glass.menu.outline-dark
 GLASS_POPOVER_APPEAR_MS u32 components.glass.popover.appear-ms
 GLASS_POPOVER_APPEAR_BOUNCE f32 components.glass.popover.appear-bounce
 GLASS_POPOVER_DISMISS_MS u32 components.glass.popover.dismiss-ms
 GLASS_POPOVER_DISMISS_BOUNCE f32 components.glass.popover.dismiss-bounce
+GLASS_POPOVER_RIM_DARK [f32;2] components.glass.popover.rim-dark
+GLASS_POPOVER_OUTLINE_DARK [f32;2] components.glass.popover.outline-dark
 GLASS_SHEET_FADE_IN_MS u32 components.glass.sheet.fade-in-ms
 GLASS_SHEET_OFFSET f32 components.glass.sheet.offset
 GLASS_SHEET_SLIDE_IN_MS u32 components.glass.sheet.slide-in-ms
@@ -211,6 +215,7 @@ GLASS_STATUS_BAR_HEIGHT f32 components.glass.status-bar.height
 GLASS_STATUS_BAR_RESIZE_MS u32 components.glass.status-bar.resize-ms
 GLASS_STATUS_BAR_RESIZE_CURVE [f32;4] components.glass.status-bar.resize-curve
 GLASS_PATH_BAR_HEIGHT f32 components.glass.path-bar.height
+GLASS_MENU_DARK_SHADOW BoxShadow shadow.menu-dark
 GLASS_POPOVER_LIGHT_SHADOW BoxShadow shadow.popover-light
 GLASS_POPOVER_DARK_SHADOW BoxShadow shadow.popover-dark
 GLASS_SHEET_LIGHT_SHADOW BoxShadow shadow.sheet-light

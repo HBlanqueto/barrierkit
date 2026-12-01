@@ -338,6 +338,8 @@ Animations:
 
 Token: `MENU_*` palettes (`shell.menu.item.height` 24, `panel.padding` 5, `separator.margin-y` 5, `panel.shadow` → `shadow-float`), `CORNER_MENU` (`radius` 12, `fitted` 12.5), `POPUP` (window style), `MENU_SUBMENU_INTENT_MS` (210), `MENU_SCROLL_TICK_MS`. None for the close fades, the choice blink, the measured shadow profile and the pull-down offset. Added for the compositor: `GLASS_MENU_*` (pull-down offset, close and choice fades, blink, shadow).
 
+Finder's context and toolbar menus, raw levels at 1x, Dark (malaysia-glass's pairs, `fushi-lab/scratch/malaysia/pairs/NOTES.md`): a shadow of 0.173, 0.157, 0.133, 0.110, 0.090, 0.051 and 0.008 at 1, 4, 8, 12, 16, 24 and 40 pt below, 0.110 to 0.016 beside and 0.090 to 0.016 above, which a box shadow of sigma 17, offset 9 and opacity 0.25 fits within 0.007 (`GLASS_MENU_DARK_SHADOW`); the menu bar's application menu keeps `GLASS_MENU_SHADOW_ALPHA` and `_DECAY`. Its rim inside at the top and bottom is +43, 9, 6, 4, 3 (toolbar menu) and +35, 7, 5, 3, 2 (context menu) over the fill; `GLASS_MENU_RIM_DARK` holds their middle as shares of 255, row by row. The outline is a dark pixel at the sides only, black at about 0.89 (`GLASS_MENU_OUTLINE_DARK`, `[gain, offset]` on what lies outside, top and bottom then the sides). The rim at the sides reads +3 to +22 and has no token.
+
 ## 9. Popovers (NSPopover)
 
 Finder's Edit Tags popover is the one measured in Finder.
@@ -370,6 +372,8 @@ Animations:
 | Interrupted | A `close` at 65 % jumps to full size, then dismisses | measured | MP §2 |
 
 Token: `POPOVER` (`radius` 20, `arrow-width` 26.17, `arrow-height` 12.41, `arrow-tip-radius` 4.46, `arrow-fillet` 4.83, the measured arrow). None for the appear and dismiss springs and the shadow. Added for the compositor: `GLASS_POPOVER_*` (appear and dismiss springs), `GLASS_POPOVER_LIGHT_SHADOW` and `_DARK_SHADOW`.
+
+Finder's Edit Tags popover, raw levels (same pairs): a 1 px outline of luma 4 all around, the arrow included (`GLASS_POPOVER_OUTLINE_DARK`, `[gain, offset]`), and a rim inside of +15 to +17 then +3 (`GLASS_POPOVER_RIM_DARK`). Its shadow, 0.19 to 0.03 from 1 to 12 pt below within ±0.03, agrees with `GLASS_POPOVER_DARK_SHADOW`. A sheet's and an alert's own shadows are `GLASS_SHEET_DARK_SHADOW` (0.32 at 1 pt, 0 at 24) and `GLASS_ALERT_DARK_SHADOW` (0.16 at 1 pt, 0.04 at 24), not a window's (0.59 at 1 pt).
 
 ## 10. Sheets
 
