@@ -285,7 +285,7 @@ Animations:
 | Bar appears or leaves | — | missing | — |
 | Drag | A horizontal drag tears the tab off into a window | measured (steps only) | FM §11 |
 
-Token: `TAB_BAR` (`band` 36, `height` 28, `tab_height` 24, `plus` 30, `close` 18, `close_inset` 4, `spring_ms` 320, `spring_bounce` 0.05 — the measured open spring is 330 ms, bounce 0.07); `TAB_BAR.hover_*`, `selected_*`, `track_*` (fallback colours). None for the close spring. Added for the compositor: `GLASS_TAB_BAR_CLOSE_MS`.
+Token: `TAB_BAR` (`band` 36, `height` 28, `tab_height` 24, `plus` 30, `close` 18, `close_inset` 4, `spring_ms` 330, `spring_bounce` 0.07, the measured open spring); `TAB_BAR.hover_*`, `selected_*`, `track_*` (fallback colours). None for the close spring. Added for the compositor: `GLASS_TAB_BAR_CLOSE_MS`.
 
 ## 8. Menus and pop-up menus
 

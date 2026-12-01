@@ -1963,8 +1963,8 @@ pub const TAB_BAR: TabBarMetrics = TabBarMetrics {
     hover_dark: Rgba::rgba8(255, 255, 255, 0.056),
     plus_light: Rgba::rgba8(0, 0, 0, 0.03),
     plus_dark: Rgba::rgba8(255, 255, 255, 0.055),
-    spring_ms: 320,
-    spring_bounce: 0.05,
+    spring_ms: 330,
+    spring_bounce: 0.07,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
