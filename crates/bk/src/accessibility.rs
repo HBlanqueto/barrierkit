@@ -197,6 +197,9 @@ pub(crate) fn merge(control: &mut Node, modifiers: &Node) {
     if let Some(identifier) = modifiers.author_id() {
         control.set_author_id(identifier);
     }
+    if let Some(shortcut) = modifiers.keyboard_shortcut() {
+        control.set_keyboard_shortcut(shortcut);
+    }
     let mut marks = Marks::of(control);
     marks.overlay(Marks::of(modifiers));
     marks.store(control);

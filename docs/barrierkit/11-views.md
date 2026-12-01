@@ -1016,6 +1016,12 @@ apart (`DIALOG_ALERT_SPACING`). Built by hand, it does not close itself: the
 callbacks stop drawing it; `.alert(is_presented, ..)` closes it. Its glass and
 its shadow are the compositor's.
 
+An assistive app reads it as a modal alert dialog named by its title, with the
+message as its description (`AXHelp` on macOS). The confirm button has the `DefaultButton` role
+and the Enter shortcut, the cancel button Escape, as AppKit's `AXDefaultButton`
+and `AXCancelButton`; AccessKit 0.25's macOS and AT-SPI adapters still show
+both as plain buttons.
+
 ### `SheetButtons`
 
 The buttons at the bottom of a [`Sheet`](#sheet) that holds a form: Cancel and

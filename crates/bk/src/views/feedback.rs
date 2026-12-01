@@ -612,9 +612,11 @@ impl Component for Alert {
         } else {
             Size::flex(1.0)
         };
+        // AppKit's AXDefaultButton and AXCancelButton: AccessKit marks them by role and key (aria-keyshortcuts).
         let cancel_button = Button::new(self.cancel.clone())
             .size(ControlSize::Large)
             .width(button_width.clone())
+            .a11y_builder(|node| node.set_keyboard_shortcut("Escape"))
             .on_press(move |_| on_cancel());
         let confirm_button = Button::new(self.confirm.clone())
             .style(move |button| {
@@ -626,6 +628,8 @@ impl Component for Alert {
             })
             .size(ControlSize::Large)
             .width(button_width.clone())
+            .a11y_role(AccessibilityRole::DefaultButton)
+            .a11y_builder(|node| node.set_keyboard_shortcut("Enter"))
             .on_press(move |_| on_confirm());
         let buttons = rect()
             .width(Size::fill())
@@ -706,10 +710,17 @@ impl Component for Alert {
                         .on_press(callback),
                 )
         });
+        let message = self.message.clone();
         Sheet::new(
             rect()
                 .a11y_role(AccessibilityRole::AlertDialog)
                 .a11y_alt(&*self.title)
+                .a11y_builder(move |node| {
+                    node.set_modal();
+                    if !message.is_empty() {
+                        node.set_description(&*message);
+                    }
+                })
                 .a11y_focusable(true)
                 .a11y_auto_focus(true)
                 .width(Size::px(width - 2.0 * style.padding))
@@ -776,6 +787,9 @@ fn sheet_fit((width, height): (f32, f32), (most_width, most_height): (f32, f32))
 
 #[cfg(test)]
 mod sheet_tests {
+    use freya_testing::TestingRunner;
+    use torin::prelude::Size2D;
+
     use super::*;
 
     const WINDOW: (f32, f32) = (920.0, 600.0);
@@ -789,6 +803,46 @@ mod sheet_tests {
         assert_eq!(alert_width(&style, PADDING, long, ""), style.max_width);
         let middle = alert_width(&style, PADDING, "Delete the twelve selected items now?", "");
         assert!(style.width <= middle && middle <= style.max_width);
+    }
+
+    #[test]
+    fn an_assistive_app_reads_the_alert_its_message_and_which_button_confirms_or_cancels() {
+        thread_local! {
+            static SHOWN: Cell<Option<State<bool>>> = const { Cell::new(None) };
+        }
+        fn alert() -> impl IntoElement {
+            let shown = use_state(|| false);
+            SHOWN.set(Some(shown));
+            rect().maybe_child(shown.read().then(|| {
+                Alert::new("Delete “a.txt”?", "You cannot undo this action.")
+                    .confirm("Delete", |_| {})
+                    .cancel("Keep", |_| {})
+            }))
+        }
+        let (mut window, _) = TestingRunner::new(alert, Size2D::new(600.0, 400.0), |_| {}, 1.0);
+        window.sync_and_update();
+        // An update names only what changed, so the alert shows after the first one.
+        let mut shown = SHOWN.get().expect("the alert's flag");
+        window.run_in(|| shown.set(true));
+        let update = window.sync_and_update();
+        let node = |found: &dyn Fn(&accesskit::Node) -> bool| {
+            update
+                .nodes
+                .iter()
+                .map(|(_, node)| node)
+                .find(|node| found(node))
+                .expect("the alert's node")
+        };
+        let dialog = node(&|node| node.role() == AccessibilityRole::AlertDialog);
+        assert_eq!(dialog.label(), Some("Delete “a.txt”?"));
+        assert_eq!(dialog.description(), Some("You cannot undo this action."));
+        assert!(dialog.is_modal());
+        let confirm = node(&|node| node.label() == Some("Delete"));
+        assert_eq!(confirm.role(), AccessibilityRole::DefaultButton);
+        assert_eq!(confirm.keyboard_shortcut(), Some("Enter"));
+        let cancel = node(&|node| node.label() == Some("Keep"));
+        assert_eq!(cancel.role(), AccessibilityRole::Button);
+        assert_eq!(cancel.keyboard_shortcut(), Some("Escape"));
     }
 
     #[test]
