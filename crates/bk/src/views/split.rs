@@ -101,6 +101,7 @@ pub struct SplitView {
     content: Option<Element>,
     detail: Element,
     inspector: Option<(Element, bool)>,
+    inspector_column: Option<(f32, f32, State<f32>)>,
     extension: Option<Element>,
     sidebar_visible: bool,
     sidebar_present: bool,
@@ -121,6 +122,7 @@ impl SplitView {
             content: None,
             detail: detail.into_element(),
             inspector: None,
+            inspector_column: None,
             extension: None,
             sidebar_visible: true,
             sidebar_present: true,
@@ -151,6 +153,12 @@ impl SplitView {
 
     pub fn inspector(mut self, inspector: impl IntoElement, presented: bool) -> Self {
         self.inspector = Some((inspector.into_element(), presented));
+        self
+    }
+
+    /// SwiftUI's `inspectorColumnWidth(min:ideal:max:)` with the ideal kept by the app: dragging the pane's divider writes `width`, between `min` and `max`, and a narrower window narrows the pane first, down to `min`.
+    pub fn inspector_column_width(mut self, min: f32, max: f32, width: State<f32>) -> Self {
+        self.inspector_column = Some((min, max, width));
         self
     }
 
@@ -218,7 +226,33 @@ impl Component for SplitView {
         let native_panes = crate::glass_panel::native_pane_glass();
         let drawn_panes = !native_panes && crate::glass_panel::sidebar_glass().is_some();
         let mut inspector_span = use_state(|| 0.0f32);
-        let inspector_width = pixel_aligned(style.inspector_width * inspector_shown);
+        // The room the columns before the detail leave, as last laid out: a pane keeps the detail at
+        // `inspector_detail_min` beside it, as Finder's preview pane.
+        let mut beside = use_state(|| f32::MAX);
+        let mut inspector_dragging = use_state(|| false);
+        let (inspector_min, inspector_max, inspector_ideal) = match self.inspector_column {
+            Some((min, max, width)) => (min, max, *width.read()),
+            None => (
+                style.inspector_width,
+                style.inspector_width,
+                style.inspector_width,
+            ),
+        };
+        let inspector_room = *beside.read() - SPLIT_VIEW.inspector_detail_min;
+        let inspector_column = inspector_ideal
+            .clamp(inspector_min, inspector_max)
+            .min(inspector_room)
+            .max(inspector_min);
+        let resize_inspector = {
+            let width = self.inspector_column.map(|(.., width)| width);
+            move |target: f32| {
+                if let Some(mut width) = width {
+                    let room = *beside.peek() - SPLIT_VIEW.inspector_detail_min;
+                    width.set(target.min(room).clamp(inspector_min, inspector_max));
+                }
+            }
+        };
+        let inspector_width = pixel_aligned(inspector_column * inspector_shown);
         inspector_span.set_if_modified(self.inspector.as_ref().map_or(0.0, |_| inspector_width));
         let mut content_span = use_state(|| 0.0f32);
         let bar_band = use_state(|| false);
@@ -326,6 +360,15 @@ impl Component for SplitView {
             pixel_aligned(container * shown)
         };
         occupied.set_if_modified(lead);
+        beside.set_if_modified(
+            *window_width.read()
+                - lead
+                - if self.content.is_some() {
+                    content_column + style.inspector_line.1
+                } else {
+                    0.0
+                },
+        );
         overlaid.set_if_modified(overlay && *visible.read());
         settled.set_if_modified(*visible.read() && shown >= 1.0);
         // The window never gets narrower than the docked sidebar, the detail's minimum and a presented inspector, as Finder's (chapter 10).
@@ -334,7 +377,7 @@ impl Component for SplitView {
         } else {
             container
         } + SPLIT_VIEW.detail_min
-            + if wanted { style.inspector_width } else { 0.0 })
+            + if wanted { inspector_min } else { 0.0 })
         .ceil() as u32;
         let mut required = use_state(|| 0u32);
         if *required.peek() != needed
@@ -364,7 +407,10 @@ impl Component for SplitView {
         let root = rect()
             .expanded()
             .direction(Direction::Horizontal)
-            .cursor((*dragging.read() || *content_dragging.read()).then_some(CursorIcon::ColResize))
+            .cursor(
+                (*dragging.read() || *content_dragging.read() || *inspector_dragging.read())
+                    .then_some(CursorIcon::ColResize),
+            )
             .painted(&paints, &style.background)
             .on_sized(move |event: Event<SizedEventData>| {
                 window_width.set_if_modified(event.area.size.width);
@@ -381,10 +427,14 @@ impl Component for SplitView {
                 if *content_dragging.read() {
                     content_width.set((edge - *occupied.peek()).clamp(min_width, max_width));
                 }
+                if *inspector_dragging.read() {
+                    resize_inspector(*window_width.peek() + style.grip_width - edge);
+                }
             })
             .on_global_pointer_up(move |_| {
                 dragging.set_if_modified(false);
                 content_dragging.set_if_modified(false);
+                inspector_dragging.set_if_modified(false);
             })
             .on_global_key_down(move |event: Event<KeyboardEventData>| {
                 if TOGGLE_SIDEBAR
@@ -522,7 +572,7 @@ impl Component for SplitView {
                             }))
                             .child(
                                 rect()
-                                    .width(Size::px(style.inspector_width))
+                                    .width(Size::px(inspector_column))
                                     .height(Size::fill())
                                     .padding(Gaps::new(bar_height, 0.0, 0.0, 0.0))
                                     .child(StyleScope::new(
@@ -543,6 +593,17 @@ impl Component for SplitView {
                                     .then(|| inspector_bar_line(bar_height))
                                     .flatten(),
                             )
+                            // The grip measures the sidebar's way, from the left: the pane widens as its divider moves left.
+                            .maybe_child(self.inspector_column.is_some().then(|| ColumnGrip {
+                                edge: style.grip_width,
+                                width: -inspector_column,
+                                dragging: inspector_dragging,
+                                resize: Callback::new(move |negated: f32| {
+                                    resize_inspector(-negated)
+                                }),
+                                double_click_width: None,
+                                style: self.style.clone(),
+                            }))
                     }),
             )
             .maybe_child((overlay && shown > 0.0).then(|| {
@@ -697,4 +758,67 @@ fn inspector_form_theme() -> Theme {
         )),
         ..style
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use ctdesign::SPLIT_VIEW;
+    use freya_testing::TestingRunner;
+    use torin::prelude::Size2D;
+
+    use crate::prelude::*;
+
+    thread_local! {
+        static WISH: Cell<f32> = const { Cell::new(250.0) };
+        static KEPT: Cell<Option<State<f32>>> = const { Cell::new(None) };
+        static LAID: Cell<f32> = const { Cell::new(0.0) };
+    }
+
+    fn window() -> impl IntoElement {
+        let width = use_state(|| WISH.get());
+        KEPT.set(Some(width));
+        let pane = rect()
+            .expanded()
+            .on_sized(|event: Event<SizedEventData>| LAID.set(event.area.width()));
+        SplitView::new(Sidebar::new(), rect().expanded())
+            .inspector(pane, true)
+            .inspector_column_width(240.0, 480.0, width)
+    }
+
+    fn open(wish: f32, width: f32) -> TestingRunner {
+        WISH.set(wish);
+        let (mut window, _) = TestingRunner::new(window, Size2D::new(width, 600.0), |_| {}, 1.0);
+        for _ in 0..4 {
+            window.sync_and_update();
+        }
+        window
+    }
+
+    #[test]
+    fn the_inspectors_divider_drags_between_its_limits_and_a_narrow_window_narrows_the_pane() {
+        let mut window = open(250.0, 1600.0);
+        assert_eq!(LAID.get(), 250.0);
+        let mut drag = |from: f64, to: f64| {
+            window.press_cursor((from, 300.0));
+            window.move_cursor((to, 300.0));
+            window.release_cursor((to, 300.0));
+            for _ in 0..3 {
+                window.sync_and_update();
+            }
+            (*KEPT.get().expect("the pane's width").peek(), LAID.get())
+        };
+        let grip = |pane: f64| 1600.0 - pane + f64::from(SPLIT_VIEW.grip) / 2.0;
+        assert_eq!(drag(grip(250.0), grip(250.0) - 100.0), (350.0, 350.0));
+        assert_eq!(drag(grip(350.0), grip(350.0) - 400.0), (480.0, 480.0));
+        assert_eq!(drag(grip(480.0), grip(480.0) + 600.0), (240.0, 240.0));
+        // The detail keeps its room beside the pane: a narrower window narrows the pane, down to its minimum.
+        let beside =
+            |width: f32| width - SPLIT_VIEW.sidebar_width - SPLIT_VIEW.inspector_detail_min;
+        for width in [1000.0, 800.0, 700.0] {
+            open(480.0, width);
+            assert_eq!(LAID.get(), beside(width).clamp(240.0, 480.0), "at {width}");
+        }
+    }
 }

@@ -769,6 +769,7 @@
       "sidebar-min": 140,
       "collapse-below": 760,
       "detail-min": 316,
+      "inspector-detail-min": 410,
       "inspector": 270,
       "inspector-form-padding": 10,
       "inspector-header-gap": 6,

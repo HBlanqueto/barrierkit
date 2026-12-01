@@ -1297,6 +1297,7 @@ pub struct SplitViewMetrics {
     pub sidebar_min: f32,
     pub collapse_below: f32,
     pub detail_min: f32,
+    pub inspector_detail_min: f32,
     pub inspector: f32,
     pub inspector_form_padding: f32,
     pub inspector_header_gap: f32,

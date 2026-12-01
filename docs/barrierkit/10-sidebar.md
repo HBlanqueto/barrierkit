@@ -258,6 +258,7 @@ optional content column and a detail column.
 | `.resizable(bool)` | `true` | With `false` there is no grip: the width is fixed |
 | `.narrow_sidebar(NarrowSidebar)` | `Push` | Where the sidebar opens in a narrow window: see [Narrow windows](#narrow-windows) |
 | `.inspector(view, presented)` | none | See [Inspector](#inspector) |
+| `.inspector_column_width(min, max, width)` | fixed | The inspector's divider drags its width: see [Inspector](#inspector) |
 | `.background_extension(view)` | none | See [Background extension](#background-extension) |
 | `.on_layout(callback)` | none | Reports [`SidebarLayout`](#sidebarlayout) |
 | `.style(f)` | Tengen | A `SplitViewStyle`: inspector width, grip, background, scrim, inspector line and the animations ([`styles/split_view.rs`](../../crates/bk/src/styles/split_view.rs)) |
@@ -374,6 +375,18 @@ after a 1 px separator. Changing `presented` opens or closes it over
 `DURATION_BASE`, like SwiftUI's `.inspector(isPresented:content:)`. On a view
 with no sidebar, `.inspector(view, presented)` of `ViewModifiers` builds that
 `SplitView` itself, with no sidebar toggle in the bar.
+
+`.inspector_column_width(min, max, width)` is SwiftUI's
+`inspectorColumnWidth(min:ideal:max:)` with the ideal in a `State<f32>` the app
+keeps, so it can store it, as Finder stores its preview pane's width app-wide
+(`PreviewPaneWidth`). A grip at the pane's leading edge drags it between `min`
+and `max`; the arrow keys step it by `SPLIT_VIEW.key_step` (10). The pane
+leaves the detail `SPLIT_VIEW.inspector_detail_min` (410) beside it: a narrower
+window narrows the pane first, down to `min`, and a wider one gives it back,
+as Finder's. Finder's preview pane takes 240 to 480 pt (read through its
+divider's `AXValue` on macOS 27.2), and its drag stopped at 419 pt in a 1042 pt
+window with a 213 pt sidebar. Not built: Finder's collapse of a pane dragged
+below about half its minimum.
 
 As SwiftUI's, the inspector starts below the bar, and the bar runs over it to
 the window's edge, so the trailing items sit above the inspector. A `Form` in
