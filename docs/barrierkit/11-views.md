@@ -601,7 +601,10 @@ CollectionView::new("Documents")
 | `.snaps_to_grid(true)` | In a free arrangement a moved item lands in the nearest free cell, as Finder's «Snap to Grid» |
 
 1. A press on an icon or a name selects as in [`Table`](#table), on the way
-   down. A plain press on an item already selected writes nothing.
+   down. A plain press on an item already selected writes nothing. A press on
+   the name of the only selected item runs `rename_action` once the
+   double-click pause (`TITLEBAR_DOUBLE_CLICK.interval_ms`) passes with no
+   other press or drag, as Finder's click-to-rename.
 2. A press on empty space clears the selection and starts a rubber band; the
    items whose icon or name it touches are selected. Shift, Ctrl or Super
    keep the selection the band started with.

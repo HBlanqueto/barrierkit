@@ -11,7 +11,9 @@ use torin::prelude::{Alignment, Area as Frame, Content, Direction, Gaps, Positio
 
 /// The grid's tokens, for an app that lays items out on it (a free arrangement's Clean Up By).
 pub use ctdesign::COLLECTION;
-use ctdesign::{DRAG, FOCUS_RING, Font, HAIRLINE, Rgba, SUBHEADLINE, TAG_DOTS};
+use ctdesign::{
+    DRAG, FOCUS_RING, Font, HAIRLINE, Rgba, SUBHEADLINE, TAG_DOTS, TITLEBAR_DOUBLE_CLICK,
+};
 
 use crate::adornments::TagDots;
 use crate::context_menu::open_context_menu;
@@ -976,6 +978,8 @@ impl Component for CollectionView {
         let mut typed = use_state(|| (String::new(), Instant::now()));
         let mut band = use_state(|| None::<Band>);
         let mut drag_start = use_state(|| None::<(CursorPoint, Vec<usize>)>);
+        // Each press counts here, so a pending click-to-rename knows when another press, or a drag, came after it.
+        let mut rename_clock = use_state(|| 0u64);
         let mut drop_target = use_state(|| None::<usize>);
         let mut origin = use_state(|| (0.0f32, 0.0f32));
         let dropped = use_hook(|| {
@@ -1082,6 +1086,8 @@ impl Component for CollectionView {
         let target = *drop_target.read();
         let tiles = self.items.iter().enumerate().map(|(index, (icon, name))| {
             let is_selected = chosen.contains(&index);
+            let sole = is_selected && chosen.len() == 1;
+            let renames = self.rename_action.clone();
             let dragging = self.draggable.is_some();
             let cancelled = in_flight.clone();
             let editor = editing
@@ -1101,7 +1107,7 @@ impl Component for CollectionView {
                 editor,
                 owner: interaction,
                 style: self.style.clone(),
-                on_down: Callback::new(move |mouse: MouseEventData| {
+                on_down: Callback::new(move |(mouse, on_name): (MouseEventData, bool)| {
                     let current =
                         selection.map_or_else(|| vec![index], |chosen| chosen.peek().clone());
                     match mouse.button {
@@ -1120,10 +1126,29 @@ impl Component for CollectionView {
                                     .map_or_else(|| vec![index], |chosen| chosen.peek().clone());
                                 drag_start.set(Some((mouse.global_location, dragged)));
                             }
+                            let double =
+                                EventsCombos::<()>::pressed(mouse.global_location).is_double();
                             if let Some(action) = &primary_action
-                                && EventsCombos::<()>::pressed(mouse.global_location).is_double()
+                                && double
                             {
-                                action.call(current);
+                                action.call(current.clone());
+                            }
+                            // Finder renames an item whose name is pressed again once it is the only one
+                            // selected, after the double-click pause; another press or a drag cancels it.
+                            let serial = *rename_clock.peek() + 1;
+                            rename_clock.set(serial);
+                            if let Some(rename) = renames
+                                .clone()
+                                .filter(|_| on_name && sole && !double && held.is_empty())
+                            {
+                                let pause = TITLEBAR_DOUBLE_CLICK.interval_ms as u64;
+                                Timers::get().after(Duration::from_millis(pause), move || {
+                                    let still =
+                                        selection.is_none_or(|chosen| *chosen.peek() == [index]);
+                                    if *rename_clock.peek() == serial && still {
+                                        rename.call(index);
+                                    }
+                                });
                             }
                         }
                         Some(MouseButton::Right) => {
@@ -1212,6 +1237,8 @@ impl Component for CollectionView {
                 if let Some((start, dragged)) = pressed {
                     if (event.global_location() - start).length() as f32 > DRAG.threshold {
                         drag_start.set(None);
+                        let pressed_after = *rename_clock.peek() + 1;
+                        rename_clock.set(pressed_after);
                         if let Some(payload) = draggable.as_ref().filter(|_| !dragged.is_empty()) {
                             let payload = payload.call(dragged.clone());
                             let mut paths = match &payload {
@@ -1521,7 +1548,8 @@ struct Tile {
     emphasized: bool,
     editor: Option<FieldEditor>,
     owner: Interaction,
-    on_down: Callback<MouseEventData, ()>,
+    /// A press on the tile, and whether it fell on the name.
+    on_down: Callback<(MouseEventData, bool), ()>,
     style: Theme,
 }
 
@@ -1602,10 +1630,10 @@ impl Component for Tile {
             COLLECTION.label_lines as usize,
             |text| measure_face(text, font),
         );
-        let pressed = |on_down: Callback<MouseEventData, ()>| {
+        let pressed = |on_down: Callback<(MouseEventData, bool), ()>, on_name: bool| {
             move |event: Event<MouseEventData>| {
                 event.stop_propagation();
-                on_down.call(event.data().clone());
+                on_down.call((event.data().clone(), on_name));
             }
         };
         let on_down = self.on_down.clone();
@@ -1619,11 +1647,14 @@ impl Component for Tile {
             })
             .on_accessibility_action(move |event: Event<AccessibilityActionEventData>| {
                 if event.action == AccessibilityAction::Click {
-                    on_down.call(MouseEventData {
-                        global_location: CursorPoint::default(),
-                        element_location: CursorPoint::default(),
-                        button: Some(MouseButton::Left),
-                    });
+                    on_down.call((
+                        MouseEventData {
+                            global_location: CursorPoint::default(),
+                            element_location: CursorPoint::default(),
+                            button: Some(MouseButton::Left),
+                        },
+                        false,
+                    ));
                 }
             })
             .width(Size::px(style.tile_width))
@@ -1649,7 +1680,7 @@ impl Component for Tile {
                     .center()
                     .corner_radius(icon_radius)
                     .painted(&paints, icon_background)
-                    .on_mouse_down(pressed(self.on_down.clone()))
+                    .on_mouse_down(pressed(self.on_down.clone(), false))
                     .map(self.frame.clone(), |icon, frame| {
                         icon.on_sized(move |event: Event<SizedEventData>| frame.call(event.area))
                     })
@@ -1681,7 +1712,7 @@ impl Component for Tile {
                         ))
                         .corner_radius(label_radius)
                         .painted(&paints, label_background)
-                        .on_mouse_down(pressed(self.on_down.clone()))
+                        .on_mouse_down(pressed(self.on_down.clone(), true))
                         .children(
                             lines
                                 .into_iter()
