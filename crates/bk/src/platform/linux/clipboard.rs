@@ -142,6 +142,7 @@ impl Runtime {
         for path in uri_list_paths(&list) {
             self.push_file(FileEventName::FileDrop, Some(path));
         }
+        self.push_file(FileEventName::FileHoverCancelled, None);
         pending.offer.finish();
         pending.offer.destroy();
         self.drag_target = None;
@@ -404,7 +405,10 @@ impl DataDeviceHandler for Runtime {
     }
 
     fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {
-        self.push_file(FileEventName::FileHoverCancelled, None);
+        // A compositor leaves right after a drop; views close a drop on the hover's end, so it follows the files.
+        if self.pending_drop.is_none() {
+            self.push_file(FileEventName::FileHoverCancelled, None);
+        }
         self.drag_target = None;
     }
 

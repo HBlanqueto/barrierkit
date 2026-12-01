@@ -280,7 +280,7 @@ impl SystemPopupFrames {
 /// The surface the kit draws under a popup the system does not frame: a corner, the frame lines and the shadow of a
 /// window that is not main, which is what AppKit gives a popup panel. A sheet paints its own panel and shadow.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct PopupFrame(pub(crate) PopupSurface);
+pub struct PopupFrame(pub(crate) PopupSurface);
 
 impl PopupFrame {
     pub(crate) fn new(system_frames: bool, surface: PopupSurface) -> Option<Self> {

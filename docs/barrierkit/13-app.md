@@ -650,7 +650,10 @@ view is the `NSDraggingDestination` ([18](18-platform.md#the-macos-runner)).
    dragging pasteboard on macOS), turns each `file://` URI into a path with
    `file_path`, and sends one `on_file_drop` event per path
    to the element under the cursor; its `file_paths` holds that one path.
-3. `on_global_file_hover_cancelled` fires when the drag leaves.
+3. `on_global_file_hover_cancelled` fires when the drag leaves, and after a
+   drop's last `on_file_drop`: `CollectionView` and `Table` act on the drop
+   then. On Linux the compositor leaves before the files are read, so the kit
+   holds that event until they are in.
 
 ```rust
 rect().on_file_drop(move |event: Event<FileEventData>| {
