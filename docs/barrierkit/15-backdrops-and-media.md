@@ -193,8 +193,9 @@ white field on a 31 gray background:
 The kit draws no tint of its own in that mode, so `tint` and `border` of
 `MaterialStyle` have no effect there. A glass (`glass_effect`, a `GlassContainer`,
 the toolbar's groups) keeps its HAIRLINE rim in the toolbar group's `rim`
-colour: AppKit draws it on macOS, and on Linux the kit draws it just outside the
-glass, since Malaysia draws none yet (`SYSTEM_GLASS_RIM`). The sidebar stays
+colour on macOS, where AppKit draws it; on Linux the compositor that serves the
+glass draws its rim (`SYSTEM_GLASS_RIM`), and a glass the kit draws itself keeps
+the HAIRLINE. The sidebar stays
 the kit's own `behind_window` panel: no split view of the system draws it on
 Linux (`NATIVE_PANES`). The inspector's pane does not: a chrome of its own
 holds a square `regular` glass with no rim over its rect, below the toolbar's

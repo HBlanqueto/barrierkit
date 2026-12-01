@@ -46,8 +46,8 @@ pub(crate) const SYSTEM_MOMENTUM: bool = false;
 pub(crate) const NATIVE_LIGHTS: bool = false;
 // Malaysia's compositor draws each effect's solid under Reduce Transparency, so the kit keeps asking for it.
 pub(crate) const COMPOSITOR_DRAWS_REDUCED: bool = true;
-// Malaysia draws no glass rim yet, so the kit draws AppKit's HAIRLINE rim around each glass it asks for.
-pub(crate) const SYSTEM_GLASS_RIM: bool = false;
+// The compositor draws the rim of each glass the kit asks it for (Malaysia's GlassRim); a kit-drawn glass keeps its own.
+pub(crate) const SYSTEM_GLASS_RIM: bool = true;
 // No system split view draws the sidebar's pane on Linux: the kit sends it as its own visual effect.
 pub(crate) const NATIVE_PANES: bool = false;
 pub(crate) use ctappearance::load_dominant as dominant;
