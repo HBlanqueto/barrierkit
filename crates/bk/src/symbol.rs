@@ -189,6 +189,8 @@ pub enum Symbol {
     GearShape,
     ArrowClockwise,
     ArrowCounterclockwise,
+    RotateLeft,
+    RotateRight,
     TextAlignLeft,
     TextAlignCenter,
     TextAlignRight,
@@ -562,6 +564,12 @@ impl Symbol {
             Self::ArrowCounterclockwise => {
                 "M2.91 10.81L3.16 11.42L3.47 11.99L3.86 12.52L4.31 12.99L4.82 13.4L5.38 13.74L5.97 14.01L6.6 14.2L7.24 14.31L7.9 14.34L8.55 14.28L9.19 14.14L9.8 13.91L10.38 13.61L10.92 13.24L11.41 12.81L11.84 12.31L12.19 11.76L12.48 11.18L12.69 10.56L12.82 9.92L12.86 9.26L12.83 8.61L12.7 7.97L12.5 7.35L12.22 6.76L11.87 6.21L11.45 5.71L10.96 5.27L10.43 4.89L9.85 4.58L9.24 4.36L8.6 4.21L7.95 4.14L7.3 4.16L6.65 4.26L6.02 4.44L5.43 4.71L4.87 5.04L4.35 5.45M4.77 1.87L4.35 5.45L7.93 5.87"
             }
+            Self::RotateLeft => {
+                "M3.7 7.7A1.2 1.2 0 0 1 4.9 6.5L10.9 6.5A1.2 1.2 0 0 1 12.1 7.7L12.1 13.1A1.2 1.2 0 0 1 10.9 14.3L4.9 14.3A1.2 1.2 0 0 1 3.7 13.1ZM15.32 6.56L15.32 5.96A2.52 2.52 0 0 0 12.8 3.44L10.56 3.44M11.92 2.36L10.56 3.44L11.92 4.48Z"
+            }
+            Self::RotateRight => {
+                "M12.3 7.7A1.2 1.2 0 0 0 11.1 6.5L5.1 6.5A1.2 1.2 0 0 0 3.9 7.7L3.9 13.1A1.2 1.2 0 0 0 5.1 14.3L11.1 14.3A1.2 1.2 0 0 0 12.3 13.1ZM0.68 6.56L0.68 5.96A2.52 2.52 0 0 1 3.2 3.44L5.44 3.44M4.08 2.36L5.44 3.44L4.08 4.48Z"
+            }
             Self::TextAlignLeft => {
                 "M2.1 3.3L13.48 3.3M2.1 6.55L9.16 6.55M2.1 9.79L13.48 9.79M2.1 13.04L9.16 13.04"
             }
@@ -869,6 +877,8 @@ impl Symbol {
             Self::GearShape => "gearshape",
             Self::ArrowClockwise => "arrow.clockwise",
             Self::ArrowCounterclockwise => "arrow.counterclockwise",
+            Self::RotateLeft => "rotate.left",
+            Self::RotateRight => "rotate.right",
             Self::TextAlignLeft => "text.alignleft",
             Self::TextAlignCenter => "text.aligncenter",
             Self::TextAlignRight => "text.alignright",
@@ -948,6 +958,8 @@ impl Symbol {
             Self::Scissors => 0.0406,
             Self::ArrowClockwise => -0.0781,
             Self::ArrowCounterclockwise => -0.0781,
+            Self::RotateLeft => -0.1084,
+            Self::RotateRight => -0.1084,
             Self::SquareAndPencil => -0.0938,
             Self::LockFill => -0.0219,
             Self::SpeakerSlash => 0.0406,
@@ -961,6 +973,8 @@ impl Symbol {
             Self::Accessibility => (1.1707, 1.1707),
             Self::ArrowClockwise => (1.0545, 1.2417),
             Self::ArrowCounterclockwise => (1.0545, 1.2417),
+            Self::RotateLeft => (1.0026, 1.2775),
+            Self::RotateRight => (1.0045, 1.2775),
             Self::ArrowDown => (1.005, 1.1148),
             Self::ArrowDownCircle => (1.1707, 1.1707),
             Self::ArrowDownToLine => (1.005, 1.2197),

@@ -28,6 +28,7 @@ use crate::styles::{
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{
     FieldEditor, rename_after_pause, rename_press, select, type_select, type_select_prefix,
+    use_still_pointer,
 };
 use crate::views::group::drawer;
 use crate::views::table::row_divider;
@@ -720,10 +721,7 @@ impl Component for Browser {
         // during the drag, a drop waits until the pointer moves again over them, and a choice reveals only the new
         // column (L68: a spring that shortened the path slid `/` under the pointer and a release dropped there).
         let (mut held_width, mut row_width) = (use_state(|| None::<f32>), use_state(|| 0.0f32));
-        let (mut moved_at, mut last_hover) = (
-            use_state(|| None::<CursorPoint>),
-            use_state(CursorPoint::default),
-        );
+        let still = use_still_pointer();
         // Each choice shows the last column, as NSBrowser scrolls a new column into view.
         let last_depth = columns.last().map_or(0, |(prefix, _)| prefix.len());
         use_side_effect_with_deps(&(current.clone(), last_depth), move |(_, last_depth)| {
@@ -918,7 +916,7 @@ impl Component for Browser {
                 .map(drops.clone(), |row, (accepts, _)| {
                     let (column, dropped) = (prefix.clone(), dropped.clone());
                     row.on_file_drop(move |event: Event<FileEventData>| {
-                        if moved_at.peek().is_some() {
+                        if still.holds() {
                             return;
                         }
                         let mut dropped = dropped.borrow_mut();
@@ -959,7 +957,7 @@ impl Component for Browser {
                 .map(drops.clone(), |column_view, _| {
                     let (column, dropped) = (prefix.clone(), dropped.clone());
                     column_view.on_file_drop(move |event: Event<FileEventData>| {
-                        if moved_at.peek().is_some() {
+                        if still.holds() {
                             return;
                         }
                         let mut dropped = dropped.borrow_mut();
@@ -1033,12 +1031,12 @@ impl Component for Browser {
             if from.peek().is_none() {
                 from.set(Some((chosen.peek().clone(), chosen_rows.peek().clone())));
             }
-            let (mut held, mut moved) = (held_width, moved_at);
+            let mut held = held_width;
             let width = held
                 .peek()
                 .map_or(*row_width.peek(), |held| held.max(*row_width.peek()));
             held.set(Some(width));
-            moved.set(Some(*last_hover.peek()));
+            still.sprung();
             chosen_rows.set_if_modified(Vec::new());
             chosen.set(target);
         };
@@ -1085,10 +1083,7 @@ impl Component for Browser {
             // The hover's end after the drop events closes the drop, as on Linux it follows at once.
             .map(hover_accepts, |root, accepts| {
                 root.on_global_file_hover(move |event: Event<FileEventData>| {
-                    if moved_at.peek().is_some_and(|moved| moved != event.cursor) {
-                        moved_at.set(None);
-                    }
-                    last_hover.set_if_modified(event.cursor);
+                    still.hovered(event.cursor);
                     let at = (event.cursor.x as f32, event.cursor.y as f32).into();
                     let over = hover_areas
                         .borrow()
@@ -1119,7 +1114,7 @@ impl Component for Browser {
                 root.on_global_file_hover_cancelled(move |_| {
                     ending.set(ending.get() + 1);
                     hover_row.set_if_modified(None);
-                    moved_at.set_if_modified(None);
+                    still.ended();
                     held_width.set_if_modified(None);
                     let (target, paths) = std::mem::take(&mut *ended.borrow_mut());
                     let origin = sprung_from.peek().clone();

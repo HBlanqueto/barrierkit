@@ -443,6 +443,45 @@ impl RestingScroll {
     }
 }
 
+/// A spring under a drag changes what lies under a pointer that has not moved (L68): until a hover comes from another
+/// point, a drop takes the view's own folder, not what is now under the pointer.
+#[derive(Clone, Copy)]
+pub(crate) struct StillPointer {
+    sprung_at: State<Option<CursorPoint>>,
+    last: State<CursorPoint>,
+}
+
+pub(crate) fn use_still_pointer() -> StillPointer {
+    StillPointer {
+        sprung_at: use_state(|| None),
+        last: use_state(CursorPoint::default),
+    }
+}
+
+impl StillPointer {
+    pub(crate) fn hovered(self, at: CursorPoint) {
+        let (mut sprung_at, mut last) = (self.sprung_at, self.last);
+        if sprung_at.peek().is_some_and(|sprung| sprung != at) {
+            sprung_at.set(None);
+        }
+        last.set_if_modified(at);
+    }
+
+    pub(crate) fn sprung(self) {
+        let mut sprung_at = self.sprung_at;
+        sprung_at.set(Some(*self.last.peek()));
+    }
+
+    pub(crate) fn holds(self) -> bool {
+        self.sprung_at.peek().is_some()
+    }
+
+    pub(crate) fn ended(self) {
+        let mut sprung_at = self.sprung_at;
+        sprung_at.set_if_modified(None);
+    }
+}
+
 pub fn type_select_prefix(typed: &mut (String, Instant), letters: &str) -> Option<String> {
     if typed.1.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64) {
         typed.0.clear();
@@ -1095,6 +1134,7 @@ impl Component for CollectionView {
         });
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
         let space_hovers = hovers.clone();
+        let still = use_still_pointer();
         let section_starts: Vec<usize> = self.sections.iter().map(|(start, _)| *start).collect();
         let free = self.free.clone();
         let mut expanded = use_state(HashSet::<usize>::new);
@@ -1536,6 +1576,7 @@ impl Component for CollectionView {
                             // Springing now drops the pending spring of the same hover.
                             space_hovers.set(space_hovers.get() + 1);
                             drop_target.set(None);
+                            still.sprung();
                             spring.call(vec![index]);
                         }
                         None
@@ -1628,6 +1669,7 @@ impl Component for CollectionView {
                 let resting_end = resting.clone();
                 let drag_y = Rc::new(Cell::new(0.0f32));
                 root.on_global_file_hover(move |event: Event<FileEventData>| {
+                    still.hovered(event.cursor);
                     // Each hover steps the scroll near an edge, and a resting drag keeps it going.
                     let shown = (insets.top, *viewport.peek() - insets.bottom);
                     let y = event.cursor.y as f32 - origin.peek().1;
@@ -1660,6 +1702,7 @@ impl Component for CollectionView {
                                     drop_target.set(None);
                                     // The view may show another folder now: a drop is no longer a move.
                                     sprung.borrow_mut().take();
+                                    still.sprung();
                                     primary.call(vec![index]);
                                 }
                             },
@@ -1668,13 +1711,14 @@ impl Component for CollectionView {
                 })
                 .on_file_drop(move |event: Event<FileEventData>| {
                     let mut dropped = dropping.borrow_mut();
-                    dropped.0 = hovered(event.cursor);
+                    dropped.0 = hovered(event.cursor).filter(|_| !still.holds());
                     dropped.1.extend(event.file_paths.iter().cloned());
                     dropped.2 = event.cursor;
                 })
                 // Each dropped file comes as its own event; the hover's end after them closes the drop.
                 .on_global_file_hover_cancelled(move |_| {
                     resting_end.stop();
+                    still.ended();
                     springs.set(springs.get() + 1);
                     if drop_target.peek().is_some() {
                         drop_target.set(None);
@@ -2299,5 +2343,65 @@ mod tests {
         tick(&mut runner);
         tick(&mut runner);
         assert_eq!(steps.get(), 1);
+    }
+
+    thread_local! {
+        static SPRUNG_DROPS: std::cell::RefCell<Vec<Option<usize>>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    // Six folders; its first item lies under (SPRUNG_X, SPRUNG_Y).
+    const SPRUNG_X: f64 = 60.0;
+    const SPRUNG_Y: f64 = 40.0;
+
+    fn sprung_view() -> impl IntoElement {
+        (0..6)
+            .fold(CollectionView::new("x"), |view, index| {
+                view.item(Image::system(Symbol::Folder), format!("{index}"))
+            })
+            .drop_destination(|_| true, |(_, target): (Vec<PathBuf>, Option<usize>)| {
+                SPRUNG_DROPS.with(|drops| drops.borrow_mut().push(target))
+            })
+            .primary_action(|_: Vec<usize>| {})
+    }
+
+    #[test]
+    fn a_release_right_after_a_spring_drops_into_the_view_not_on_the_item_under_it() {
+        use freya_core::integration::{FileEventName, PlatformEvent};
+        let (timers, queue) = crate::platform::Timers::for_tests();
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            sprung_view,
+            torin::prelude::Size2D::new(600.0, 300.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+            },
+            1.0,
+        );
+        window.sync_and_update();
+        let send = |window: &mut freya_testing::TestingRunner, name, x: f64, file: Option<&str>| {
+            window.send_event(PlatformEvent::File {
+                name,
+                cursor: CursorPoint::new(x, SPRUNG_Y),
+                file_paths: file.map(PathBuf::from).into_iter().collect(),
+            });
+            window.sync_and_update();
+        };
+        let drag = |window: &mut freya_testing::TestingRunner, moves: bool| {
+            send(window, FileEventName::FileHover, SPRUNG_X, None);
+            let due: Vec<_> = queue.borrow_mut().drain(..).collect();
+            for (_, spring) in due {
+                window.run_in(|| spring());
+            }
+            window.sync_and_update();
+            let x = SPRUNG_X + f64::from(u8::from(moves));
+            if moves {
+                send(window, FileEventName::FileHover, x, None);
+            }
+            send(window, FileEventName::FileDrop, x, Some("/tmp/f.txt"));
+            send(window, FileEventName::FileHoverCancelled, x, None);
+            SPRUNG_DROPS.with(|drops| drops.borrow_mut().drain(..).collect::<Vec<_>>())
+        };
+        assert_eq!(drag(&mut window, false), vec![None]);
+        assert_eq!(drag(&mut window, true), vec![Some(0)]);
     }
 }

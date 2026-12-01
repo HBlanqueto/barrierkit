@@ -30,7 +30,7 @@ use crate::styles::{
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{
     DropDestination, FieldEditor, RestingScroll, autoscroll, rename_after_pause, rename_press,
-    scroll_by_key, select, tab_select, type_select, type_select_prefix,
+    scroll_by_key, select, tab_select, type_select, type_select_prefix, use_still_pointer,
 };
 use crate::views::split::InitialFocus;
 use ragnarok::CursorPoint;
@@ -655,6 +655,7 @@ impl Component for Table {
         let disclosed = use_hook(|| Rc::new(Cell::new(None::<Animation>)));
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
         let space_hovers = hovers.clone();
+        let still = use_still_pointer();
         let dragging = self.draggable.is_some();
         let clicked = use_state(|| None::<usize>);
         let controller = use_scroll_controller();
@@ -1690,6 +1691,7 @@ impl Component for Table {
                             space_hovers.set(space_hovers.get() + 1);
                             let mut target = drop_target;
                             target.set(None);
+                            still.sprung();
                             spring.call(vec![offset + row]);
                         }
                     }
@@ -1762,6 +1764,7 @@ impl Component for Table {
                         let resting_end = resting.clone();
                         let drag_y = Rc::new(Cell::new(0.0f32));
                         body.on_global_file_hover(move |event: Event<FileEventData>| {
+                            still.hovered(event.cursor);
                             // As CollectionView: a drag near the top or bottom edge scrolls the rows, and keeps
                             // scrolling while it rests there.
                             let y = event.cursor.y as f32 - body_frame.peek().1;
@@ -1793,6 +1796,7 @@ impl Component for Table {
                                         if hovers.get() == hover {
                                             let mut drop_target = drop_target;
                                             drop_target.set(None);
+                                            still.sprung();
                                             spring.call(vec![offset + row]);
                                         }
                                     },
@@ -1801,12 +1805,15 @@ impl Component for Table {
                         })
                         .on_file_drop(move |event: Event<FileEventData>| {
                             let mut dropped = dropping.borrow_mut();
-                            dropped.0 = hovered(event.cursor).map(|row| offset + row);
+                            dropped.0 = hovered(event.cursor)
+                                .filter(|_| !still.holds())
+                                .map(|row| offset + row);
                             dropped.1.extend(event.file_paths.iter().cloned());
                         })
                         // Each dropped file comes as its own event; the hover's end after them closes the drop.
                         .on_global_file_hover_cancelled(move |_| {
                             resting_end.stop();
+                            still.ended();
                             springs.set(springs.get() + 1);
                             if drop_target.peek().is_some() {
                                 drop_target.set(None);
@@ -2563,5 +2570,63 @@ mod tests {
         });
         window.sync_and_update();
         assert!(RENAMED.with_borrow(|renamed| renamed.is_empty()));
+    }
+
+    thread_local! {
+        static SPRUNG_DROPS: std::cell::RefCell<Vec<Option<usize>>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    // Six folders; its first item lies under (SPRUNG_X, SPRUNG_Y).
+    const SPRUNG_X: f64 = 30.0;
+    const SPRUNG_Y: f64 = (TABLE.header_height + TABLE.body_inset + TABLE.row_height / 2.0) as f64;
+
+    fn sprung_view() -> impl IntoElement {
+        Table::new("Files", ["Name"])
+            .rows((0..6).map(|index| vec![format!("{index}")]).collect())
+            .drop_destination(|_| true, |(_, target): (Vec<PathBuf>, Option<usize>)| {
+                SPRUNG_DROPS.with(|drops| drops.borrow_mut().push(target))
+            })
+            .primary_action(|_: Vec<usize>| {})
+    }
+
+    #[test]
+    fn a_release_right_after_a_spring_drops_into_the_view_not_on_the_item_under_it() {
+        use freya_core::integration::{FileEventName, PlatformEvent};
+        let (timers, queue) = crate::platform::Timers::for_tests();
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            sprung_view,
+            torin::prelude::Size2D::new(600.0, 300.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+            },
+            1.0,
+        );
+        window.sync_and_update();
+        let send = |window: &mut freya_testing::TestingRunner, name, x: f64, file: Option<&str>| {
+            window.send_event(PlatformEvent::File {
+                name,
+                cursor: CursorPoint::new(x, SPRUNG_Y),
+                file_paths: file.map(PathBuf::from).into_iter().collect(),
+            });
+            window.sync_and_update();
+        };
+        let drag = |window: &mut freya_testing::TestingRunner, moves: bool| {
+            send(window, FileEventName::FileHover, SPRUNG_X, None);
+            let due: Vec<_> = queue.borrow_mut().drain(..).collect();
+            for (_, spring) in due {
+                window.run_in(|| spring());
+            }
+            window.sync_and_update();
+            let x = SPRUNG_X + f64::from(u8::from(moves));
+            if moves {
+                send(window, FileEventName::FileHover, x, None);
+            }
+            send(window, FileEventName::FileDrop, x, Some("/tmp/f.txt"));
+            send(window, FileEventName::FileHoverCancelled, x, None);
+            SPRUNG_DROPS.with(|drops| drops.borrow_mut().drain(..).collect::<Vec<_>>())
+        };
+        assert_eq!(drag(&mut window, false), vec![None]);
+        assert_eq!(drag(&mut window, true), vec![Some(0)]);
     }
 }

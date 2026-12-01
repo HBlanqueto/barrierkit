@@ -720,6 +720,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `Bonjour` | `bonjour` (drawn as `Network` off macOS: the SF glyph is Apple's Bonjour logo) | 2026-11-27 |
 | `Pc` | `pc` | 2026-11-27 |
 | `CircleBadge2` | `circlebadge.2` | 2026-11-27 |
+| `RotateLeft` | `rotate.left` | 2026-12-01 |
+| `RotateRight` | `rotate.right` | 2026-12-01 |
 
 ## Helpers
 

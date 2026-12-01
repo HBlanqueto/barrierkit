@@ -98,7 +98,7 @@ impl Component for TabBar {
         .max(1.0);
         let mut track = use_state(|| 0.0f32);
         let inner = (*track.read() - 2.0 * inset()).max(0.0);
-        let width = inner / shown;
+        let (width, last_width) = tab_widths(inner, shown, count);
         let actions = use_hook(try_consume_root_context::<MenuActions>);
         let (mut plus_area, mut over_plus, plus_dropped) = use_drop_target();
         let (plus_taken, plus_left) = (plus_dropped.clone(), plus_dropped);
@@ -109,11 +109,7 @@ impl Component for TabBar {
             Tab {
                 selected: tab.id() == own,
                 window: tab.clone(),
-                width: if last {
-                    width.min(inner - width * (count - 1) as f32)
-                } else {
-                    width
-                },
+                width: if last { last_width } else { width },
                 divider: index > 0 && tab.id() != own && !previous_selected,
             }
             .into_element()
@@ -213,6 +209,18 @@ fn glass(
     } else {
         capsule.background(theme::color(per_scheme([light, dark, dark])))
     }
+}
+
+// The width of each tab but the last, and of the last. While a tab grows in at the end, it is never narrower than its
+// selected pill is tall, so the pill shows from the bar's first frame, as Finder's.
+fn tab_widths(inner: f32, shown: f32, count: usize) -> (f32, f32) {
+    let width = inner / shown;
+    let last = width.min(inner - width * (count - 1) as f32);
+    if count < 2 || shown >= count as f32 || last >= TAB_BAR.tab_height {
+        return (width, last);
+    }
+    let last = TAB_BAR.tab_height.min(inner);
+    ((inner - last) / (count - 1) as f32, last)
 }
 
 fn inset() -> f32 {
@@ -405,6 +413,16 @@ mod tests {
             DROPPED.with(|kept| kept.borrow_mut().push(dropped))
         });
         rect()
+    }
+
+    #[test]
+    fn a_tab_just_added_has_its_pill_in_the_first_frame_and_all_tabs_fill_the_track() {
+        let inner = 600.0;
+        // The first frame after "+": the spring still stands at the old count.
+        let (others, last) = tab_widths(inner, 4.0, 5);
+        assert!(last >= TAB_BAR.tab_height);
+        assert!((others * 4.0 + last - inner).abs() < 0.01);
+        assert_eq!(tab_widths(inner, 5.0, 5), (120.0, 120.0));
     }
 
     #[test]
