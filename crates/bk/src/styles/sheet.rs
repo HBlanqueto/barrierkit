@@ -25,7 +25,8 @@ pub struct SheetStyle {
     /// Increase Contrast, which implies Reduce Transparency.
     pub scrim: StateValue<ShapeStyle>,
     /// Tengen: `background` `Role(WindowBackground)`; `DIALOG_SOLID_LIGHT` or `DIALOG_SOLID_DARK`
-    /// with Increase Contrast, which implies Reduce Transparency.
+    /// with Increase Contrast, which implies Reduce Transparency. An `Alert` in dark takes
+    /// `DIALOG_SOLID_DARK`, the fill of Finder's alerts.
     pub background: StateValue<ShapeStyle>,
     /// Tengen: `Some((Role(Outline), HAIRLINE))`, drawn outside.
     pub border: Option<(ShapeStyle, f32)>,
@@ -35,10 +36,16 @@ pub struct SheetStyle {
 
 impl SheetStyle {
     pub(crate) fn alert(self) -> Self {
+        let dark = crate::theme::resolved().scheme == ColorScheme::Dark;
         Self {
             shape: Shape::RoundedRectangle {
                 radius: CORNER_ALERT.fitted,
                 style: CornerStyle::Continuous,
+            },
+            background: if dark {
+                StateValue::new(ShapeStyle::Color(DIALOG_SOLID_DARK))
+            } else {
+                self.background
             },
             ..self
         }

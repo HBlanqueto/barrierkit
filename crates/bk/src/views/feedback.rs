@@ -24,7 +24,7 @@ use crate::style::text;
 use crate::styles::Painted;
 use crate::styles::{
     AlertStyle, ButtonStyle, ContentUnavailableViewStyle, ControlState, ControlStyle,
-    HelpLinkStyle, LayoutDirection, Paints, SheetStyle, Theme, resolve,
+    HelpLinkStyle, LayoutDirection, Paints, Role, ShapeStyle, SheetStyle, Theme, resolve,
 };
 use crate::symbol::{Symbol, symbol};
 use crate::theme::color;
@@ -291,6 +291,10 @@ pub(crate) fn sheet_window_root(
     let material = crate::glass::composed_by_compositor()
         && !try_consume_root_context::<crate::platform::backdrop::NativeSheets>()
             .is_some_and(|sheets| sheets.0);
+    // The material stands in for the window's background only: a sheet with a fill of its own, as an alert, paints it.
+    let painted = !material
+        || *style.background.resolve(ControlState::default())
+            != ShapeStyle::Role(Role::WindowBackground);
     let mut area = use_state(torin::prelude::Area::default);
     let shown = *area.read();
     let radius = match style.shape {
@@ -301,7 +305,7 @@ pub(crate) fn sheet_window_root(
     rect()
         .expanded()
         .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
-        .maybe(!material, |root| root.painted(&paints, &style.background))
+        .maybe(painted, |root| root.painted(&paints, &style.background))
         .child(
             rect()
                 .padding(Gaps::new_all(style.padding))
