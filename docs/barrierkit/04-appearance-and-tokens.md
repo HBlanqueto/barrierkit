@@ -286,7 +286,8 @@ height, rgba)` draws straight-alpha pixels, such as a status item's `Pixmap`.
 Both draw the image's own colors by default.
 
 `symbol::pixel_size(bytes)` reads a picture's width and height in pixels, so a view
-can show it at its own size, as Quick Look does.
+can show it at its own size, as Quick Look does. `symbol::rotated_png(bytes,
+clockwise)` turns a picture a quarter turn, as a file manager's Rotate Left and Right.
 
 `.frame(width, height)` gives an image that keeps its own colors a rectangle that
 is not a square, such as an illustration, like SwiftUI's `.frame(width:height:)`.

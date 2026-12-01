@@ -1766,6 +1766,24 @@ fn cached_image(source: &Source, size: f32, treatment: Treatment) -> Option<Imag
     })
 }
 
+/// `image` (PNG, JPEG, WebP, GIF or BMP) turned a quarter turn, clockwise or not, as PNG; none for anything Skia cannot
+/// read.
+pub fn rotated_png(image: &[u8], clockwise: bool) -> Option<Vec<u8>> {
+    let image = SkImage::from_encoded(SkData::new_copy(image))?;
+    let (width, height) = (image.width(), image.height());
+    let mut surface = raster_n32_premul((height, width))?;
+    let canvas = surface.canvas();
+    match clockwise {
+        true => canvas.translate((height as f32, 0.0)).rotate(90.0, None),
+        false => canvas.translate((0.0, width as f32)).rotate(-90.0, None),
+    };
+    canvas.draw_image(&image, (0.0, 0.0), None);
+    let png = surface
+        .image_snapshot()
+        .encode(None, EncodedImageFormat::PNG, None)?;
+    Some(png.as_bytes().to_vec())
+}
+
 /// The width and height in pixels of PNG, JPEG, WebP, GIF or BMP bytes; none for anything Skia cannot read.
 pub fn pixel_size(image: &[u8]) -> Option<(u32, u32)> {
     let image = SkImage::from_encoded(SkData::new_copy(image))?;
@@ -1986,6 +2004,46 @@ fn filtered(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rotated_png_swaps_the_sides_and_moves_the_corners() {
+        // A 4 × 2 picture, red at its top-left pixel.
+        let mut surface = raster_n32_premul((4, 2)).unwrap();
+        surface.canvas().clear(SkColor::WHITE);
+        let mut red = Paint::default();
+        red.set_color(SkColor::RED);
+        surface
+            .canvas()
+            .draw_rect(SkRect::from_xywh(0.0, 0.0, 1.0, 1.0), &red);
+        let png = surface
+            .image_snapshot()
+            .encode(None, EncodedImageFormat::PNG, None)
+            .unwrap()
+            .as_bytes()
+            .to_vec();
+        let red_at = |bytes: &[u8]| {
+            let image = SkImage::from_encoded(SkData::new_copy(bytes)).unwrap();
+            let (width, height) = (image.width(), image.height());
+            let mut surface = raster_n32_premul((width, height)).unwrap();
+            surface.canvas().draw_image(&image, (0, 0), None);
+            let info = ImageInfo::new(
+                (width, height),
+                ColorType::RGBA8888,
+                AlphaType::Unpremul,
+                None,
+            );
+            let mut pixels = vec![0u8; (width * height * 4) as usize];
+            assert!(surface.read_pixels(&info, &mut pixels, width as usize * 4, (0, 0)));
+            let at = pixels
+                .chunks(4)
+                .position(|pixel| pixel[0] > 200 && pixel[1] < 50)
+                .unwrap() as i32;
+            ((width, height), (at % width, at / width))
+        };
+        // Clockwise the top-left goes to the top-right; anticlockwise to the bottom-left.
+        assert_eq!(red_at(&rotated_png(&png, true).unwrap()), ((2, 4), (1, 0)));
+        assert_eq!(red_at(&rotated_png(&png, false).unwrap()), ((2, 4), (0, 3)));
+    }
 
     #[test]
     fn overlay_image_draws_the_overlay_in_its_ink_inside_its_box() {
