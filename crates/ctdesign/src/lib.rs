@@ -1991,6 +1991,15 @@ pub struct ToolgroupPalette {
 }
 
 pub const RIM_BINS: usize = 35;
+/// The rim tables' layout, for a shader that samples them: angle bins of 7.5°; distance bins of 0.5 pt from -8 for the first 24, then of 2 pt.
+pub const RIM_ANGLE_BIN: f32 = 7.5;
+pub const RIM_START: f32 = -8.0;
+pub const RIM_FINE_BINS: usize = 24;
+pub const RIM_FINE_STEP: f32 = 0.5;
+pub const RIM_COARSE_STEP: f32 = 2.0;
+/// From this distance outward (points) the rim tables hold the shadow, measured on a `RIM_REFERENCE` px circle.
+pub const RIM_SHADOW_FROM: f32 = 1.75;
+pub const RIM_REFERENCE: f32 = 200.0;
 
 /// The inputs of Liquid Glass's filter for one style, scheme and state, at a 200 × 160 pt shape.
 #[derive(Debug, Clone, Copy, PartialEq)]

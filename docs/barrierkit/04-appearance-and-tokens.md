@@ -1052,6 +1052,7 @@ The compositor draws the glass a window asks for from `LIQUID_GLASS_*`
 |---|---|---|
 | `LIQUID_GLASS_REGULAR_LIGHT`, `_REGULAR_DARK`, `_CLEAR_LIGHT`, `_CLEAR_DARK` | `GlassSet` | One `GlassLook` per state (`active`, `inactive`, `reduced`, `increased_contrast`, `reduced_contrast`), the `GlassRim` table and the `GlassScale` size rules |
 | `LIQUID_GLASS_TINT_REGULAR_LIGHT`, `_REGULAR_DARK`, `_CLEAR_LIGHT`, `_CLEAR_DARK` | `GlassTint` | The knots of the Liquid Glass slider |
+| `RIM_ANGLE_BIN`, `RIM_START`, `RIM_FINE_BINS`, `RIM_FINE_STEP`, `RIM_COARSE_STEP`, `RIM_SHADOW_FROM`, `RIM_REFERENCE` | `f32`, `usize` | The `GlassRim` tables' layout: 7.5° angle bins; 24 distance bins of 0.5 pt from −8, then 2 pt ones; the shadow from 1.75 pt out, measured on a 200 px circle |
 | `LIQUID_GLASS_LENS` | `GlassLens` | The lens profile, 0.831 and 3.462 |
 | `LIQUID_GLASS_BLUR_CAP` | `f32` | The largest blur sigma, 28 px |
 | `LIQUID_GLASS_UNION` | `f32` | The smooth union's `k` as a share of the spacing, 0.8 |

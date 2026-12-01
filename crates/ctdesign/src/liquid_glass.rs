@@ -1,9 +1,7 @@
-use crate::{GlassLens, GlassLook, GlassRim, GlassScale, LIQUID_GLASS_UNION, RIM_BINS};
-
-const RIM_ANGLE_BIN: f32 = 7.5;
-// The rim tables were measured on a 200 px circle; from 1.75 pt outward they hold the shadow.
-const RIM_REFERENCE: f32 = 200.0;
-const RIM_SHADOW_FROM: f32 = 1.75;
+use crate::{
+    GlassLens, GlassLook, GlassRim, GlassScale, LIQUID_GLASS_UNION, RIM_ANGLE_BIN, RIM_BINS,
+    RIM_COARSE_STEP, RIM_FINE_BINS, RIM_FINE_STEP, RIM_REFERENCE, RIM_SHADOW_FROM, RIM_START,
+};
 
 fn rule(rule: [f32; 4], shorter: f32) -> f32 {
     (rule[0] * shorter + rule[1]).clamp(rule[2].min(rule[3]), rule[2].max(rule[3]))
@@ -17,10 +15,10 @@ fn lerp(table: &[f32], at: f32) -> f32 {
 }
 
 fn rim_center(bin: usize) -> f32 {
-    match bin {
-        0..24 => -8.0 + 0.5 * bin as f32 + 0.25,
-        24 => 5.0,
-        _ => 6.0 + 2.0 * (bin - 25) as f32 + 1.0,
+    let coarse_start = RIM_START + RIM_FINE_BINS as f32 * RIM_FINE_STEP;
+    match bin.checked_sub(RIM_FINE_BINS) {
+        None => RIM_START + (bin as f32 + 0.5) * RIM_FINE_STEP,
+        Some(coarse) => coarse_start + (coarse as f32 + 0.5) * RIM_COARSE_STEP,
     }
 }
 
@@ -176,6 +174,14 @@ mod tests {
         assert_eq!(set.rim.adapted(&set.scale, 200.0), set.rim);
         let clear = LIQUID_GLASS_CLEAR_LIGHT;
         assert_eq!(clear.rim.adapted(&clear.scale, 36.0).levels(3.0, 90.0), 0.0);
+    }
+
+    #[test]
+    fn the_rim_bins_are_centred_on_the_measured_layout() {
+        assert_eq!(rim_center(0), -7.75);
+        assert_eq!(rim_center(23), 3.75);
+        assert_eq!(rim_center(24), 5.0);
+        assert_eq!(rim_center(RIM_BINS - 1), 25.0);
     }
 
     #[test]
