@@ -136,6 +136,8 @@ pub struct Table {
     drag_preview: Option<Callback<usize, Option<Bytes>>>,
     drop_destination: Option<DropDestination>,
     scroll_bar: bool,
+    hidden_columns: Option<State<Vec<usize>>>,
+    fixed_columns: Vec<usize>,
     style: Theme,
     overrides: Overrides,
     key: DiffKey,
@@ -172,10 +174,24 @@ impl Table {
             drag_preview: None,
             drop_destination: None,
             scroll_bar: true,
+            hidden_columns: None,
+            fixed_columns: Vec::new(),
             style: Theme::tengen(),
             overrides: Overrides::default(),
             key: DiffKey::None,
         }
+    }
+
+    /// The columns hidden, kept by the app: the header's menu writes them, and the app may set them itself.
+    pub fn column_customization(mut self, hidden: State<Vec<usize>>) -> Self {
+        self.hidden_columns = Some(hidden);
+        self
+    }
+
+    /// Keeps `column` shown and out of the header's menu, as Finder's Name.
+    pub fn disabled_customization(mut self, column: usize) -> Self {
+        self.fixed_columns.push(column);
+        self
     }
 
     pub fn style(mut self, restyle: impl Fn(TableStyle) -> TableStyle + 'static) -> Self {
@@ -452,6 +468,13 @@ pub fn shown_columns(hidden: &[usize], count: usize) -> Vec<usize> {
         .collect()
 }
 
+/// The columns the header's menu offers: all but the fixed ones.
+fn customizable_columns(count: usize, fixed: &[usize]) -> Vec<usize> {
+    (0..count)
+        .filter(|column| !fixed.contains(column))
+        .collect()
+}
+
 pub fn toggle_column(hidden: &[usize], column: usize, count: usize) -> Vec<usize> {
     if hidden.contains(&column) {
         return hidden.iter().copied().filter(|&c| c != column).collect();
@@ -529,7 +552,8 @@ impl Component for Table {
                 )
             })
         });
-        let mut hidden = use_state(Vec::<usize>::new);
+        let own_hidden = use_state(Vec::<usize>::new);
+        let mut hidden = self.hidden_columns.unwrap_or(own_hidden);
         let mut widths = use_state(|| {
             let mut widths = self.widths.clone();
             widths.resize(self.columns.len(), None);
@@ -685,12 +709,10 @@ impl Component for Table {
                     },
                 ));
         let count = self.columns.len();
-        let menu = self
-            .columns
-            .iter()
-            .enumerate()
-            .map(|(index, title)| {
-                MenuItem::action(index.to_string(), title.clone())
+        let menu = customizable_columns(count, &self.fixed_columns)
+            .into_iter()
+            .map(|index| {
+                MenuItem::action(index.to_string(), self.columns[index].clone())
                     .with_check(CheckState::Checkbox(!hidden.read().contains(&index)))
             })
             .collect();
@@ -1909,6 +1931,12 @@ impl Component for HeaderCell {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_header_menu_offers_every_column_but_the_fixed_ones() {
+        assert_eq!(super::customizable_columns(4, &[0]), vec![1, 2, 3]);
+        assert_eq!(super::customizable_columns(3, &[]), vec![0, 1, 2]);
+    }
+
     use super::*;
 
     fn rows(names: &[&str]) -> Vec<Vec<String>> {
