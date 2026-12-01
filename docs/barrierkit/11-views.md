@@ -776,7 +776,10 @@ further column, and the columns before them keep one chosen path.
 `.draggable(|paths| ..)` drags the chosen nodes, every chosen row when several
 are, and `.drop_destination(accepts, |(files, path)| ..)` takes dropped files
 with the row they fell on when `accepts` takes it, else with the path of the
-column they fell in, once the drag ends, as `CollectionView` and `Table`.
+column they fell in, once the drag ends, as `CollectionView` and `Table`. A
+folder row it accepts, held under the drag, is chosen after
+`DRAG.spring_delay_ms` or at once on Space, so its column opens; a drag that
+ends without a drop chooses the path it found again.
 `.rename_action(|path| ..)` is SwiftUI's `renameAction`: Return with one node
 chosen, and a second press on the chosen node's name once the double-click
 pause (`TITLEBAR_DOUBLE_CLICK`) passes with no other press, as Finder's

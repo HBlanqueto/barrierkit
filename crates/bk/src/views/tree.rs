@@ -1,9 +1,9 @@
 use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ctdesign::{DISCLOSURE, DRAG, Rgba, TABLE, TAG_DOTS};
 use freya_core::prelude::*;
@@ -701,6 +701,18 @@ impl Component for Browser {
         let dropped =
             use_hook(|| Rc::new(RefCell::new((None::<Vec<usize>>, Vec::<PathBuf>::new()))));
         let (drags, drops) = (self.draggable.is_some(), self.drop_destination.clone());
+        // The kit gets no file hover per element: each row's window area finds the row a drag rests on, among the
+        // columns shown now.
+        let row_areas = use_hook(|| Rc::new(RefCell::new(HashMap::<Vec<usize>, Area>::new())));
+        let shown_columns: Vec<(Vec<usize>, usize)> = columns
+            .iter()
+            .map(|(prefix, nodes)| (prefix.clone(), nodes.len()))
+            .collect();
+        // The folder row under a drag springs after DRAG.spring_delay_ms or on Space; a drag that ends without a
+        // drop takes the path back to where it found it, as Finder's.
+        let springs = use_hook(|| Rc::new(Cell::new(0u64)));
+        let mut hover_row = use_state(|| None::<Vec<usize>>);
+        let mut sprung_from = use_state(|| None::<Vec<usize>>);
         let views = columns.into_iter().map(|(prefix, nodes)| {
             let depth = prefix.len();
             let [narrowest, widest] = DISCLOSURE.fitted_column_width;
@@ -724,7 +736,7 @@ impl Component for Browser {
             let rows = nodes.iter().enumerate().map(|(index, node)| {
                 let mut target = prefix.clone();
                 target.push(index);
-                let row_path = target.clone();
+                let (row_path, area_path) = (target.clone(), target.clone());
                 let among = several && prefix == last_column && chosen_rows.contains(&index);
                 let chosen = among
                     || current.get(prefix.len()) == Some(&index) && current.starts_with(&prefix);
@@ -867,6 +879,12 @@ impl Component for Browser {
                         }
                     }
                 })
+                .maybe(drops.is_some(), |row| {
+                    let areas = row_areas.clone();
+                    row.on_sized(move |event: Event<SizedEventData>| {
+                        areas.borrow_mut().insert(area_path.clone(), event.area);
+                    })
+                })
                 .map(drops.clone(), |row, (accepts, _)| {
                     let (column, dropped) = (prefix.clone(), dropped.clone());
                     row.on_file_drop(move |event: Event<FileEventData>| {
@@ -951,6 +969,21 @@ impl Component for Browser {
         );
         let (payload, kit) = (self.draggable.clone(), crate::platform::KitSender::get());
         let (drop_end, ended) = (self.drop_destination.clone(), dropped.clone());
+        let spring_to = move |target: Vec<usize>| {
+            let (mut from, mut chosen_rows, mut chosen) = (sprung_from, rows, path);
+            if from.peek().is_none() {
+                from.set(Some(chosen.peek().clone()));
+            }
+            chosen_rows.set_if_modified(Vec::new());
+            chosen.set(target);
+        };
+        let (hover_springs, hover_areas, hover_accepts) = (
+            springs.clone(),
+            row_areas.clone(),
+            self.drop_destination
+                .as_ref()
+                .map(|(accepts, _)| accepts.clone()),
+        );
         let root = interaction
             .attach(rect(), true)
             .a11y_role(AccessibilityRole::Group)
@@ -977,11 +1010,50 @@ impl Component for Browser {
                 drag_start.set_if_modified(None);
             })
             // The hover's end after the drop events closes the drop, as on Linux it follows at once.
+            .map(hover_accepts, |root, accepts| {
+                root.on_global_file_hover(move |event: Event<FileEventData>| {
+                    let at = (event.cursor.x as f32, event.cursor.y as f32).into();
+                    let over = hover_areas
+                        .borrow()
+                        .iter()
+                        .find(|(row, area)| area.contains(at) && is_shown(&shown_columns, row))
+                        .map(|(row, _)| row.clone())
+                        .filter(|row| accepts.call(row.clone()));
+                    if over == *hover_row.peek() {
+                        return;
+                    }
+                    hover_row.set(over.clone());
+                    hover_springs.set(hover_springs.get() + 1);
+                    if let Some(target) = over {
+                        let (hover, springs) = (hover_springs.get(), hover_springs.clone());
+                        crate::platform::Timers::get().after(
+                            Duration::from_millis(DRAG.spring_delay_ms as u64),
+                            move || {
+                                if springs.get() == hover {
+                                    spring_to(target.clone());
+                                }
+                            },
+                        );
+                    }
+                })
+            })
             .map(drop_end, |root, (_, action)| {
+                let ending = springs.clone();
                 root.on_global_file_hover_cancelled(move |_| {
+                    ending.set(ending.get() + 1);
+                    hover_row.set_if_modified(None);
                     let (target, paths) = std::mem::take(&mut *ended.borrow_mut());
-                    if let Some(target) = target.filter(|_| !paths.is_empty()) {
-                        action.call((paths, target));
+                    let origin = sprung_from.peek().clone();
+                    if origin.is_some() {
+                        sprung_from.set(None);
+                    }
+                    match target.filter(|_| !paths.is_empty()) {
+                        Some(target) => action.call((paths, target)),
+                        None => {
+                            if let Some(origin) = origin {
+                                path.set(origin);
+                            }
+                        }
                     }
                 })
             })
@@ -1062,6 +1134,15 @@ impl Component for Browser {
                         tab_step(&nodes, &current, event.modifiers.contains(Modifiers::SHIFT))
                     }
                     Key::Named(key) if !command => column_step(&nodes, &current, *key),
+                    // Space springs the folder under a file drag at once.
+                    Key::Character(typed) if typed == " " && hover_row.peek().is_some() => {
+                        let target = hover_row.peek().clone();
+                        if let Some(target) = target {
+                            springs.set(springs.get() + 1);
+                            spring_to(target);
+                        }
+                        None
+                    }
                     Key::Character(letters)
                         if !command && !event.modifiers.contains(Modifiers::ALT) =>
                     {
@@ -1173,6 +1254,15 @@ fn open_menu(menu: &Option<ContextMenu>, target: (Vec<usize>, Option<usize>), at
 /// node's first child, ← back to its column's parent; the first node when nothing is chosen.
 /// The path and the rows a press on `target` leaves, as NSBrowser's: ⌘ toggles a row and ⇧ extends a range
 /// in the column of the path's last node; any other press chooses `target` alone.
+/// Whether `row` is a row of a column shown now (`shown`: each column's path and its number of rows).
+fn is_shown(shown: &[(Vec<usize>, usize)], row: &[usize]) -> bool {
+    row.split_last().is_some_and(|(&index, column)| {
+        shown
+            .iter()
+            .any(|(prefix, count)| prefix == column && index < *count)
+    })
+}
+
 type BrowserDrop = (
     Callback<Vec<usize>, bool>,
     Callback<(Vec<PathBuf>, Vec<usize>), ()>,
@@ -1437,6 +1527,16 @@ mod tests {
             });
             window.sync_and_update();
         }
+    }
+
+    #[test]
+    fn only_rows_of_the_columns_shown_now_take_a_drag() {
+        let shown = vec![(vec![], 3), (vec![1], 2)];
+        assert!(is_shown(&shown, &[2]));
+        assert!(is_shown(&shown, &[1, 1]));
+        assert!(!is_shown(&shown, &[1, 2]));
+        assert!(!is_shown(&shown, &[0, 0]));
+        assert!(!is_shown(&shown, &[]));
     }
 
     #[test]
