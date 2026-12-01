@@ -688,7 +688,7 @@ impl Component for Browser {
         let insets = crate::modifiers::use_safe_area_insets();
         // A column keeps the width its divider was dragged to, as NSBrowser's `setWidth:ofColumn:`.
         let mut widths = use_state(HashMap::<usize, f32>::new);
-        let mut resizing = use_state(|| None::<(usize, f32, f32)>);
+        let mut resizing = use_state(|| None::<(usize, f32, f32, bool)>);
         let (editing, selection_frame) = (&self.editing, &self.selection_frame);
         let (primary, menu) = (self.primary_action.clone(), self.context_menu.clone());
         // Each row press counts here, so a pending click-to-rename knows when another press came after it.
@@ -713,20 +713,28 @@ impl Component for Browser {
         let springs = use_hook(|| Rc::new(Cell::new(0u64)));
         let mut hover_row = use_state(|| None::<Vec<usize>>);
         let mut sprung_from = use_state(|| None::<Vec<usize>>);
+        // Each column's longest name, within `DISCLOSURE.fitted_column_width`.
+        let [narrowest, widest] = DISCLOSURE.fitted_column_width;
+        let fits: Rc<HashMap<usize, f32>> = Rc::new(
+            columns
+                .iter()
+                .map(|(prefix, nodes)| {
+                    let longest = nodes
+                        .iter()
+                        .map(|node| {
+                            measure_face(&node.title, style.font)
+                                + row_chrome(&style, node)
+                                + divider_width
+                        })
+                        .fold(narrowest, f32::max);
+                    (prefix.len(), longest.min(widest))
+                })
+                .collect(),
+        );
+        let column_count = columns.len();
         let views = columns.into_iter().map(|(prefix, nodes)| {
             let depth = prefix.len();
-            let [narrowest, widest] = DISCLOSURE.fitted_column_width;
-            let fitted = self.fits_names.then(|| {
-                nodes
-                    .iter()
-                    .map(|node| {
-                        measure_face(&node.title, style.font)
-                            + row_chrome(&style, node)
-                            + divider_width
-                    })
-                    .fold(narrowest, f32::max)
-                    .min(widest)
-            });
+            let fitted = self.fits_names.then(|| fits[&depth]);
             let width = widths
                 .read()
                 .get(&depth)
@@ -943,8 +951,30 @@ impl Component for Browser {
                             0.0,
                         ))
                         .cursor(CursorIcon::ColResize)
-                        .on_mouse_down(move |event: Event<MouseEventData>| {
-                            resizing.set(Some((depth, event.global_location.x as f32, width)));
+                        .on_mouse_down({
+                            let fits = fits.clone();
+                            move |event: Event<MouseEventData>| {
+                                let all =
+                                    crate::platform::modifier_flags().contains(Modifiers::ALT);
+                                // A double-click fits the column to its longest name, Option every column
+                                // (https://tidbits.com/2026/01/29/make-finder-window-columns-resize-to-fit-filenames/).
+                                if EventsCombos::<()>::pressed(event.global_location).is_double() {
+                                    let mut widths = widths;
+                                    match all {
+                                        true => widths.write().extend(fits.iter()),
+                                        false => {
+                                            widths.write().insert(depth, fits[&depth]);
+                                        }
+                                    }
+                                    return;
+                                }
+                                resizing.set(Some((
+                                    depth,
+                                    event.global_location.x as f32,
+                                    width,
+                                    all,
+                                )));
+                            }
                         })
                         .child(
                             rect()
@@ -998,11 +1028,18 @@ impl Component for Browser {
                         kit.send(StartDrag::new(payload.call(chosen), None));
                     }
                 }
-                if let Some((depth, from, width)) = *resizing.peek() {
-                    let dragged = width + event.global_location().x as f32 - from;
+                if let Some((depth, from, width, all)) = *resizing.peek() {
+                    let dragged = (width + event.global_location().x as f32 - from)
+                        .max(DISCLOSURE.min_column_width);
+                    // Option resizes every column with the one dragged (O'Reilly, "Mac OS X: The Missing Manual",
+                    // Column View).
+                    let resized = match all {
+                        true => 0..column_count,
+                        false => depth..depth + 1,
+                    };
                     widths
                         .write()
-                        .insert(depth, dragged.max(DISCLOSURE.min_column_width));
+                        .extend(resized.map(|column| (column, dragged)));
                 }
             })
             .on_global_pointer_up(move |_| {
@@ -1624,6 +1661,27 @@ mod tests {
         assert_eq!(
             drag(divider as f64 + 50.0, 0.0),
             DISCLOSURE.min_column_width - DISCLOSURE.column_width
+        );
+    }
+
+    #[test]
+    fn double_clicking_a_columns_divider_fits_it_to_its_longest_name() {
+        let size = torin::prelude::Size2D::new(800.0, 300.0);
+        let (mut window, _) = freya_testing::TestingRunner::new(two_columns, size, |_| {}, 1.0);
+        for _ in 0..3 {
+            window.sync_and_update();
+        }
+        let before = FRAME.get().min_x();
+        let divider = (DISCLOSURE.column_width - DISCLOSURE.column_divider_inset - 5.0) as f64;
+        window.click_cursor((divider, 150.0));
+        window.click_cursor((divider, 150.0));
+        for _ in 0..3 {
+            window.sync_and_update();
+        }
+        // One-digit names fit in the narrowest fitted width.
+        assert_eq!(
+            FRAME.get().min_x() - before,
+            DISCLOSURE.fitted_column_width[0] - DISCLOSURE.column_width
         );
     }
 

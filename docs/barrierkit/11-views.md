@@ -750,7 +750,11 @@ width, down to `DISCLOSURE.min_column_width` (100, `NSBrowser.minColumnWidth`
 read on macOS 27.2). `.sizes_columns_to_fit(true)` gives each column its
 longest name's width, row chrome included, within
 `DISCLOSURE.fitted_column_width` (164 to 439 pt, the AX frames of Finder's
-«Resize columns to fit filenames»); a dragged divider still wins. The colors are Finder's dark column view; Light mirrors
+«Resize columns to fit filenames»); a dragged divider still wins. A double
+click on a divider fits its column to that width, and with Option every
+column; an Option drag resizes every column with the one dragged
+([TidBITS](https://tidbits.com/2026/01/29/make-finder-window-columns-resize-to-fit-filenames/),
+O'Reilly's *Mac OS X: The Missing Manual*). The colors are Finder's dark column view; Light mirrors
 them and was not measured. Only the last chosen row takes the focus's accent;
 the chosen folders before it stay grey, as in Finder.
 `.selection(State<Vec<usize>>)` binds the chosen path; without it the view
