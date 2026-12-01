@@ -1,11 +1,15 @@
-use ctdesign::{HAIRLINE, Rgba, SUBHEADLINE, SYMBOL, TAB_BAR};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use ctdesign::{DRAG, HAIRLINE, Rgba, SUBHEADLINE, SYMBOL, TAB_BAR};
 use freya_core::prelude::*;
-use torin::prelude::{Alignment, Content, Direction, Gaps, Position, Size};
+use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 
 use crate::animation::use_animated;
 use crate::app::{MenuActions, NEW_TAB};
-use crate::platform::WindowControls;
 use crate::platform::backdrop::{Declared, GlassLook};
+use crate::platform::{Timers, WindowControls};
 use crate::style::with_font;
 use crate::styles::{Animation, ControlState, Paints, Role, ShapeStyle, per_scheme};
 use crate::symbol::{ImageScale, Symbol, SymbolWeight, SystemLook, control_symbol};
@@ -185,6 +189,9 @@ impl PartialEq for Tab {
 impl Component for Tab {
     fn render(&self) -> impl IntoElement {
         let mut hovered = use_state(|| false);
+        let mut area = use_state(Area::default);
+        let mut dragged_over = use_state(|| false);
+        let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
         let paints = Paints::current(ControlState::default());
         let selected = self.selected;
         let title = self.window.shown_title.read().clone();
@@ -198,7 +205,12 @@ impl Component for Tab {
             weight: if selected { 510 } else { SUBHEADLINE.weight },
             ..SUBHEADLINE
         };
-        let (select, close) = (self.window.clone(), self.window.clone());
+        let (select, close, spring) = (
+            self.window.clone(),
+            self.window.clone(),
+            self.window.clone(),
+        );
+        let springs = hovers.clone();
         rect()
             .width(Size::px(self.width.max(0.0)))
             .height(Size::px(TAB_BAR.tab_height))
@@ -211,17 +223,46 @@ impl Component for Tab {
                     TAB_BAR.selected_dark,
                 ])))
             })
-            .maybe(!selected && *hovered.read(), |tab| {
-                tab.background(theme::color(per_scheme([
-                    TAB_BAR.hover_light,
-                    TAB_BAR.hover_dark,
-                    TAB_BAR.hover_dark,
-                ])))
-            })
+            .maybe(
+                !selected && (*hovered.read() || *dragged_over.read()),
+                |tab| {
+                    tab.background(theme::color(per_scheme([
+                        TAB_BAR.hover_light,
+                        TAB_BAR.hover_dark,
+                        TAB_BAR.hover_dark,
+                    ])))
+                },
+            )
             .a11y_role(AccessibilityRole::Tab)
             .a11y_alt(title.clone())
             .on_pointer_enter(move |_| hovered.set(true))
             .on_pointer_leave(move |_| hovered.set(false))
+            .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+            // A drag held over a tab selects it after the spring delay, so the drop lands in its window, as Finder's.
+            .on_global_file_hover(move |event: Event<FileEventData>| {
+                let at = (event.cursor.x as f32, event.cursor.y as f32);
+                let over = area.peek().contains(at.into());
+                if over == *dragged_over.peek() {
+                    return;
+                }
+                dragged_over.set(over);
+                hovers.set(hovers.get() + 1);
+                let (hover, hovers, spring) = (hovers.get(), hovers.clone(), spring.clone());
+                if over && !selected {
+                    Timers::get().after(
+                        Duration::from_millis(DRAG.spring_delay_ms as u64),
+                        move || {
+                            if hovers.get() == hover {
+                                spring.make_key_and_order_front();
+                            }
+                        },
+                    );
+                }
+            })
+            .on_global_file_hover_cancelled(move |_| {
+                springs.set(springs.get() + 1);
+                dragged_over.set_if_modified(false);
+            })
             .on_press(move |_| {
                 if !selected {
                     select.make_key_and_order_front();

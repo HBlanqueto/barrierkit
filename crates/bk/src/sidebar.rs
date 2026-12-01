@@ -1,11 +1,15 @@
 use crate::elements::{Overrides, forward_container, forward_key, forward_overrides};
 use ctappearance::{ColorScheme, SidebarSurface};
 use ctdesign::{
-    Font, GlassSelection, Rgba, SIDEBAR, SIDEBAR_GLASS_SELECTION_DARK,
+    DRAG, Font, GlassSelection, Rgba, SIDEBAR, SIDEBAR_GLASS_SELECTION_DARK,
     SIDEBAR_GLASS_SELECTION_LIGHT, SYMBOL, SidebarPalette,
 };
 use freya_core::prelude::*;
 use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
 use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 
 use crate::ProbeExt;
@@ -14,7 +18,7 @@ use crate::animation::with_animation;
 use crate::focus::{FocusState, Focused, use_focus_state};
 use crate::i18n::text;
 use crate::interaction::{control_state, use_interaction};
-use crate::platform::WindowControls;
+use crate::platform::{Timers, WindowControls};
 use crate::scroll::ScrollView;
 use crate::style::{Palette, text, text_style, with_font};
 use crate::styles::Painted;
@@ -447,6 +451,7 @@ pub struct SidebarItem {
     style: Theme,
     on_select: Option<Callback<(), ()>>,
     on_eject: Option<Callback<(), ()>>,
+    on_drop: Option<Callback<Vec<PathBuf>, ()>>,
     probe: Option<&'static str>,
     key: DiffKey,
     overrides: Overrides,
@@ -468,6 +473,7 @@ impl SidebarItem {
             style: Theme::tengen(),
             on_select: None,
             on_eject: None,
+            on_drop: None,
             probe: None,
             key: DiffKey::None,
             overrides: Overrides::default(),
@@ -495,6 +501,13 @@ impl SidebarItem {
     /// Finder's eject button at the row's end, as on a removable volume; the label truncates before it.
     pub fn on_eject(mut self, callback: impl Into<Callback<(), ()>>) -> Self {
         self.on_eject = Some(callback.into());
+        self
+    }
+
+    /// SwiftUI's `.dropDestination`: files dropped on the row go to `action`. A drag held over it shows it selected,
+    /// and after `DRAG.spring_delay_ms` selects it, as Finder's spring-loaded sidebar.
+    pub fn drop_destination(mut self, action: impl Into<Callback<Vec<PathBuf>, ()>>) -> Self {
+        self.on_drop = Some(action.into());
         self
     }
 
@@ -539,8 +552,13 @@ impl Component for SidebarItem {
         let interaction = use_interaction();
         let state = control_state(interaction, false);
         let paints = Paints::current(state);
+        let mut area = use_state(Area::default);
+        let mut targeted = use_state(|| false);
+        let dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
+        let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
+        let selected = self.selected || *targeted.read();
         // A selected Label (symbol and title) is semibold in SwiftUI's sidebar; a selected text is not.
-        let (background, ink, font) = if self.selected {
+        let (background, ink, font) = if selected {
             (
                 &style.selected_background,
                 &style.selected_label,
@@ -597,10 +615,53 @@ impl Component for SidebarItem {
                     }
                 })
             })
+            .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+            .map(self.on_drop.clone(), |el, action| {
+                let (dropping, left, springs) = (dropped.clone(), dropped, hovers.clone());
+                let spring = self.on_select.clone();
+                el.on_global_file_hover(move |event: Event<FileEventData>| {
+                    let at = (event.cursor.x as f32, event.cursor.y as f32);
+                    let over = area.peek().contains(at.into());
+                    if over == *targeted.peek() {
+                        return;
+                    }
+                    targeted.set(over);
+                    hovers.set(hovers.get() + 1);
+                    let (hover, hovers) = (hovers.get(), hovers.clone());
+                    if let Some(spring) = spring.clone().filter(|_| over) {
+                        Timers::get().after(
+                            Duration::from_millis(DRAG.spring_delay_ms as u64),
+                            move || {
+                                if hovers.get() == hover {
+                                    spring.call(());
+                                }
+                            },
+                        );
+                    }
+                })
+                .on_file_drop(move |event: Event<FileEventData>| {
+                    if *targeted.peek() {
+                        // The row takes the drop, not the section around it (Favorites adds a dropped folder).
+                        event.stop_propagation();
+                        dropping
+                            .borrow_mut()
+                            .extend(event.file_paths.iter().cloned());
+                    }
+                })
+                // Each dropped file comes as its own event; the hover's end after them closes the drop.
+                .on_global_file_hover_cancelled(move |_| {
+                    springs.set(springs.get() + 1);
+                    targeted.set_if_modified(false);
+                    let paths = std::mem::take(&mut *left.borrow_mut());
+                    if !paths.is_empty() {
+                        action.call(paths);
+                    }
+                })
+            })
             .maybe_child(self.symbol.map(|(glyph, tint)| -> Element {
                 match tint {
                     Some(tint) => {
-                        let border = style.selected_tile_border.clone().filter(|_| self.selected);
+                        let border = style.selected_tile_border.clone().filter(|_| selected);
                         SymbolTile::new(glyph, tint)
                             .map(border, |tile, border| {
                                 tile.style(move |s| SymbolTileStyle {
@@ -611,7 +672,7 @@ impl Component for SidebarItem {
                             .into_element()
                     }
                     None => {
-                        let ink = if self.selected {
+                        let ink = if selected {
                             &style.selected_symbol
                         } else {
                             &style.symbol
@@ -851,5 +912,65 @@ impl Component for SidebarAccount {
                     )),
             );
         self.overrides.apply(root)
+    }
+}
+
+#[cfg(test)]
+mod drop_tests {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+
+    use freya_core::integration::{FileEventName, PlatformEvent};
+    use freya_testing::TestingRunner;
+    use torin::prelude::{CursorPoint, Size2D};
+
+    use super::*;
+
+    thread_local! {
+        static DROPPED: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn row() -> impl IntoElement {
+        SidebarItem::new("Fotos").drop_destination(|paths: Vec<PathBuf>| {
+            DROPPED.with(|dropped| dropped.borrow_mut().extend(paths))
+        })
+    }
+
+    fn file(window: &mut TestingRunner, name: FileEventName, y: f64, paths: &[&str]) {
+        window.send_event(PlatformEvent::File {
+            name,
+            cursor: CursorPoint::new(40.0, y),
+            file_paths: paths.iter().map(PathBuf::from).collect(),
+        });
+        window.sync_and_update();
+    }
+
+    fn dropped() -> Vec<PathBuf> {
+        DROPPED.with(|dropped| dropped.borrow().clone())
+    }
+
+    #[test]
+    fn files_dropped_on_a_sidebar_row_reach_it_when_the_drag_ends() {
+        let (mut window, _) = TestingRunner::new(row, Size2D::new(240.0, 100.0), |_| {}, 1.0);
+        window.sync_and_update();
+        file(&mut window, FileEventName::FileHover, 10.0, &[]);
+        file(&mut window, FileEventName::FileDrop, 10.0, &["/tmp/a.txt"]);
+        file(&mut window, FileEventName::FileDrop, 10.0, &["/tmp/b.txt"]);
+        assert!(dropped().is_empty());
+        file(&mut window, FileEventName::FileHoverCancelled, 10.0, &[]);
+        assert_eq!(
+            dropped(),
+            vec![PathBuf::from("/tmp/a.txt"), PathBuf::from("/tmp/b.txt")]
+        );
+    }
+
+    #[test]
+    fn a_drop_beside_a_sidebar_row_does_not_reach_it() {
+        let (mut window, _) = TestingRunner::new(row, Size2D::new(240.0, 100.0), |_| {}, 1.0);
+        window.sync_and_update();
+        file(&mut window, FileEventName::FileHover, 80.0, &[]);
+        file(&mut window, FileEventName::FileDrop, 80.0, &["/tmp/a.txt"]);
+        file(&mut window, FileEventName::FileHoverCancelled, 80.0, &[]);
+        assert!(dropped().is_empty());
     }
 }

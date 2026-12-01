@@ -1,6 +1,9 @@
 use ctdesign::{Rgba, SYMBOL};
 use freya_core::prelude::*;
 use std::borrow::Cow;
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 
 use crate::animation::use_animated;
@@ -10,7 +13,9 @@ use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::menu::MenuItem;
 use crate::menu::measure_face;
 use crate::style::with_font;
-use crate::styles::{ControlState, Paints, PathControlStyle, Theme, resolve};
+use crate::styles::{
+    ControlState, Paints, PathControlStyle, Role, ShapeStyle, StateValue, Theme, resolve,
+};
 use crate::symbol::{Image, Symbol, item_symbol, path_location_arrow, symbol};
 use crate::theme::color;
 
@@ -32,10 +37,13 @@ pub struct PathControl {
     on_select: Option<Callback<usize, ()>>,
     primary_action: Option<Callback<usize, ()>>,
     context_menu: Option<ItemMenu>,
+    on_drop: Option<DropAction>,
     style: Theme,
     key: DiffKey,
     overrides: Overrides,
 }
+
+type DropAction = Callback<(usize, Vec<PathBuf>), ()>;
 
 impl PathControl {
     pub fn new(label: impl Into<Cow<'static, str>>) -> Self {
@@ -45,6 +53,7 @@ impl PathControl {
             on_select: None,
             primary_action: None,
             context_menu: None,
+            on_drop: None,
             style: Theme::tengen(),
             key: DiffKey::None,
             overrides: Overrides::default(),
@@ -96,6 +105,13 @@ impl PathControl {
         self.context_menu = Some((Callback::new(menu), on_activate.into()));
         self
     }
+
+    /// SwiftUI's `.dropDestination`: files dropped on an item go to `action` with its index; the item under a drag
+    /// shows selected, as Finder's path bar takes a drop on a folder.
+    pub fn drop_destination(mut self, action: impl Into<DropAction>) -> Self {
+        self.on_drop = Some(action.into());
+        self
+    }
 }
 
 forward_overrides!(PathControl);
@@ -144,6 +160,7 @@ impl Component for PathControl {
                 on_select: self.on_select.clone(),
                 primary_action: self.primary_action.clone(),
                 context_menu: self.context_menu.clone(),
+                on_drop: self.on_drop.clone(),
                 theme: self.style.clone(),
             }
             .into_element()
@@ -232,6 +249,7 @@ struct Crumb {
     on_select: Option<Callback<usize, ()>>,
     primary_action: Option<Callback<usize, ()>>,
     context_menu: Option<ItemMenu>,
+    on_drop: Option<DropAction>,
     theme: Theme,
 }
 
@@ -241,9 +259,15 @@ impl Component for Crumb {
         let state = ControlState::default();
         let paints = Paints::current(state);
         let mut hovered = use_state(|| false);
+        let mut area = use_state(Area::default);
+        let mut targeted = use_state(|| false);
+        let dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
         let cut = self.fitted < self.natural;
-        // Under the pointer a cut item opens to its whole name and pushes the items after it, as Finder's does.
-        let opened = use_animated(f32::from(u8::from(cut && *hovered.read())), style.animation);
+        // Under the pointer or a drag a cut item opens to its whole name and pushes the items after it, as Finder's.
+        let opened = use_animated(
+            f32::from(u8::from(cut && (*hovered.read() || *targeted.read()))),
+            style.animation,
+        );
         let width = self.fitted + (self.natural - self.fitted) * opened;
         let fixed = style.lead
             + style.icon_size
@@ -255,7 +279,9 @@ impl Component for Crumb {
         let icon_ink = paints.color(style.icon.resolve(state));
         let chevron_ink = paints.color(style.chevron.resolve(state));
         let label_width = self.name_width.ceil();
-        let label_fill = if width < self.natural {
+        let label_fill = if *targeted.read() {
+            paints.fill(&StateValue::new(ShapeStyle::Role(Role::OnSelectedContent)))
+        } else if width < self.natural {
             faded(
                 paints.color(style.label.resolve(state)),
                 label_width,
@@ -276,6 +302,34 @@ impl Component for Crumb {
             .cross_align(Alignment::Center)
             .on_pointer_enter(move |_| hovered.set(true))
             .on_pointer_leave(move |_| hovered.set(false))
+            .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+            .maybe(*targeted.read(), |el| {
+                el.corner_radius(style.height / 2.0).background(color(
+                    paints.color(&ShapeStyle::Role(Role::SelectedContent)),
+                ))
+            })
+            .map(self.on_drop.clone(), |el, action| {
+                let (dropping, left) = (dropped.clone(), dropped);
+                el.on_global_file_hover(move |event: Event<FileEventData>| {
+                    let at = (event.cursor.x as f32, event.cursor.y as f32);
+                    targeted.set_if_modified(area.peek().contains(at.into()));
+                })
+                .on_file_drop(move |event: Event<FileEventData>| {
+                    if *targeted.peek() {
+                        dropping
+                            .borrow_mut()
+                            .extend(event.file_paths.iter().cloned());
+                    }
+                })
+                // Each dropped file comes as its own event; the hover's end after them closes the drop.
+                .on_global_file_hover_cancelled(move |_| {
+                    targeted.set_if_modified(false);
+                    let paths = std::mem::take(&mut *left.borrow_mut());
+                    if !paths.is_empty() {
+                        action.call((index, paths));
+                    }
+                })
+            })
             .maybe(on_select.is_some(), |el| {
                 el.on_press(move |_| {
                     if let Some(on_select) = &on_select {
@@ -390,5 +444,65 @@ mod tests {
         assert_eq!(fitted(662.0)[0], 84.0);
         assert_eq!(fitted(562.0)[10], 167.0);
         assert_eq!(fitted(362.0)[11], 43.0);
+    }
+}
+
+#[cfg(test)]
+mod drop_tests {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+
+    use freya_core::integration::{FileEventName, PlatformEvent};
+    use freya_testing::TestingRunner;
+    use torin::prelude::{CursorPoint, Size2D};
+
+    use super::*;
+
+    thread_local! {
+        static DROPPED: RefCell<Vec<(usize, Vec<PathBuf>)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn bar() -> impl IntoElement {
+        PathControl::new("Path")
+            .item(Symbol::Folder, "Disk")
+            .item(Symbol::Folder, "Fotos")
+            .drop_destination(|dropped: (usize, Vec<PathBuf>)| {
+                DROPPED.with(|kept| kept.borrow_mut().push(dropped))
+            })
+    }
+
+    #[test]
+    fn files_dropped_on_a_path_item_reach_its_index_when_the_drag_ends() {
+        let (mut window, _) = TestingRunner::new(bar, Size2D::new(600.0, 40.0), |_| {}, 1.0);
+        window.sync_and_update();
+        // The second item starts where the first one's natural width ends.
+        let at = window.run_in(|| {
+            let style: PathControlStyle = resolve(&Theme::tengen());
+            let first = style.lead
+                + style.icon_size
+                + style.icon_gap
+                + style.separator
+                + measure_face("Disk", style.font)
+                + style.gap
+                + style.name_padding;
+            CursorPoint::new(
+                f64::from(first + style.lead + style.icon_size / 2.0),
+                f64::from(style.height / 2.0),
+            )
+        });
+        for (name, paths) in [
+            (FileEventName::FileHover, vec![]),
+            (FileEventName::FileDrop, vec![PathBuf::from("/tmp/a.txt")]),
+            (FileEventName::FileHoverCancelled, vec![]),
+        ] {
+            window.send_event(PlatformEvent::File {
+                name,
+                cursor: at,
+                file_paths: paths,
+            });
+            window.sync_and_update();
+        }
+        let dropped = DROPPED.with(|kept| kept.borrow().clone());
+        assert_eq!(dropped, vec![(1, vec![PathBuf::from("/tmp/a.txt")])]);
     }
 }

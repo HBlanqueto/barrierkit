@@ -327,7 +327,9 @@ and an app gives the same id to the scenes whose windows tab together.
    declare their shapes to the compositor through limitless, as the toolbar's
    capsules do, and fall back to their tint where it composes no glass. Previous and Next Tab wrap around; Move Tab to New
    Window gives the tab a toplevel of its own; Merge All Windows brings the
-   tabs of every window with the same identifier into this one, last. Not built
+   tabs of every window with the same identifier into this one, last. A file
+   drag held over another tab selects it after `DRAG.spring_delay_ms`, so the
+   drop lands in its view, as Finder's tabs spring open. Not built
    there: the tab overview (Show All Tabs stays disabled), dragging tabs, and
    keeping Show Tab Bar for new windows.
 

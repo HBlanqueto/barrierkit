@@ -765,6 +765,10 @@ with its own image (SVG, PNG or JPEG) in its colors, as Finder's file icons.
 a double-clicked one (AppKit's `doubleAction`, how Finder's path bar opens a folder), and
 `.context_menu(|index| items, |(index, id)| ..)` builds the menu of a secondary click on a part and
 reports the part with the chosen item's id (AppKit's `clickedPathItem`).
+`.drop_destination(|(index, paths)| ..)` takes files dropped on a part (SwiftUI's
+`dropDestination`, how Finder's path bar takes a drop on a folder): the part under the drag
+shows selected and opens a cut name, and the callback gets its index and the files when the
+drag ends.
 
 The control fills its width and fits the parts in it as Finder's path bar does (measured on
 macOS 27.2 on a 12-part path, window 600 to 2000 pt wide). A part is `lead` (6), its icon,

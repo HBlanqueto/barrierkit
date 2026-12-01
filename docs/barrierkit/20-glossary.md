@@ -457,6 +457,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `sidebar::Sidebar::style` | method | — | — | — | Changes the style of one sidebar | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarItem::style` | method | — | — | — | Changes the style of one sidebar row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarItem::on_eject` | method | — | — | — | Finder's eject button at the row's end | [10](10-sidebar.md#sidebaritem) |
+| `sidebar::SidebarItem::drop_destination` | method | `dropDestination(for:action:isTargeted:)` | `NSDraggingDestination` | — | Files dropped on the row; a drag held over it selects it | [10](10-sidebar.md#sidebaritem) |
 | `sidebar::SidebarSection::is_expanded` | method | `Section(isExpanded:)` | — | — | Folds and opens the section with a `State<bool>` | [10](10-sidebar.md#sidebarsection) |
 | `sidebar::SidebarSection::style` | method | — | — | — | Changes the style of one sidebar section | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarAccount::style` | method | — | — | — | Changes the style of one account row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
@@ -1150,6 +1151,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `path_control::PathControl` | struct | — | `NSPathControl` | — | Path parts with icons separated by chevrons; fits them in its width as Finder's path bar, and opens a cut part under the pointer | [5](05-controls.md#path-control) |
 | `path_control::PathControl::image_item` | method | — | `NSPathControlItem.image` | — | A part with its own image in its colors | [5](05-controls.md#path-control) |
 | `path_control::PathControl::primary_action` | method | — | `NSPathControl.doubleAction` | — | Runs on a double click of a part, with its index | [5](05-controls.md#path-control) |
+| `path_control::PathControl::drop_destination` | method | `dropDestination(for:action:)` | `NSPathControlDelegate.pathControl(_:acceptDrop:)` | — | Files dropped on a part, with its index | [5](05-controls.md#path-control) |
 | `path_control::PathControl::context_menu` | method | `.contextMenu` | `NSPathControl.menu` | — | Builds the menu of a secondary click on a part from its index, and reports that index with the chosen id | [5](05-controls.md#path-control) |
 | `image_well::ImageWell` | struct | — | `≈ NSImageView` | `UIImageView` | Editable image well: drop, choose or clear an image | [5](05-controls.md#image-well) |
 | `image_well::is_image` | fn | — | — | — | Whether a path has an image extension | [5](05-controls.md#image-well) |
