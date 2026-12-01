@@ -406,8 +406,9 @@ Token: `CORNER_SHEET` (16, fitted 16.8), `CORNER_SMOOTHING`, `DIALOG_SHEET_WIDTH
 | Glass | Frame view `NSGlassContentFrameView`; the glass is invisible to a window capture | measured | COR §3.1 |
 | Variant, tone | — | missing | COR §8 |
 | Corner | API 26 | measured | COR §3.1 |
-| Rendered silhouette | — | missing | COR §8 |
-| Width | 260 pt | measured | CM "Alerts" |
+| Rendered silhouette | The frame's: radius 26.0 at 1x (circle fit, rms 0.43 px) in three Finder rename alerts, 304 pt wide; the glass itself is not in a window capture | measured | Fushi `item-flows-alert-{exists,dot,extension}.png` (item-flows.md) |
+| Edge in a window capture | Top and bottom: the outer row 43 levels above the interior, then 10, 6 and 3 in the next rows; sides: a dark outline pixel about 31 levels below what lies outside; the same pattern as a toolbar capsule's (section 1) | measured | idem |
+| Width | 260 pt; Finder's rename alerts, app-modal, 304 pt | measured | CM "Alerts"; Fushi item-flows.md |
 | Shadow | σ 16.5, dy 10; A modal / sheet 0.205 / 0.176 (aqua), 0.224 / 0.205 (dark); σ biased low by the small size | measured | M26 §1 |
 | Merges with | Nothing (modal) or its parent (sheet style) | measured | MP §2 |
 | Slider | — | missing | LG §14.1 |
