@@ -30,10 +30,14 @@ const BLEED_STOPS: usize = 12;
 pub(crate) fn sidebar_glass() -> Option<SidebarGlass> {
     let supported = try_consume_root_context::<GlassSupport>().is_some_and(|support| support.0);
     let over_backdrop = crate::backdrop::tinted().is_some();
-    crate::theme::resolved()
-        .sidebar
-        .glass
-        .filter(|_| supported && !over_backdrop)
+    crate::theme::resolved().sidebar.glass.filter(|_| {
+        !over_backdrop
+            && crate::glass::requests_effects(
+                supported,
+                crate::glass::transparency_reduced(),
+                crate::platform::COMPOSITOR_DRAWS_REDUCED,
+            )
+    })
 }
 
 // The sidebar and the inspector are the platform's own split items, whose glass shows what lies under them.

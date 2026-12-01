@@ -137,8 +137,10 @@ A window with no sidebar, like an About box, makes the whole window glass with
 panel with the window's corner. Without compositor glass it paints `surfaces.window`.
 
 Without such a compositor, over a [`Backdrop`](15-backdrops-and-media.md), with
-reduced transparency or with the accent as window color, the sidebar paints its
-own solid fill, as described above.
+the accent as window color, or on macOS with reduced transparency, the sidebar
+paints its own solid fill, as described above. On Linux the kit keeps declaring
+the panel with reduced transparency: Malaysia's compositor draws the material's
+solid in its place, as it does for every effect (`COMPOSITOR_DRAWS_REDUCED`).
 
 #### Style
 

@@ -61,6 +61,7 @@ use crate::titlebar::WindowToolbarStyle;
 // The system delivers the momentum of a trackpad fling as scroll events.
 pub(crate) const SYSTEM_MOMENTUM: bool = true;
 pub(crate) const NATIVE_LIGHTS: bool = true;
+pub(crate) const COMPOSITOR_DRAWS_REDUCED: bool = false;
 
 pub(crate) fn menu_changed(_path: &str) {}
 

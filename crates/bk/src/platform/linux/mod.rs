@@ -44,6 +44,8 @@ pub(crate) fn blocking_session_bus() -> zbus::Result<zbus::blocking::Connection>
 
 pub(crate) const SYSTEM_MOMENTUM: bool = false;
 pub(crate) const NATIVE_LIGHTS: bool = false;
+// Malaysia's compositor draws each effect's solid under Reduce Transparency, so the kit keeps asking for it.
+pub(crate) const COMPOSITOR_DRAWS_REDUCED: bool = true;
 pub(crate) use ctappearance::load_dominant as dominant;
 pub(crate) use dbusmenu::server::update as menu_changed;
 pub(crate) const OPTICAL_SIZING: bool = false;

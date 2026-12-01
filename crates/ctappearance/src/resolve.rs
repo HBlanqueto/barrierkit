@@ -276,21 +276,18 @@ fn chrome_surfaces(
         SIDEBAR_PALETTE_DARK,
         SIDEBAR_PALETTE_DARK_TINT,
     ]);
-    let glass = (!opaque).then(|| {
-        let base = scheme.pick([
+    let glass = Some(SidebarGlass {
+        base: scheme.pick([
             SIDEBAR_GLASS_BASE_LIGHT,
             SIDEBAR_GLASS_BASE_DARK,
             SIDEBAR_GLASS_BASE_DARK_TINT,
-        ]);
-        SidebarGlass {
-            base,
-            solid: scheme.pick([
-                SIDEBAR_GLASS_SOLID_LIGHT,
-                SIDEBAR_GLASS_SOLID_DARK,
-                SIDEBAR_GLASS_SOLID_DARK_TINT,
-            ]),
-            chroma: glass_chroma(scheme).0,
-        }
+        ]),
+        solid: scheme.pick([
+            SIDEBAR_GLASS_SOLID_LIGHT,
+            SIDEBAR_GLASS_SOLID_DARK,
+            SIDEBAR_GLASS_SOLID_DARK_TINT,
+        ]),
+        chroma: glass_chroma(scheme).0,
     });
     let sidebar = SidebarSurface {
         bg: scheme.pick(SIDEBAR_BG[layer]),

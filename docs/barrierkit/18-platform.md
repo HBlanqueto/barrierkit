@@ -230,7 +230,8 @@ cannot run it: it has no display.
      the bar answers as before and nothing flickers.
    - Scroll with the pointer over the bar.
    - Turn on `reduce_transparency` ([4](04-appearance-and-tokens.md#the-appearance-file)):
-     the bar and the card become opaque and no chrome is opened.
+     the bar and the card become opaque. The chromes stay open and keep their
+     effects; the compositor draws each one's solid.
 4. Send back the log, what looked wrong, and whether the compositor's log shows
    a protocol error.
 

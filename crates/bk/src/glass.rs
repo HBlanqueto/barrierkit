@@ -45,8 +45,20 @@ pub(crate) fn native_glass() -> bool {
 pub(crate) struct DrawnGlass(pub(crate) bool);
 
 pub(crate) fn composed_by_compositor() -> bool {
-    !transparency_reduced()
-        && try_consume_root_context::<BackdropSupport>().is_some_and(|support| support.0)
+    requests_effects(
+        try_consume_root_context::<BackdropSupport>().is_some_and(|support| support.0),
+        transparency_reduced(),
+        crate::platform::COMPOSITOR_DRAWS_REDUCED,
+    )
+}
+
+/// Whether a surface asks the compositor for its effect; otherwise the kit paints its own solid.
+pub(crate) fn requests_effects(
+    supported: bool,
+    reduced: bool,
+    compositor_draws_reduced: bool,
+) -> bool {
+    supported && (compositor_draws_reduced || !reduced)
 }
 
 pub(crate) fn material(tint: Rgba, solid: Rgba, opaque: bool) -> Rgba {
@@ -240,4 +252,28 @@ impl ElementExt for MaterialElement {
 
 fn rgba4f(color: Rgba) -> Color4f {
     Color4f::new(color.r, color.g, color.b, color.a)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::requests_effects;
+
+    #[test]
+    fn a_compositor_that_draws_the_solids_keeps_every_effect_under_reduce_transparency() {
+        assert!(requests_effects(true, false, true));
+        assert!(requests_effects(true, true, true));
+    }
+
+    #[test]
+    fn macos_paints_its_own_solid_under_reduce_transparency() {
+        assert!(requests_effects(true, false, false));
+        assert!(!requests_effects(true, true, false));
+    }
+
+    #[test]
+    fn without_an_effects_protocol_the_kit_always_paints_its_own_solid() {
+        for (reduced, draws) in [(false, false), (true, false), (false, true), (true, true)] {
+            assert!(!requests_effects(false, reduced, draws));
+        }
+    }
 }
