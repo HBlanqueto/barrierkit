@@ -1026,6 +1026,7 @@ impl Component for Browser {
                     && (event.global_location() - start).length() as f32 > DRAG.threshold
                 {
                     drag_start.set(None);
+                    rename_press(rename_clock);
                     if let Some(payload) = &payload {
                         kit.send(StartDrag::new(payload.call(chosen), None));
                     }
@@ -1759,6 +1760,56 @@ mod tests {
             .selection(path)
             .prefers_default_focus(true)
             .rename_action(|path: Vec<usize>| RENAMED.with_borrow_mut(|renamed| renamed.push(path)))
+    }
+
+    fn draggable_renamable() -> impl IntoElement {
+        let path = use_state(|| vec![0]);
+        Browser::new(
+            "Columns",
+            vec![
+                TreeNode::new("a name long enough to press"),
+                TreeNode::new("b"),
+            ],
+        )
+        .selection(path)
+        .draggable(|_| DragPayload::Text(String::new()))
+        .rename_action(|path: Vec<usize>| RENAMED.with_borrow_mut(|renamed| renamed.push(path)))
+    }
+
+    #[test]
+    fn a_drag_from_the_sole_chosen_name_starts_no_rename() {
+        use freya_core::integration::{MouseEventName, PlatformEvent};
+        let (timers, queue) = crate::platform::Timers::for_tests();
+        let size = torin::prelude::Size2D::new(600.0, 300.0);
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            draggable_renamable,
+            size,
+            move |runner| {
+                runner.provide_root_context(move || timers);
+            },
+            1.0,
+        );
+        window.sync_and_update();
+        let mouse = |window: &mut freya_testing::TestingRunner, name, x: f64| {
+            window.send_event(PlatformEvent::Mouse {
+                name,
+                cursor: (x, 10.0).into(),
+                button: Some(MouseButton::Left),
+            });
+            window.sync_and_update();
+        };
+        mouse(&mut window, MouseEventName::MouseDown, 40.0);
+        mouse(
+            &mut window,
+            MouseEventName::MouseMove,
+            40.0 + 2.0 * DRAG.threshold as f64,
+        );
+        let due: Vec<_> = queue.borrow_mut().drain(..).collect();
+        assert!(!due.is_empty());
+        for (_, pending) in due {
+            window.run_in(|| pending());
+        }
+        assert!(RENAMED.with_borrow(|renamed| renamed.is_empty()));
     }
 
     #[test]
