@@ -4,10 +4,12 @@ use std::rc::Rc;
 
 use ctappearance::SidebarGlass;
 use ctdesign::{
-    CORNER_WINDOW, MATERIAL_SIDEBAR_BLEED_FAR, MATERIAL_SIDEBAR_BLEED_NEAR,
-    MATERIAL_SIDEBAR_BLEED_REACH, MATERIAL_SIDEBAR_BLEED_SATURATION_DARK,
-    MATERIAL_SIDEBAR_BLEED_SATURATION_LIGHT, MATERIAL_SIDEBAR_BLUR,
-    MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_DARK, MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_LIGHT, Rgba,
+    CORNER_WINDOW, MATERIAL_INSPECTOR_BLUR, MATERIAL_INSPECTOR_SATURATION,
+    MATERIAL_INSPECTOR_TINT_DARK, MATERIAL_INSPECTOR_TINT_LIGHT, MATERIAL_SIDEBAR_BLEED_FAR,
+    MATERIAL_SIDEBAR_BLEED_NEAR, MATERIAL_SIDEBAR_BLEED_REACH,
+    MATERIAL_SIDEBAR_BLEED_SATURATION_DARK, MATERIAL_SIDEBAR_BLEED_SATURATION_LIGHT,
+    MATERIAL_SIDEBAR_BLUR, MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_DARK,
+    MATERIAL_SIDEBAR_EDGE_NEAR_LENGTH_LIGHT, Rgba,
 };
 use freya_core::data::LayoutData;
 use freya_core::element::{ElementExt, RenderContext};
@@ -186,6 +188,88 @@ impl Component for WindowGlass {
             }))
             .child(self.content.clone());
         self.overrides.apply(root)
+    }
+}
+
+#[derive(PartialEq)]
+struct PaneMaterial {
+    tint: Rgba,
+    layout: LayoutData,
+}
+
+// Finder's preview pane over the content laid out under it: the content blurred and saturated, a third of it
+// through a grey, uniform, in the active and the inactive window (fushi/docs/finder-behavior/content-under-pane.md §2).
+pub(crate) fn pane_material(size: (f32, f32), position: Position) -> Element {
+    let dark = crate::theme::resolved().scheme.is_dark();
+    rect()
+        .position(position)
+        .width(Size::px(size.0))
+        .height(Size::px(size.1))
+        .interactive(false)
+        .child(leaf(PaneMaterial {
+            tint: if dark {
+                MATERIAL_INSPECTOR_TINT_DARK
+            } else {
+                MATERIAL_INSPECTOR_TINT_LIGHT
+            },
+            layout: layout(Size::px(size.0), Size::px(size.1), Position::default()),
+        }))
+        .into_element()
+}
+
+impl ElementExt for PaneMaterial {
+    fn changed(&self, other: &Rc<dyn ElementExt>) -> bool {
+        !crate::style_diff(self, other).is_empty()
+    }
+
+    fn diff(&self, other: &Rc<dyn ElementExt>) -> DiffModifies {
+        let modifies = crate::style_diff(self, other);
+        if modifies.is_empty() {
+            modifies
+        } else {
+            modifies | DiffModifies::LAYOUT
+        }
+    }
+
+    fn layout(&'_ self) -> Cow<'_, LayoutData> {
+        Cow::Borrowed(&self.layout)
+    }
+
+    fn render(&self, context: RenderContext) {
+        let area = context.layout_node.visible_area();
+        let pane = SkRect::new(area.min_x(), area.min_y(), area.max_x(), area.max_y());
+        let sigma = MATERIAL_INSPECTOR_BLUR * context.scale_factor as f32;
+        let Some(filter) = image_filters::color_filter(
+            color_filters::matrix_row_major(
+                &saturated(MATERIAL_INSPECTOR_SATURATION),
+                color_filters::Clamp::Yes,
+            ),
+            blur(
+                (sigma, sigma),
+                TileMode::Clamp,
+                image_filters::crop(pane, TileMode::Clamp, None),
+                None,
+            ),
+            None,
+        ) else {
+            return;
+        };
+        // The material takes the content's place: the content's own background may be the window's, not drawn here.
+        let mut replace = Paint::default();
+        replace.set_blend_mode(BlendMode::Src);
+        let canvas = context.canvas;
+        let outer = canvas.save();
+        canvas.clip_rect(pane, ClipOp::Intersect, false);
+        canvas.save_layer(
+            &SaveLayerRec::default()
+                .bounds(&pane)
+                .backdrop(&filter)
+                .paint(&replace),
+        );
+        let mut tint = Paint::default();
+        tint.set_color(color(self.tint));
+        canvas.draw_rect(pane, &tint);
+        canvas.restore_to_count(outer);
     }
 }
 

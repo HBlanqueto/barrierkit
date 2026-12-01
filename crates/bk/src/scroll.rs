@@ -638,7 +638,7 @@ fn track_click(
 
 fn bar_rect(
     style: &ScrollViewStyle,
-    horizontal: bool,
+    (horizontal, cross): (bool, f32),
     offset: f32,
     length: f32,
     breadth: f32,
@@ -651,7 +651,9 @@ fn bar_rect(
         )
     } else {
         (
-            Position::new_absolute().top(offset).right(style.inset),
+            Position::new_absolute()
+                .top(offset)
+                .right(style.inset + cross),
             breadth,
             length,
         )
@@ -719,6 +721,8 @@ pub(crate) fn use_scroll_bar(
     style: &ScrollViewStyle,
     // The safe area's bars at the start and end of the axis: the bar runs between them, as Finder's below the toolbar and above the path bar.
     (start, end): (f32, f32),
+    // A vertical bar stands this far in from the trailing edge, left of an inspector laid over the view, as Finder's left of its preview pane.
+    cross: f32,
 ) -> ScrollBarParts {
     let paints = Paints::current(ControlState::default());
     let ink = |paint: &StateValue<ShapeStyle>| paints.color(paint.resolve(ControlState::default()));
@@ -779,36 +783,47 @@ pub(crate) fn use_scroll_bar(
         let click = resolved.scroll_bar_click;
         let (shown, whole) = (along(*viewport.peek()), along(*content.peek()));
         let mut inner = controller.inner;
-        bar_rect(style, horizontal, edge + start, track_length, breadth)
-            .background(color(Rgba {
-                a: style.track_opacity,
-                ..ink(&style.track)
-            }))
-            .on_mouse_down(move |event: Event<MouseEventData>| {
-                event.stop_propagation();
-                let Some(thumb) = bar else {
-                    return;
-                };
-                let at = if horizontal {
-                    event.element_location.x
-                } else {
-                    event.element_location.y
-                } as f32;
-                let next = track_click(click, at, thumb, track_length, scrolled, shown, whole);
-                if horizontal {
-                    inner.scroll_to_x(next);
-                } else {
-                    inner.scroll_to_y(next);
-                }
-            })
+        bar_rect(
+            style,
+            (horizontal, cross),
+            edge + start,
+            track_length,
+            breadth,
+        )
+        .background(color(Rgba {
+            a: style.track_opacity,
+            ..ink(&style.track)
+        }))
+        .on_mouse_down(move |event: Event<MouseEventData>| {
+            event.stop_propagation();
+            let Some(thumb) = bar else {
+                return;
+            };
+            let at = if horizontal {
+                event.element_location.x
+            } else {
+                event.element_location.y
+            } as f32;
+            let next = track_click(click, at, thumb, track_length, scrolled, shown, whole);
+            if horizontal {
+                inner.scroll_to_x(next);
+            } else {
+                inner.scroll_to_y(next);
+            }
+        })
     });
     let thumb = bar.map(|(offset, length)| {
-        bar_rect(style, horizontal, edge + start + offset, length, breadth).background(color(
-            Rgba {
-                a: opacity * visibility,
-                ..ink(&style.thumb)
-            },
-        ))
+        bar_rect(
+            style,
+            (horizontal, cross),
+            edge + start + offset,
+            length,
+            breadth,
+        )
+        .background(color(Rgba {
+            a: opacity * visibility,
+            ..ink(&style.thumb)
+        }))
     });
     ScrollBarParts {
         reserved,
@@ -838,10 +853,11 @@ impl Component for ScrollView {
         let along = move |(width, height): (f32, f32)| if horizontal { width } else { height };
         let size = |area: Area| (area.width(), area.height());
         let insets = crate::modifiers::use_safe_area_insets();
-        let bars_inset = if horizontal {
-            (0.0, 0.0)
+        // An inspector over the trailing edge ends the range and the bars at it, as AppKit's `contentInsets`; the content still draws under it.
+        let (bars_inset, cross) = if horizontal {
+            ((0.0, insets.trailing), 0.0)
         } else {
-            (insets.top, insets.bottom)
+            ((insets.top, insets.bottom), insets.trailing)
         };
         let bars = use_scroll_bar(
             controller,
@@ -850,6 +866,7 @@ impl Component for ScrollView {
             self.autohides,
             &style,
             bars_inset,
+            cross,
         );
         let elastic = use_elastic(controller, self.refresh.clone().filter(|_| !horizontal));
         use_scroll_position(controller, self.position);
@@ -890,7 +907,7 @@ impl Component for ScrollView {
                                     .maybe(!horizontal, |el| el.width(Size::fill()))
                                     // A legacy scroller takes its track from the content, as AppKit's; Freya's scroller ignores a margin.
                                     .padding(if horizontal {
-                                        Gaps::new(0.0, 0.0, reserved, 0.0)
+                                        Gaps::new(0.0, insets.trailing, reserved, 0.0)
                                     } else {
                                         Gaps::new(insets.top, reserved, insets.bottom, 0.0)
                                     })
@@ -898,7 +915,8 @@ impl Component for ScrollView {
                                     .gesture(elastic.pan(controller, horizontal))
                                     .on_sized(move |event: Event<SizedEventData>| {
                                         content.set_if_modified(size(event.area));
-                                        controller.set_origin(event.area, bars_inset);
+                                        controller
+                                            .set_origin(event.area, (insets.top, insets.bottom));
                                     })
                                     .children(self.children.clone()),
                             ),
@@ -958,6 +976,37 @@ mod tests {
 
     thread_local! {
         static SCROLLED: Cell<f32> = const { Cell::new(0.0) };
+        static CONTENT_END: Cell<f32> = const { Cell::new(0.0) };
+    }
+
+    // A sideways scroll view under an inspector 100 pt wide, asked to show its end.
+    fn under_an_inspector() -> impl IntoElement {
+        let shown = use_state(|| ScrollPosition::edge(Edge::Trailing));
+        let content = rect()
+            .width(Size::px(1000.0))
+            .height(Size::px(50.0))
+            .on_sized(|event: Event<SizedEventData>| CONTENT_END.set(event.area.max_x()));
+        crate::environment::EnvironmentScope::new(
+            SafeAreaInsets {
+                trailing: 100.0,
+                ..SafeAreaInsets::default()
+            },
+            ScrollView::new()
+                .direction(Direction::Horizontal)
+                .expanded()
+                .scroll_position(shown)
+                .child(content),
+        )
+    }
+
+    #[test]
+    fn a_sideways_scroll_view_ends_its_range_at_an_inspector_over_its_trailing_edge() {
+        let (mut window, _) =
+            TestingRunner::new(under_an_inspector, Size2D::new(400.0, 100.0), |_| {}, 1.0);
+        for _ in 0..4 {
+            window.sync_and_update();
+        }
+        assert_eq!(CONTENT_END.get(), 300.0);
     }
 
     fn window() -> impl IntoElement {

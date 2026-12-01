@@ -399,7 +399,8 @@ fn row_look(
 
 // Finder's list view keeps its columns' widths when the window narrows past them and scrolls sideways.
 // shortcut: the vertical bar scrolls sideways with the columns, where Finder pins it to the table's edge; pin it if narrow tables show it.
-fn sideways(widest: Option<f32>, header: Option<Element>, body: Rect) -> Element {
+// Columns that fit lay out clear of an inspector over the trailing edge; wider ones run under it, as Finder's list under its preview pane.
+fn sideways(widest: Option<f32>, header: Option<Element>, body: Rect, trailing: f32) -> Element {
     let columns = rect()
         .direction(Direction::Vertical)
         .maybe_child(header)
@@ -410,7 +411,10 @@ fn sideways(widest: Option<f32>, header: Option<Element>, body: Rect) -> Element
             .expanded()
             .child(columns.width(Size::px(width)).height(Size::fill()))
             .into_element(),
-        None => columns.expanded().into_element(),
+        None => columns
+            .expanded()
+            .padding(Gaps::new(0.0, trailing, 0.0, 0.0))
+            .into_element(),
     }
 }
 
@@ -660,6 +664,7 @@ impl Component for Table {
             true,
             &scroll_style,
             (0.0, 0.0),
+            insets.trailing,
         );
         controller.set_content((
             0.0,
@@ -1430,7 +1435,8 @@ impl Component for Table {
                 available.set_if_modified(event.area.width())
             })
             .child(sideways(
-                Some(narrowest + bars.reserved).filter(|widest| *widest > *available.read()),
+                Some(narrowest + bars.reserved)
+                    .filter(|widest| *widest > *available.read() - insets.trailing),
                 (style.header_height > 0.0).then(|| header.into_element()),
                 rect()
                     .expanded()
@@ -1505,6 +1511,7 @@ impl Component for Table {
                             .children(empty_stripes)
                             .child(body),
                     ),
+                insets.trailing,
             ));
         self.overrides.apply(interaction.inner_focus_ring(table))
     }

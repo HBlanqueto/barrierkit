@@ -390,6 +390,22 @@ divider's `AXValue` on macOS 27.2), and its drag stopped at 419 pt in a 1042 pt
 window with a 213 pt sidebar. Not built: Finder's collapse of a pane dragged
 below about half its minimum.
 
+`.automatically_adjusts_safe_area_insets(true)` is AppKit's
+`NSSplitViewItem.automaticallyAdjustsSafeAreaInsets`, on AppKit's own panes: the
+detail lays out under the inspector and gets its width as the
+`SafeAreaInsets.trailing` of its views. A vertical `ScrollView` keeps its bar
+left of it, a sideways one ends its range and its bar there, a `Table` lays its
+columns out in the clear width (wider ones run under the pane) and a
+`CollectionView` its grid, while a group's row runs on under the pane. A bottom
+`safe_area_bar` stops at it, as Finder's path and status bars. The pane draws
+over the detail and takes the pointer over its rect, on a material that shows
+what lies under it: blurred by `MATERIAL_INSPECTOR_BLUR` (18), saturated by
+`MATERIAL_INSPECTOR_SATURATION` (1.4) and seen through `MATERIAL_INSPECTOR_TINT`
+(grey 42 at 0.64 in Dark), uniform and in the active and the inactive window, as
+Finder's preview pane over the items under it
+([content-under-pane.md](https://github.com/HBlanqueto/fushi/blob/main/docs/finder-behavior/content-under-pane.md)
+§2). Light's tint mirrors the sidebar's and was not measured.
+
 As SwiftUI's, the inspector starts below the bar, and the bar runs over it to
 the window's edge, so the trailing items sit above the inspector. A `Form` in
 it keeps `SPLIT_VIEW.inspector_form_padding` (10) to the column, its cards are

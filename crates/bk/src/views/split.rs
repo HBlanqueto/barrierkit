@@ -102,6 +102,7 @@ pub struct SplitView {
     detail: Element,
     inspector: Option<(Element, bool)>,
     inspector_column: Option<(f32, f32, State<f32>)>,
+    adjusts_safe_area: bool,
     extension: Option<Element>,
     sidebar_visible: bool,
     sidebar_present: bool,
@@ -123,6 +124,7 @@ impl SplitView {
             detail: detail.into_element(),
             inspector: None,
             inspector_column: None,
+            adjusts_safe_area: false,
             extension: None,
             sidebar_visible: true,
             sidebar_present: true,
@@ -159,6 +161,12 @@ impl SplitView {
     /// SwiftUI's `inspectorColumnWidth(min:ideal:max:)` with the ideal kept by the app: dragging the pane's divider writes `width`, between `min` and `max`, and a narrower window narrows the pane first, down to `min`.
     pub fn inspector_column_width(mut self, min: f32, max: f32, width: State<f32>) -> Self {
         self.inspector_column = Some((min, max, width));
+        self
+    }
+
+    /// AppKit's `automaticallyAdjustsSafeAreaInsets`: the detail lays out under the inspector, whose width it gets as its trailing safe-area inset, so content shows blurred through the pane's glass, as Finder's. On AppKit's own panes only.
+    pub fn automatically_adjusts_safe_area_insets(mut self, adjusts: bool) -> Self {
+        self.adjusts_safe_area = adjusts;
         self
     }
 
@@ -253,7 +261,13 @@ impl Component for SplitView {
             }
         };
         let inspector_width = pixel_aligned(inspector_column * inspector_shown);
-        inspector_span.set_if_modified(self.inspector.as_ref().map_or(0.0, |_| inspector_width));
+        let under = self.adjusts_safe_area && native_panes && self.inspector.is_some();
+        let outer = crate::modifiers::use_safe_area_insets();
+        // A detail laid out under the inspector already spans it: its bar runs over the pane without an overhang.
+        inspector_span.set_if_modified(match (&self.inspector, under) {
+            (Some(_), false) => inspector_width,
+            _ => 0.0,
+        });
         let mut content_span = use_state(|| 0.0f32);
         let bar_band = use_state(|| false);
         let hard_top = use_state(|| false);
@@ -393,7 +407,7 @@ impl Component for SplitView {
                 .child(self.sidebar.clone())
         };
 
-        let trail = if native_panes && self.inspector.is_some() {
+        let trail = if native_panes && self.inspector.is_some() && !under {
             inspector_width
         } else {
             0.0
@@ -538,7 +552,17 @@ impl Component for SplitView {
                     .on_sized(move |event: Event<SizedEventData>| {
                         detail_area.set_if_modified(event.area)
                     })
-                    .child(self.detail.clone()),
+                    .child(crate::environment::EnvironmentScope::new(
+                        crate::modifiers::SafeAreaInsets {
+                            trailing: if under {
+                                inspector_width
+                            } else {
+                                outer.trailing
+                            },
+                            ..outer
+                        },
+                        self.detail.clone(),
+                    )),
             )
             .maybe_child(
                 (!native_panes && self.inspector.is_some() && inspector_shown > 0.0).then(|| {
@@ -558,6 +582,11 @@ impl Component for SplitView {
                             .width(Size::px(inspector_width))
                             .height(Size::fill())
                             .overflow(Overflow::Clip)
+                            // Over the detail, above its bars: the pane draws on top and takes the pointer over its rect.
+                            .maybe(under, |pane| {
+                                pane.margin(Gaps::new(0.0, 0.0, 0.0, -inspector_width))
+                                    .layer(crate::scroll::THUMB_LAYER + 1)
+                            })
                             .on_sized(move |event: Event<SizedEventData>| {
                                 inspector_area.set_if_modified(event.area)
                             })
@@ -643,7 +672,17 @@ impl Component for SplitView {
                         false,
                     )
                 }),
-            );
+            )
+            // The detail under the pane shows through its material, below the bar's band; over the content's own layers.
+            .maybe_child((under && inspector_width > 0.0).then(|| {
+                rect()
+                    .position(Position::new_absolute().right(0.0).top(divider_top))
+                    .layer(crate::scroll::THUMB_LAYER)
+                    .child(crate::glass_panel::pane_material(
+                        (inspector_width, height - divider_top),
+                        Position::default(),
+                    ))
+            }));
         self.overrides.apply(root.content(Content::flex()))
     }
 }

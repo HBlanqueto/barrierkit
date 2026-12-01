@@ -322,6 +322,10 @@ MATERIAL_SIDEBAR_BLEED_FAR f32 components.material-sidebar.bleed-far
 MATERIAL_SIDEBAR_BLEED_REACH f32 components.material-sidebar.bleed-reach
 MATERIAL_SIDEBAR_BLEED_SATURATION_LIGHT f32 components.material-sidebar.bleed-saturation-light
 MATERIAL_SIDEBAR_BLEED_SATURATION_DARK f32 components.material-sidebar.bleed-saturation-dark
+MATERIAL_INSPECTOR_BLUR f32 components.material-inspector.blur
+MATERIAL_INSPECTOR_SATURATION f32 components.material-inspector.saturation
+MATERIAL_INSPECTOR_TINT_LIGHT Rgba components.material-inspector.tint-light
+MATERIAL_INSPECTOR_TINT_DARK Rgba components.material-inspector.tint-dark
 SPACES_STRIP_HEIGHT i32 components.spaces-strip.height
 SPACES_STRIP_EXPANDED_HEIGHT i32 components.spaces-strip.expanded-height
 SPACES_STRIP_TINT Rgba components.spaces-strip.tint

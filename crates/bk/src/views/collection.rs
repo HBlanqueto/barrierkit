@@ -966,9 +966,10 @@ impl Component for CollectionView {
         let section_starts: Vec<usize> = self.sections.iter().map(|(start, _)| *start).collect();
         let free = self.free.clone();
         let mut expanded = use_state(HashSet::<usize>::new);
+        // The grid lays out clear of an inspector over its trailing edge; a group's row runs on under it.
         let grid = Grid::new(
             &style,
-            *width.read(),
+            *width.read() - insets.trailing,
             self.items.len(),
             &section_starts,
             free.as_ref().map(|(positions, _)| &positions[..]),

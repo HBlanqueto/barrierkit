@@ -937,6 +937,12 @@
       "bleed-saturation-light": 3.4,
       "bleed-saturation-dark": 2.2
     },
+    "material-inspector": {
+      "blur": 18,
+      "saturation": 1.4,
+      "tint-light": "#edededa3",
+      "tint-dark": "#2a2a2aa3"
+    },
     "spaces-strip": {
       "height": 40,
       "expanded-height": 146,

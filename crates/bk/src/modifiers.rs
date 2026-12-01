@@ -286,11 +286,12 @@ pub enum VerticalEdge {
     Bottom,
 }
 
-/// The heights of the bars floating over the views around (`safe_area_bar`), which scroll views add above and below their content.
+/// The heights of the bars floating over the views around (`safe_area_bar`), which scroll views add above and below their content, and the width of an inspector laid over their trailing edge (`SplitView::automatically_adjusts_safe_area_insets`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SafeAreaInsets {
     pub top: f32,
     pub bottom: f32,
+    pub trailing: f32,
 }
 
 /// SwiftUI's `safeAreaInsets` of a `GeometryProxy`: what the bars of the `safe_area_bar`s around cover of a view; a view that scrolls by itself pads its content by them.
@@ -365,6 +366,10 @@ impl Component for SafeAreaBar {
                 rect()
                     .position(position)
                     .width(Size::fill())
+                    // A bottom bar stops at an inspector over the trailing edge, as Finder's path and status bars at its preview pane.
+                    .maybe(self.edge == VerticalEdge::Bottom, |bar| {
+                        bar.padding(Gaps::new(0.0, outer.trailing, 0.0, 0.0))
+                    })
                     // Freya gives an enter or a press to one node, the highest layer's first; the bar floats over the content, so it takes the pointer there.
                     .layer(crate::scroll::THUMB_LAYER)
                     .on_sized(move |event: Event<SizedEventData>| {
