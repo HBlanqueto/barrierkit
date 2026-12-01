@@ -637,3 +637,12 @@ fn scroll_tick(
 pub fn pop_up(items: Vec<MenuItem>, control: Area, on_activate: impl Into<Callback<String, ()>>) {
     crate::buttons::open_menu_below(items, control, Some(on_activate.into()));
 }
+
+/// As `pop_up`, centred under `control`, as Finder's Share menu under its button.
+pub fn pop_up_centered(
+    items: Vec<MenuItem>,
+    control: Area,
+    on_activate: impl Into<Callback<String, ()>>,
+) {
+    crate::buttons::open_menu_under(items, control, Some(on_activate.into()), true);
+}

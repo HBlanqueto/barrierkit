@@ -2010,6 +2010,10 @@
           "weight": 600,
           "height": 24
         },
+        "summary": {
+          "icon": 40,
+          "height": 56
+        },
         "search": {
           "height": 24,
           "margin-x": 5,

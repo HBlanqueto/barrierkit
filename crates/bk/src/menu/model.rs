@@ -47,8 +47,11 @@ pub enum MenuItem {
         items: Vec<MenuItem>,
         icon: Option<MenuIcon>,
     },
+    /// A section title; with an icon or a detail line it is the summary row that heads a share menu.
     Header {
         label: Cow<'static, str>,
+        icon: Option<MenuIcon>,
+        detail: Option<Cow<'static, str>>,
     },
     Separator,
     Palette {
@@ -88,6 +91,8 @@ impl MenuItem {
     pub fn header(label: impl Into<Cow<'static, str>>) -> Self {
         Self::Header {
             label: label.into(),
+            icon: None,
+            detail: None,
         }
     }
 
@@ -138,8 +143,18 @@ impl MenuItem {
     }
 
     pub fn with_icon(mut self, value: impl Into<Option<MenuIcon>>) -> Self {
-        if let Self::Action { icon, .. } | Self::Submenu { icon, .. } = &mut self {
+        if let Self::Action { icon, .. } | Self::Submenu { icon, .. } | Self::Header { icon, .. } =
+            &mut self
+        {
             *icon = value.into();
+        }
+        self
+    }
+
+    /// A header's second line, as a share menu's «kind · size» under the item's name.
+    pub fn with_detail(mut self, text: impl Into<Cow<'static, str>>) -> Self {
+        if let Self::Header { detail, .. } = &mut self {
+            *detail = Some(text.into());
         }
         self
     }
@@ -184,7 +199,12 @@ impl MenuItem {
     pub(crate) fn height(&self, m: MenuPalette) -> f32 {
         match self {
             MenuItem::Separator => m.separator_height + m.separator_margin_y * 2.0,
-            MenuItem::Header { .. } => m.header_height,
+            MenuItem::Header {
+                icon: None,
+                detail: None,
+                ..
+            } => m.header_height,
+            MenuItem::Header { .. } => m.summary_height,
             _ => m.item_height,
         }
     }

@@ -42,9 +42,23 @@ pub(crate) fn open_menu_below(
     control: Area,
     on_activate: Option<Callback<String, ()>>,
 ) {
+    open_menu_under(items, control, on_activate, false);
+}
+
+/// `items` below `control`, from its leading edge or `centered` under it.
+pub(crate) fn open_menu_under(
+    items: Vec<MenuItem>,
+    control: Area,
+    on_activate: Option<Callback<String, ()>>,
+    centered: bool,
+) {
     open_popover_menu(
         items,
-        PopupAnchor::BottomLeft,
+        if centered {
+            PopupAnchor::Bottom
+        } else {
+            PopupAnchor::BottomLeft
+        },
         crate::platform::anchor_rect(control),
         None,
         move |id| {
@@ -80,6 +94,7 @@ pub struct MenuButton {
     label_style: LabelStyle,
     menu_indicator: Visibility,
     pulls_down: bool,
+    centered: bool,
     disabled: bool,
     items: Vec<MenuItem>,
     alternate: Option<Vec<MenuItem>>,
@@ -96,6 +111,7 @@ impl MenuButton {
             label_style: LabelStyle::IconOnly,
             menu_indicator: Visibility::Automatic,
             pulls_down: true,
+            centered: false,
             disabled: false,
             items,
             alternate: None,
@@ -138,6 +154,12 @@ impl MenuButton {
         self
     }
 
+    /// Opens the menu centred under the button, as Finder's Share, instead of from its leading edge.
+    pub fn centered(mut self, centered: bool) -> Self {
+        self.centered = centered;
+        self
+    }
+
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -168,6 +190,7 @@ impl Component for MenuButton {
         let items = self.items.clone();
         let alternate = self.alternate.clone();
         let on_activate = self.on_activate.clone();
+        let centered = self.centered;
         let icon_only = self.image.is_some() && self.label_style == LabelStyle::IconOnly;
         let indicator = icon_only && self.menu_indicator == Visibility::Visible;
         let radius = style
@@ -214,7 +237,7 @@ impl Component for MenuButton {
                     alternate.as_ref(),
                     crate::platform::modifier_flags(),
                 );
-                open_menu_below(shown, *area.peek(), on_activate.clone());
+                open_menu_under(shown, *area.peek(), on_activate.clone(), centered);
             })
             .map(self.image.filter(|_| icon_only), |button, image| {
                 button.child(item_symbol(

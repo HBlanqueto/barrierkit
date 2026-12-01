@@ -1079,6 +1079,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `buttons::MenuButton::menu_indicator` | method | `.menuIndicator(_:)` | — | — | `Visible` draws the down chevron after an icon-only label, as a toolbar `Menu` | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::alternate_items` | method | — | — | — | The menu a press opens while Option is held, as Finder's Group button opens Sort By | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::disabled` | method | `.disabled(_:)` | `NSButton.isEnabled` | `UIButton.isEnabled` | Draws the button off and opens no menu; it keeps its place in a toolbar's shared glass | [5](05-controls.md#menu-buttons) |
+| `buttons::MenuButton::centered` | method | — | — | — | Opens the menu centred under the button instead of from its leading edge | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::pulls_down` | method | — | `NSPopUpButton.pullsDown` | — | `false` turns the indicator into the up-and-down chevron of a pop-up | [5](05-controls.md#menu-buttons) |
 | `buttons::LabelStyle` | enum | `LabelStyle` (`.iconOnly`, `.titleAndIcon`) | — | — | How a menu button with a symbol shows it | [5](05-controls.md#menu-buttons) |
 | `buttons::ComboButton` | struct | `≈ Menu` | `NSComboButton` | ≈ `UIButton` | Main action plus a chevron that opens a menu | [5](05-controls.md#menu-buttons) |
@@ -1311,6 +1312,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `menu::MenuItem::with_badge` | method | `.badge(_:)` | `NSMenuItem.badge` | — | A badge text at the end of an action | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::MenuIcon::svg` | fn | — | — | — | An icon from SVG text | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::ItemsSource` | type | — | — | — | Closure that returns a menu's items on every render | [7](07-menus-and-popovers.md#helpers) |
+| `menu::pop_up_centered` | fn | — | — | — | Opens a menu centred below a frame, as Finder's Share menu under its button | [7](07-menus-and-popovers.md#helpers) |
+| `menu::MenuItem::with_detail` | method | — | — | — | A header's second line; with an icon the header is a share menu's summary row | [7](07-menus-and-popovers.md#menu-items) |
 | `menu::pop_up` | fn | — | `NSMenu.popUp(positioning:at:in:)` | — | Opens a menu below a frame in the window, as a menu button opens its own | [7](07-menus-and-popovers.md#helpers) |
 | `menu::normalize_separators` | fn | — | — | — | Removes leading, trailing and repeated separators, also in submenus | [7](07-menus-and-popovers.md#helpers) |
 | `menu::MNEMONIC_MARK` | constant | — | `≈ NSMenuItem.mnemonic` | — | U+2063 placed before the letter that Alt underlines | [7](07-menus-and-popovers.md#mnemonics) |

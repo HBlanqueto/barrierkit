@@ -289,7 +289,46 @@ pub(super) fn render_item(
             ));
             row.child(left).child(trailing).into_element()
         }
-        MenuItem::Header { label: header } => rect()
+        MenuItem::Header {
+            label: title,
+            icon,
+            detail,
+        } if icon.is_some() || detail.is_some() => rect()
+            .width(Size::fill())
+            .height(Size::px(m.summary_height))
+            .padding(Gaps::new(0.0, m.item_padding_x, 0.0, m.item_padding_x))
+            .direction(Direction::Horizontal)
+            .cross_align(Alignment::Center)
+            .spacing(m.chevron_gap)
+            .maybe_child(icon.clone().map(|icon| {
+                match icon {
+                    MenuIcon::Image(bytes) => crate::symbol::Image::data(bytes)
+                        .size(m.summary_icon)
+                        .into_element(),
+                    other => icon_slot(other, m.fg, m, m.summary_icon),
+                }
+            }))
+            .child(
+                rect()
+                    .direction(Direction::Vertical)
+                    .child(
+                        label()
+                            .text(title.clone())
+                            .font_size(m.font_size)
+                            .font_weight(m.header_weight)
+                            .color(theme::color(m.fg))
+                            .max_lines(1),
+                    )
+                    .maybe_child(detail.clone().map(|detail| {
+                        label()
+                            .text(detail)
+                            .font_size(m.header_font_size)
+                            .color(theme::color(m.disabled_fg))
+                            .max_lines(1)
+                    })),
+            )
+            .into_element(),
+        MenuItem::Header { label: header, .. } => rect()
             .width(Size::fill())
             .height(Size::px(m.header_height))
             .padding(Gaps::new(0.0, m.item_padding_x, 0.0, m.item_padding_x))

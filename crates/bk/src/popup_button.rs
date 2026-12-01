@@ -353,7 +353,11 @@ pub(crate) fn open_popover_menu(
     let spec = PopupSpec {
         anchor_rect,
         anchor,
-        gravity: PopupGravity::BottomRight,
+        // A menu anchored at a frame's bottom centre hangs centred under it; any other from the frame's corner.
+        gravity: match anchor {
+            PopupAnchor::Bottom => PopupGravity::Bottom,
+            _ => PopupGravity::BottomRight,
+        },
         offset,
         size: (size.0.ceil() as u32, size.1.ceil() as u32),
         constraint_adjustment: PopupConstraintAdjustment {

@@ -66,7 +66,7 @@ variant does nothing.
 |---|---|---|
 | `MenuItem::action(id, label)` | `Action` | A command. Enabled, no check, no icon |
 | `MenuItem::submenu(label, items)` | `Submenu` | A row that opens `items` in a child menu |
-| `MenuItem::header(label)` | `Header` | A section title; not selectable |
+| `MenuItem::header(label)` | `Header` | A section title; not selectable. With `.with_icon(..)` or `.with_detail(text)` it is the summary row that heads a share menu: the picture, the title and a second line |
 | `MenuItem::Separator` | `Separator` | A line between groups |
 | `MenuItem::placeholder(label)` | `Action` | A disabled action with an empty `id`, for rows such as "No Items" |
 | `MenuItem::palette(items)` | `Palette` | The actions in `items`, drawn as one horizontal row of icons, like `NSMenu.PresentationStyle.palette`. ← and → walk it; Enter picks |
@@ -390,6 +390,7 @@ is an `NSPopover` ([`Popover`](#popover)).
 
 | Function | What it does |
 |---|---|
+| `pop_up_centered(items, control, on_activate)` | As `pop_up`, centred under `control`, as Finder's Share menu |
 | `pop_up(items, control, on_activate)` | Opens `items` below `control` (a frame in the window, as a control's `on_sized` gives it) and sends the chosen id, as `NSMenu.popUp(positioning:at:in:)`. Call it from a component or a side effect, not from a menu bar action, which runs outside Freya |
 | `normalize_separators(&mut items)` | Removes leading, trailing and repeated separators, also in submenus |
 | `measure_text(text, size)` | Width in pixels of `text` in the system sans font at `size` |

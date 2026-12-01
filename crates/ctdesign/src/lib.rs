@@ -1825,6 +1825,8 @@ pub struct MenuPalette {
     pub header_font_size: f32,
     pub header_weight: i32,
     pub header_height: f32,
+    pub summary_icon: f32,
+    pub summary_height: f32,
     pub search_height: f32,
     pub search_margin_x: f32,
     pub search_margin_y: f32,
