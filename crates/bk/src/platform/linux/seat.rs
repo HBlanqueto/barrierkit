@@ -45,7 +45,7 @@ use crate::platform::{
     input::store_modifier_flags,
     linux::input::{code, map_key, modifiers, mouse_button},
     runtime::Runtime,
-    surface::physical_point,
+    surface::{SurfaceRole, physical_point},
     window::WindowControls,
 };
 
@@ -342,6 +342,13 @@ impl PointerHandler for Runtime {
                 }
                 PointerEventKind::Leave { .. } => self.pointer_surface = None,
                 _ => {}
+            }
+            // xdg_popup's grab hands the client its own clicks; like AppKit, a click on the window closes its popups.
+            if matches!(event.kind, PointerEventKind::Press { .. })
+                && matches!(self.surfaces[index].role, SurfaceRole::Window(_))
+                && self.dismiss_grabbed_popups_of(index)
+            {
+                continue;
             }
             if self.resize_from_edge(index, event) {
                 continue;

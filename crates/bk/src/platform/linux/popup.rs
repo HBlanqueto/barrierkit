@@ -357,6 +357,21 @@ impl Runtime {
         popup.reposition(&positioner, 0);
         self.surfaces[index].surface.commit();
     }
+    // True when the window had a grabbed popup open, which it then closes; a tab's popups belong to its window.
+    pub(crate) fn dismiss_grabbed_popups_of(&mut self, window: usize) -> bool {
+        let owners: Vec<ObjectId> = self
+            .surfaces
+            .iter()
+            .filter_map(|s| s.popup.as_ref())
+            .filter(|info| info.grabbed && self.surface_index_by_id(&info.owner) == Some(window))
+            .map(|info| info.owner.clone())
+            .collect();
+        for owner in &owners {
+            self.close_popups_of(owner);
+        }
+        !owners.is_empty()
+    }
+
     pub(crate) fn close_popups_of(&mut self, owner: &ObjectId) {
         let owned: Vec<PopupId> = self
             .surfaces

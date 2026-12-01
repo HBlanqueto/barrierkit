@@ -354,6 +354,10 @@ material under the popup; `theme::over_glass`, tooltips and popovers read it.
    geometry (`xdg_surface.set_window_geometry`) and the input region stay the
    popup's own rectangle, so the positioner places it and clicks on the shadow
    go through. A submenu's anchor moves into its parent's geometry.
+5. Closing: the compositor ends a grabbed popup on a click outside the app.
+   A click on the app's own window comes to the app, so the kit closes the
+   window's grabbed popups and the click goes no further, as AppKit's. Escape
+   closes a popover, as it closes a menu.
 
 ### Other popover shapes
 

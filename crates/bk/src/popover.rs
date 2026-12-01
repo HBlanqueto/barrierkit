@@ -124,14 +124,12 @@ impl App for PopoverBody {
                 ))
                 .padding(Gaps::new(*arrow, 0.0, 0.0, 0.0))
             })
-            .maybe(*native, |body| {
-                body.on_global_key_down(move |event: Event<KeyboardEventData>| {
-                    if event.key == Key::Named(NamedKey::Escape)
-                        && let Some(handle) = &handle
-                    {
-                        handle.close();
-                    }
-                })
+            .on_global_key_down(move |event: Event<KeyboardEventData>| {
+                if event.key == Key::Named(NamedKey::Escape)
+                    && let Some(handle) = &handle
+                {
+                    handle.close();
+                }
             })
             .child(content())
     }
