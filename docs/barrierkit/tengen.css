@@ -324,6 +324,18 @@
   --bk-glass-toolgroup-pressed-offset: 0.078;
   --bk-glass-toolgroup-return-glyph-ms: 115;
   --bk-glass-toolgroup-container-spacing: 9;
+  --bk-glass-toolgroup-tone-dark: 0.458 0.1588;
+  --bk-glass-toolgroup-tone-dark-0: 0.458;
+  --bk-glass-toolgroup-tone-dark-1: 0.1588;
+  --bk-glass-toolgroup-outline-dark: 0 -0.1373;
+  --bk-glass-toolgroup-outline-dark-0: 0;
+  --bk-glass-toolgroup-outline-dark-1: -0.1373;
+  --bk-glass-toolgroup-inactive-dark: 0.4375 0.1408;
+  --bk-glass-toolgroup-inactive-dark-0: 0.4375;
+  --bk-glass-toolgroup-inactive-dark-1: 0.1408;
+  --bk-glass-toolgroup-inactive-outline-dark: -0.0588 -0.102;
+  --bk-glass-toolgroup-inactive-outline-dark-0: -0.0588;
+  --bk-glass-toolgroup-inactive-outline-dark-1: -0.102;
   --bk-glass-interaction-hovered-dark: 0.9276 0.0962;
   --bk-glass-interaction-hovered-dark-0: 0.9276;
   --bk-glass-interaction-hovered-dark-1: 0.0962;
@@ -1623,6 +1635,8 @@
   --bk-liquid-glass-shadow-offset: 0 8;
   --bk-liquid-glass-shadow-offset-0: 0;
   --bk-liquid-glass-shadow-offset-1: 8;
+  --bk-liquid-glass-shadow-color-regular: #0000004d;
+  --bk-liquid-glass-shadow-color-clear: #0000001a;
   --bk-liquid-glass-tint-regular-dark-blur: 5 5 5;
   --bk-liquid-glass-tint-regular-dark-blur-0: 5;
   --bk-liquid-glass-tint-regular-dark-blur-1: 5;

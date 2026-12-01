@@ -108,7 +108,7 @@
     "toolbar-palette": {"cell-width": 100, "cell-height": 68, "row-gap": 10, "padding-x": 27, "padding-top": 16, "items-inset": 58, "cell-gap": 4, "sheet-width": 1069, "sheet-height": 500, "space": 32, "flexible-space-width": 40, "in-bar-opacity": 0.6},
     "toolbar-display": {"icon-and-label-height": 66, "label-size": 11, "label-gap": 2, "pill-height": 16, "pill-padding-x": 8},
     "glass": {
-      "toolgroup": {"morph-ms": 205, "morph-bounce": 0.15, "pressed-offset": 0.078, "return-glyph-ms": 115, "container-spacing": 9},
+      "toolgroup": {"morph-ms": 205, "morph-bounce": 0.15, "pressed-offset": 0.078, "return-glyph-ms": 115, "container-spacing": 9, "tone-dark": [0.458, 0.1588], "outline-dark": [0, -0.1373], "inactive-dark": [0.4375, 0.1408], "inactive-outline-dark": [-0.0588, -0.102]},
       "interaction": {"hovered-dark": [0.9276, 0.0962], "hovered-light": [0.9328, -0.0262], "pressed-dark": [0.9676, 0.0466], "pressed-light": [0.9678, -0.0124], "release-settle-ms": 370},
       "search": {"glyph-in-ms": 226, "glyph-in-bounce": 0.09},
       "overflow": {"edge-ms": 209, "edge-bounce": 0.19, "glyph-scale-ms": 244, "glyph-scale-curve": [0.48, 0.13, 0.54, 0.89], "menu-offset": [29, 6]},
@@ -1054,6 +1054,7 @@
       "blur-cap": 28,
       "union": 0.8,
       "shadow-offset": [0, 8],
+      "shadow-color": {"regular": "#0000004d", "clear": "#0000001a"},
       "tint": {
         "regular": {
           "dark": {

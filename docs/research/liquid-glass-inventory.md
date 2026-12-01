@@ -117,6 +117,8 @@ The Back/Forward capsule of a lab Finder window at 1x, Dark, with uniform gray p
 | Window not key | 35.9 + 0.4375 `b`, flat to the edge (56 over 46, 77 over 94; equal to the band at 63.8); no bright rim and no edge brightening; the outline pixel darkens all around, about 15 levels at the top and bottom and 26 at the ends | measured |
 | Lens | Not seen: a uniform band shows no displacement | missing |
 
+Token: `GLASS_TOOLGROUP_TONE_DARK` and `GLASS_TOOLGROUP_INACTIVE_DARK`, `[gain, offset]` on 0 to 1 against the band (key and not key); `GLASS_TOOLGROUP_OUTLINE_DARK` and `GLASS_TOOLGROUP_INACTIVE_OUTLINE_DARK`, the share of 255 added on the pixel outside the glass, at the top and bottom and at the ends. The rim stays the model's, `GlassRim::adapted` to the size.
+
 ## 2. Back/Forward pair
 
 | Property | Value | Status | Source |

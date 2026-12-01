@@ -1,6 +1,9 @@
 use crate::{GlassLens, GlassLook, GlassRim, GlassScale, LIQUID_GLASS_UNION, RIM_BINS};
 
 const RIM_ANGLE_BIN: f32 = 7.5;
+// The rim tables were measured on a 200 px circle; from 1.75 pt outward they hold the shadow.
+const RIM_REFERENCE: f32 = 200.0;
+const RIM_SHADOW_FROM: f32 = 1.75;
 
 fn rule(rule: [f32; 4], shorter: f32) -> f32 {
     (rule[0] * shorter + rule[1]).clamp(rule[2].min(rule[3]), rule[2].max(rule[3]))
@@ -33,6 +36,9 @@ impl GlassLook {
         adapted.blur_opacity[1] = rule(scale.blur_opacity_1, shorter);
         adapted.blur_distance[0] = rule(scale.blur_distance_0, shorter);
         adapted.max_luma = rule(scale.max_luma, shorter);
+        if adapted.blur_opacity[0] == 0.0 {
+            adapted.tone_delta = [0.0; 9];
+        }
         adapted
     }
 
@@ -49,6 +55,23 @@ impl GlassLook {
 }
 
 impl GlassRim {
+    /// The table for a shape whose shorter side is `shorter` points: its shadow weakens by the shadow-opacity rule; clear, whose rule is 0, has none.
+    pub fn adapted(&self, scale: &GlassScale, shorter: f32) -> Self {
+        let reference = rule(scale.shadow_opacity, RIM_REFERENCE);
+        let weight = if reference > 0.0 {
+            rule(scale.shadow_opacity, shorter) / reference
+        } else {
+            0.0
+        };
+        let mut adapted = *self;
+        let shadow = (0..RIM_BINS).filter(|&bin| rim_center(bin) >= RIM_SHADOW_FROM);
+        for bin in shadow {
+            adapted.distance_1[bin] *= weight;
+            adapted.distance_2[bin] *= weight;
+        }
+        adapted
+    }
+
     /// Levels of 255 added to every channel at signed `distance` (negative inside) and the normal's `angle` in degrees.
     pub fn levels(&self, distance: f32, angle: f32) -> f32 {
         let folded = 90.0 - ((angle.rem_euclid(180.0)) - 90.0).abs();
@@ -132,6 +155,27 @@ mod tests {
             assert!((offset - share * 60.0).abs() < 1.5, "u {u}: {offset}");
         }
         assert_eq!(look.lens_offset(&LIQUID_GLASS_LENS, 20.0), 0.0);
+    }
+
+    #[test]
+    fn a_glass_too_small_to_blur_has_no_tone_delta() {
+        let set = LIQUID_GLASS_REGULAR_DARK;
+        assert_eq!(set.active.adapted(&set.scale, 40.0).tone_delta, [0.0; 9]);
+        assert_eq!(
+            set.active.adapted(&set.scale, 160.0).tone_delta,
+            set.active.tone_delta
+        );
+    }
+
+    #[test]
+    fn a_small_rim_keeps_its_edge_and_weakens_its_shadow_and_clear_has_none() {
+        let set = LIQUID_GLASS_REGULAR_DARK;
+        let small = set.rim.adapted(&set.scale, 36.0);
+        assert_eq!(small.levels(0.0, 90.0), set.rim.levels(0.0, 90.0));
+        assert!(small.levels(3.0, 90.0).abs() < set.rim.levels(3.0, 90.0).abs() / 10.0);
+        assert_eq!(set.rim.adapted(&set.scale, 200.0), set.rim);
+        let clear = LIQUID_GLASS_CLEAR_LIGHT;
+        assert_eq!(clear.rim.adapted(&clear.scale, 36.0).levels(3.0, 90.0), 0.0);
     }
 
     #[test]

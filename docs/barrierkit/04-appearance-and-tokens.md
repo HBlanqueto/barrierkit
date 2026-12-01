@@ -1056,8 +1056,11 @@ The compositor draws the glass a window asks for from `LIQUID_GLASS_*`
 | `LIQUID_GLASS_BLUR_CAP` | `f32` | The largest blur sigma, 28 px |
 | `LIQUID_GLASS_UNION` | `f32` | The smooth union's `k` as a share of the spacing, 0.8 |
 | `LIQUID_GLASS_SHADOW_OFFSET` | `[f32; 2]` | The outer shadow's offset, (0, 8) |
+| `LIQUID_GLASS_SHADOW_COLOR_REGULAR`, `_CLEAR` | `Rgba` | The outer shadow's colour, black at 0.3 for regular and 0.1 for clear (`ShadowColorMatrixFillColor`) |
 
-`GlassLook::adapted` applies the size rules to a look, `GlassLook::lens_offset`
+`GlassLook::adapted` applies the size rules to a look and drops the tone delta of a
+shape too small to blur (under 64 pt), `GlassRim::adapted` weakens the shadow part
+of the rim by the shadow-opacity rule, `GlassLook::lens_offset`
 gives the lens's displacement, `GlassRim::levels` the rim and `smooth_union`
 joins two shapes: the CPU reference a shader is checked against.
 

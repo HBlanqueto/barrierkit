@@ -155,6 +155,10 @@ GLASS_TOOLGROUP_MORPH_BOUNCE f32 components.glass.toolgroup.morph-bounce
 GLASS_TOOLGROUP_PRESSED_OFFSET f32 components.glass.toolgroup.pressed-offset
 GLASS_TOOLGROUP_RETURN_GLYPH_MS u32 components.glass.toolgroup.return-glyph-ms
 GLASS_TOOLGROUP_CONTAINER_SPACING f32 components.glass.toolgroup.container-spacing
+GLASS_TOOLGROUP_TONE_DARK [f32;2] components.glass.toolgroup.tone-dark
+GLASS_TOOLGROUP_OUTLINE_DARK [f32;2] components.glass.toolgroup.outline-dark
+GLASS_TOOLGROUP_INACTIVE_DARK [f32;2] components.glass.toolgroup.inactive-dark
+GLASS_TOOLGROUP_INACTIVE_OUTLINE_DARK [f32;2] components.glass.toolgroup.inactive-outline-dark
 GLASS_INTERACTION_HOVERED_DARK [f32;2] components.glass.interaction.hovered-dark
 GLASS_INTERACTION_HOVERED_LIGHT [f32;2] components.glass.interaction.hovered-light
 GLASS_INTERACTION_PRESSED_DARK [f32;2] components.glass.interaction.pressed-dark
@@ -476,6 +480,8 @@ LIQUID_GLASS_LENS GlassLens components.liquid-glass.lens
 LIQUID_GLASS_BLUR_CAP f32 components.liquid-glass.blur-cap
 LIQUID_GLASS_UNION f32 components.liquid-glass.union
 LIQUID_GLASS_SHADOW_OFFSET [f32;2] components.liquid-glass.shadow-offset
+LIQUID_GLASS_SHADOW_COLOR_REGULAR Rgba components.liquid-glass.shadow-color.regular
+LIQUID_GLASS_SHADOW_COLOR_CLEAR Rgba components.liquid-glass.shadow-color.clear
 LIQUID_GLASS_TINT_REGULAR_LIGHT GlassTint components.liquid-glass.tint.regular.light
 LIQUID_GLASS_TINT_REGULAR_DARK GlassTint components.liquid-glass.tint.regular.dark
 LIQUID_GLASS_TINT_CLEAR_LIGHT GlassTint components.liquid-glass.tint.clear.light
