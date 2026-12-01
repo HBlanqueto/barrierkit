@@ -770,6 +770,10 @@ the last of them. ⌘-click toggles a row and ⇧-click chooses the range from t
 path's last node, both in that column only; a press elsewhere chooses one node.
 ⇧↑ and ⇧↓ add the next row and ⌘A takes the whole column. Several rows open no
 further column, and the columns before them keep one chosen path.
+`.draggable(|paths| ..)` drags the chosen nodes, every chosen row when several
+are, and `.drop_destination(accepts, |(files, path)| ..)` takes dropped files
+with the row they fell on when `accepts` takes it, else with the path of the
+column they fell in, once the drag ends, as `CollectionView` and `Table`.
 `.rename_action(|path| ..)` is SwiftUI's `renameAction`: Return with one node
 chosen, and a second press on the chosen node's name once the double-click
 pause (`TITLEBAR_DOUBLE_CLICK`) passes with no other press, as Finder's

@@ -1,9 +1,11 @@
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
 
-use ctdesign::{DISCLOSURE, Rgba, TABLE, TAG_DOTS};
+use ctdesign::{DISCLOSURE, DRAG, Rgba, TABLE, TAG_DOTS};
 use freya_core::prelude::*;
 use ragnarok::CursorPoint;
 use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
@@ -11,6 +13,7 @@ use torin::prelude::{Alignment, Area, Direction, Gaps, Size};
 use crate::adornments::TagDots;
 use crate::animation::use_animated;
 use crate::context_menu::open_context_menu;
+use crate::drag::{DragPayload, StartDrag};
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
@@ -473,6 +476,8 @@ pub struct Browser {
     editing: Option<(Vec<usize>, FieldEditor)>,
     rename_action: Option<Callback<Vec<usize>, ()>>,
     primary_action: Option<Callback<Vec<usize>, ()>>,
+    draggable: Option<Callback<Vec<Vec<usize>>, DragPayload>>,
+    drop_destination: Option<BrowserDrop>,
     context_menu: Option<ContextMenu>,
     default_focus: bool,
     fits_names: bool,
@@ -492,6 +497,8 @@ impl Browser {
             editing: None,
             rename_action: None,
             primary_action: None,
+            draggable: None,
+            drop_destination: None,
             context_menu: None,
             default_focus: false,
             fits_names: false,
@@ -501,6 +508,23 @@ impl Browser {
     }
 
     /// Each column takes its longest name's width, within `DISCLOSURE.fitted_column_width`, as Finder's «Resize columns to fit filenames»; a dragged divider still wins.
+    /// Drags the chosen nodes' paths (every chosen row when several are) as `payload` gives them, as CollectionView.
+    pub fn draggable(mut self, payload: impl Fn(Vec<Vec<usize>>) -> DragPayload + 'static) -> Self {
+        self.draggable = Some(Callback::new(payload));
+        self
+    }
+
+    /// Takes dropped files: `action` gets them with the row they fell on when `accepts` takes its path, else with
+    /// the path of the column they fell in, once the drag ends.
+    pub fn drop_destination(
+        mut self,
+        accepts: impl Fn(Vec<usize>) -> bool + 'static,
+        action: impl Into<Callback<(Vec<PathBuf>, Vec<usize>), ()>>,
+    ) -> Self {
+        self.drop_destination = Some((Callback::new(accepts), action.into()));
+        self
+    }
+
     pub fn sizes_columns_to_fit(mut self, fits: bool) -> Self {
         self.fits_names = fits;
         self
@@ -637,6 +661,7 @@ impl Component for Browser {
                 .collect(),
             false => vec![current.clone()],
         };
+        let together = previewed.clone();
         let preview = self
             .preview
             .as_ref()
@@ -671,6 +696,11 @@ impl Component for Browser {
         // The name flags its press before the row's handler reads it.
         let name_hit = Rc::new(std::cell::Cell::new(false));
         let renames = self.rename_action.clone();
+        let mut drag_start = use_state(|| None::<(CursorPoint, Vec<Vec<usize>>)>);
+        // Each dropped file comes as its own event: the target and the files gather here until the hover ends.
+        let dropped =
+            use_hook(|| Rc::new(RefCell::new((None::<Vec<usize>>, Vec::<PathBuf>::new()))));
+        let (drags, drops) = (self.draggable.is_some(), self.drop_destination.clone());
         let views = columns.into_iter().map(|(prefix, nodes)| {
             let depth = prefix.len();
             let [narrowest, widest] = DISCLOSURE.fitted_column_width;
@@ -694,6 +724,7 @@ impl Component for Browser {
             let rows = nodes.iter().enumerate().map(|(index, node)| {
                 let mut target = prefix.clone();
                 target.push(index);
+                let row_path = target.clone();
                 let among = several && prefix == last_column && chosen_rows.contains(&index);
                 let chosen = among
                     || current.get(prefix.len()) == Some(&index) && current.starts_with(&prefix);
@@ -790,10 +821,17 @@ impl Component for Browser {
                 })
                 .on_mouse_down({
                     let (primary, target) = (primary.clone(), target.clone());
+                    let dragged = match among {
+                        true => together.clone(),
+                        false => vec![target.clone()],
+                    };
                     let (hit, renames) = (name_hit.clone(), renames.clone());
                     let sole = target == current && !several;
                     move |event: Event<MouseEventData>| {
                         let double = EventsCombos::<()>::pressed(event.global_location).is_double();
+                        if drags && event.button == Some(MouseButton::Left) && !double {
+                            drag_start.set(Some((event.global_location, dragged.clone())));
+                        }
                         if event.button == Some(MouseButton::Left)
                             && double
                             && let Some(primary) = &primary
@@ -829,6 +867,17 @@ impl Component for Browser {
                         }
                     }
                 })
+                .map(drops.clone(), |row, (accepts, _)| {
+                    let (column, dropped) = (prefix.clone(), dropped.clone());
+                    row.on_file_drop(move |event: Event<FileEventData>| {
+                        let mut dropped = dropped.borrow_mut();
+                        dropped.0 = Some(match accepts.call(row_path.clone()) {
+                            true => row_path.clone(),
+                            false => column.clone(),
+                        });
+                        gather(&mut dropped.1, &event.file_paths);
+                    })
+                })
                 .into_element();
                 match chosen {
                     true => element.id(index.to_string()).into_element(),
@@ -855,6 +904,14 @@ impl Component for Browser {
                     if let PressEventData::Mouse(mouse) = event.data() {
                         open_menu(&menu, (column_path.clone(), None), mouse.global_location);
                     }
+                })
+                .map(drops.clone(), |column_view, _| {
+                    let (column, dropped) = (prefix.clone(), dropped.clone());
+                    column_view.on_file_drop(move |event: Event<FileEventData>| {
+                        let mut dropped = dropped.borrow_mut();
+                        dropped.0.get_or_insert_with(|| column.clone());
+                        gather(&mut dropped.1, &event.file_paths);
+                    })
                 })
                 .child(column)
                 .child(
@@ -892,11 +949,22 @@ impl Component for Browser {
             self.primary_action.clone(),
             use_state(|| (String::new(), Instant::now())),
         );
+        let (payload, kit) = (self.draggable.clone(), crate::platform::KitSender::get());
+        let (drop_end, ended) = (self.drop_destination.clone(), dropped.clone());
         let root = interaction
             .attach(rect(), true)
             .a11y_role(AccessibilityRole::Group)
             .a11y_alt(&*self.label)
             .on_global_pointer_move(move |event: Event<PointerEventData>| {
+                let pressed = drag_start.peek().clone();
+                if let Some((start, chosen)) = pressed
+                    && (event.global_location() - start).length() as f32 > DRAG.threshold
+                {
+                    drag_start.set(None);
+                    if let Some(payload) = &payload {
+                        kit.send(StartDrag(payload.call(chosen), None));
+                    }
+                }
                 if let Some((depth, from, width)) = *resizing.peek() {
                     let dragged = width + event.global_location().x as f32 - from;
                     widths
@@ -904,7 +972,19 @@ impl Component for Browser {
                         .insert(depth, dragged.max(DISCLOSURE.min_column_width));
                 }
             })
-            .on_global_pointer_up(move |_| resizing.set_if_modified(None))
+            .on_global_pointer_up(move |_| {
+                resizing.set_if_modified(None);
+                drag_start.set_if_modified(None);
+            })
+            // The hover's end after the drop events closes the drop, as on Linux it follows at once.
+            .map(drop_end, |root, (_, action)| {
+                root.on_global_file_hover_cancelled(move |_| {
+                    let (target, paths) = std::mem::take(&mut *ended.borrow_mut());
+                    if let Some(target) = target.filter(|_| !paths.is_empty()) {
+                        action.call((paths, target));
+                    }
+                })
+            })
             .on_key_down(move |event: Event<KeyboardEventData>| {
                 let current = path.peek().clone();
                 let command = event
@@ -1093,6 +1173,20 @@ fn open_menu(menu: &Option<ContextMenu>, target: (Vec<usize>, Option<usize>), at
 /// node's first child, ← back to its column's parent; the first node when nothing is chosen.
 /// The path and the rows a press on `target` leaves, as NSBrowser's: ⌘ toggles a row and ⇧ extends a range
 /// in the column of the path's last node; any other press chooses `target` alone.
+type BrowserDrop = (
+    Callback<Vec<usize>, bool>,
+    Callback<(Vec<PathBuf>, Vec<usize>), ()>,
+);
+
+// A drop's files come once per element they bubble through; each is kept once.
+fn gather(kept: &mut Vec<PathBuf>, paths: &[PathBuf]) {
+    for path in paths {
+        if !kept.contains(path) {
+            kept.push(path.clone());
+        }
+    }
+}
+
 pub(crate) fn pressed(
     path: &[usize],
     rows: &[usize],
@@ -1310,6 +1404,52 @@ mod tests {
                     .on_selection_frame(|frame| FRAME.set(frame)),
             )
             .safe_area_bar(VerticalEdge::Bottom, rect().height(Size::px(BAR)))
+    }
+
+    thread_local! {
+        static DROPS: std::cell::RefCell<Vec<(Vec<PathBuf>, Vec<usize>)>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    fn dropping_browser() -> impl IntoElement {
+        let nodes = vec![
+            TreeNode::new("folder").child(TreeNode::new("inside")),
+            TreeNode::new("file"),
+        ];
+        Browser::new("x", nodes).drop_destination(
+            |path: Vec<usize>| path == [0],
+            |dropped: (Vec<PathBuf>, Vec<usize>)| {
+                DROPS.with(|drops| drops.borrow_mut().push(dropped))
+            },
+        )
+    }
+
+    fn drop_at(window: &mut freya_testing::TestingRunner, y: f64, path: &str) {
+        use freya_core::integration::{FileEventName, PlatformEvent};
+        for (name, files) in [
+            (FileEventName::FileDrop, vec![PathBuf::from(path)]),
+            (FileEventName::FileHoverCancelled, vec![]),
+        ] {
+            window.send_event(PlatformEvent::File {
+                name,
+                cursor: CursorPoint::new(30.0, y),
+                file_paths: files,
+            });
+            window.sync_and_update();
+        }
+    }
+
+    #[test]
+    fn a_drop_reaches_the_folder_row_it_falls_on_or_else_its_column() {
+        let size = torin::prelude::Size2D::new(600.0, 300.0);
+        let (mut window, _) =
+            freya_testing::TestingRunner::new(dropping_browser, size, |_| {}, 1.0);
+        window.sync_and_update();
+        drop_at(&mut window, 250.0, "/tmp/below.txt");
+        drop_at(&mut window, 10.0, "/tmp/on.txt");
+        let drops = DROPS.with(|drops| drops.borrow().clone());
+        assert_eq!(drops[0], (vec![PathBuf::from("/tmp/below.txt")], vec![]));
+        assert_eq!(drops[1], (vec![PathBuf::from("/tmp/on.txt")], vec![0]));
     }
 
     #[test]
