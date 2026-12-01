@@ -29,8 +29,8 @@ use crate::styles::{
 };
 use crate::symbol::{Image, Symbol, stroked_symbol, symbol};
 use crate::views::collection::{
-    DropDestination, FieldEditor, autoscroll, rename_after_pause, rename_press, scroll_by_key,
-    select, tab_select, type_select, type_select_prefix,
+    DropDestination, FieldEditor, RestingScroll, autoscroll, rename_after_pause, rename_press,
+    scroll_by_key, select, tab_select, type_select, type_select_prefix,
 };
 use crate::views::split::InitialFocus;
 use ragnarok::CursorPoint;
@@ -1756,14 +1756,27 @@ impl Component for Table {
                     .map(destination, |body, (_, action)| {
                         let (over, dropping, left) = (hovered.clone(), dropped.clone(), dropped);
                         let springs = hovers.clone();
+                        let resting = RestingScroll::default();
+                        let resting_end = resting.clone();
+                        let drag_y = Rc::new(Cell::new(0.0f32));
                         body.on_global_file_hover(move |event: Event<FileEventData>| {
-                            // As CollectionView: a drag near the top or bottom edge scrolls the rows.
+                            // As CollectionView: a drag near the top or bottom edge scrolls the rows, and keeps
+                            // scrolling while it rests there.
                             let y = event.cursor.y as f32 - body_frame.peek().1;
+                            drag_y.set(y);
                             let step =
                                 autoscroll(y, (0.0, *body_height.peek()), DRAG.autoscroll_edge);
                             if step != 0.0 {
                                 controller.scroll_by_y(step);
                             }
+                            let resting_y = drag_y.clone();
+                            resting.hovered(timers, move || {
+                                let shown = (0.0, *body_height.peek());
+                                let step = autoscroll(resting_y.get(), shown, DRAG.autoscroll_edge);
+                                if step != 0.0 {
+                                    controller.scroll_by_y(step);
+                                }
+                            });
                             let target = over(event.cursor);
                             if target == *drop_target.peek() {
                                 return;
@@ -1791,6 +1804,7 @@ impl Component for Table {
                         })
                         // Each dropped file comes as its own event; the hover's end after them closes the drop.
                         .on_global_file_hover_cancelled(move |_| {
+                            resting_end.stop();
                             springs.set(springs.get() + 1);
                             if drop_target.peek().is_some() {
                                 drop_target.set(None);

@@ -412,6 +412,37 @@ pub(crate) fn rename_after_pause(
     });
 }
 
+/// A drag's autoscroll while it rests at an edge: AppKit repeats the hover there, Wayland sends one per motion, so a
+/// repeat runs `scroll` whenever no hover came within a tick.
+#[derive(Clone, Default)]
+pub(crate) struct RestingScroll {
+    timer: Rc<RefCell<Option<Timer>>>,
+    last: Rc<Cell<Option<Instant>>>,
+}
+
+impl RestingScroll {
+    pub(crate) fn hovered(&self, timers: OwnedTimers, scroll: impl Fn() + 'static) {
+        self.last.set(Some(Instant::now()));
+        if self.timer.borrow().is_some() {
+            return;
+        }
+        let tick = Duration::from_millis(DRAG.autoscroll_tick_ms as u64);
+        let last = self.last.clone();
+        *self.timer.borrow_mut() = Some(timers.every(tick, move || {
+            if last.get().is_some_and(|at| at.elapsed() > tick) {
+                scroll();
+            }
+        }));
+    }
+
+    pub(crate) fn stop(&self) {
+        if let Some(timer) = self.timer.borrow_mut().take() {
+            timer.invalidate();
+        }
+        self.last.set(None);
+    }
+}
+
 pub fn type_select_prefix(typed: &mut (String, Instant), letters: &str) -> Option<String> {
     if typed.1.elapsed() > Duration::from_millis(COLLECTION.type_select_ms as u64) {
         typed.0.clear();
@@ -1544,15 +1575,26 @@ impl Component for CollectionView {
                 let (landed, free_drop, drop_grid) =
                     (in_flight.clone(), free.clone(), grid.clone());
                 let (springs, sprung) = (hovers.clone(), in_flight.clone());
+                let resting = RestingScroll::default();
+                let resting_end = resting.clone();
+                let drag_y = Rc::new(Cell::new(0.0f32));
                 root.on_global_file_hover(move |event: Event<FileEventData>| {
-                    // AppKit repeats the hover while the pointer rests, so each one steps the scroll.
-                    // shortcut: Linux sends hovers on motion only; add a timer if a resting drag must scroll there.
+                    // Each hover steps the scroll near an edge, and a resting drag keeps it going.
                     let shown = (insets.top, *viewport.peek() - insets.bottom);
                     let y = event.cursor.y as f32 - origin.peek().1;
+                    drag_y.set(y);
                     let step = autoscroll(y, shown, DRAG.autoscroll_edge);
                     if step != 0.0 {
                         controller.scroll_by_y(step);
                     }
+                    let resting_y = drag_y.clone();
+                    resting.hovered(timers, move || {
+                        let shown = (insets.top, *viewport.peek() - insets.bottom);
+                        let step = autoscroll(resting_y.get(), shown, DRAG.autoscroll_edge);
+                        if step != 0.0 {
+                            controller.scroll_by_y(step);
+                        }
+                    });
                     let target = over(event.cursor);
                     if target == *drop_target.peek() {
                         return;
@@ -1583,6 +1625,7 @@ impl Component for CollectionView {
                 })
                 // Each dropped file comes as its own event; the hover's end after them closes the drop.
                 .on_global_file_hover_cancelled(move |_| {
+                    resting_end.stop();
                     springs.set(springs.get() + 1);
                     if drop_target.peek().is_some() {
                         drop_target.set(None);
@@ -2147,5 +2190,47 @@ mod tests {
         assert_eq!(last.size, first.size);
         assert_eq!(last.min_y(), first.min_y());
         assert_eq!(last.min_x() - first.min_x(), 2.0 * style.tile_width);
+    }
+
+    #[test]
+    fn a_resting_drag_keeps_scrolling_until_its_hover_ends() {
+        thread_local! {
+            static OWNED: Cell<Option<OwnedTimers>> = const { Cell::new(None) };
+        }
+        fn owner() -> impl IntoElement {
+            OWNED.set(Some(use_owned_timers()));
+            rect()
+        }
+        let (timers, queue) = crate::platform::Timers::for_tests();
+        let (mut runner, _) = freya_testing::TestingRunner::new(
+            owner,
+            torin::prelude::Size2D::new(100.0, 100.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+            },
+            1.0,
+        );
+        runner.sync_and_update();
+        let (resting, steps) = (RestingScroll::default(), Rc::new(Cell::new(0)));
+        let owned = OWNED.get().expect("the owner's timers");
+        let counted = steps.clone();
+        runner.run_in(|| resting.hovered(owned, move || counted.set(counted.get() + 1)));
+        let tick = |runner: &mut freya_testing::TestingRunner| {
+            let due: Vec<_> = queue.borrow_mut().drain(..).collect();
+            for (_, callback) in due {
+                runner.run_in(|| callback());
+            }
+        };
+        // A hover came just now: the repeat leaves the scroll to the hovers.
+        tick(&mut runner);
+        assert_eq!(steps.get(), 0);
+        std::thread::sleep(Duration::from_millis(DRAG.autoscroll_tick_ms as u64 + 10));
+        tick(&mut runner);
+        assert_eq!(steps.get(), 1);
+        resting.stop();
+        std::thread::sleep(Duration::from_millis(DRAG.autoscroll_tick_ms as u64 + 10));
+        tick(&mut runner);
+        tick(&mut runner);
+        assert_eq!(steps.get(), 1);
     }
 }

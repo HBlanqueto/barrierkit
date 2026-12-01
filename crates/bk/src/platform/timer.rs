@@ -92,6 +92,28 @@ pub struct Timers {
 }
 
 impl Timers {
+    /// Timers whose queue a test runs by hand.
+    #[cfg(test)]
+    pub(crate) fn for_tests() -> (Self, TimerQueue) {
+        let (ping, source) =
+            super::calloop::ping::make_ping().expect("a ping for the test's timers");
+        // The test runs the queue itself, so nothing reads the ping; its source must outlive the test's writes.
+        std::mem::forget(source);
+        let queue = TimerQueue::default();
+        let wake = Wake {
+            ping: ping.clone(),
+            callbacks: WakeQueue::default(),
+        };
+        (
+            Self {
+                queue: queue.clone(),
+                ping,
+                wake,
+            },
+            queue,
+        )
+    }
+
     pub fn get() -> Self {
         freya_core::prelude::consume_root_context()
     }
@@ -246,16 +268,7 @@ mod tests {
             SHOWN.set(Some(shown));
             rect().maybe_child(shown.read().then_some(Owner))
         }
-        let (ping, _source) = make_ping().unwrap();
-        let queue = TimerQueue::default();
-        let timers = Timers {
-            queue: queue.clone(),
-            ping: ping.clone(),
-            wake: Wake {
-                ping,
-                callbacks: WakeQueue::default(),
-            },
-        };
+        let (timers, queue) = Timers::for_tests();
         let (mut runner, _) = freya_testing::TestingRunner::new(
             window,
             torin::prelude::Size2D::new(100.0, 100.0),
