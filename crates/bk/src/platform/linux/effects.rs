@@ -12,7 +12,7 @@ use crate::platform::{
 pub(crate) use limitless::client::effects::limitless_effects_v1::{
     limitless_effects_v1::LimitlessEffectsV1,
     limitless_glass_container_v1::LimitlessGlassContainerV1,
-    limitless_glass_effect_v1::{LimitlessGlassEffectV1, Style as GlassStyle},
+    limitless_glass_effect_v1::{LimitlessGlassEffectV1, Place, Style as GlassStyle},
     limitless_scroll_edge_effect_v1::LimitlessScrollEdgeEffectV1,
     limitless_visual_effect_v1::{BlendingMode, LimitlessVisualEffectV1, Material},
 };
@@ -50,7 +50,7 @@ pub(crate) struct Effects {
 impl Effects {
     pub(crate) fn bind(globals: &GlobalList, queue: &QueueHandle<Runtime>) -> Option<Self> {
         let manager = globals
-            .bind::<LimitlessEffectsV1, _, _>(queue, 1..=1, ())
+            .bind::<LimitlessEffectsV1, _, _>(queue, 1..=2, ())
             .ok()?;
         Some(Self {
             manager,
@@ -69,13 +69,13 @@ enum Kind {
 }
 
 struct Backdrop {
-    key: (WireMaterial, u32),
+    key: (WireMaterial, u32, bool),
     kind: Kind,
 }
 
 impl Backdrop {
-    fn open(effects: &Effects, surface: &WlSurface, key: (WireMaterial, u32)) -> Self {
-        let (material, spacing) = key;
+    fn open(effects: &Effects, surface: &WlSurface, key: (WireMaterial, u32, bool)) -> Self {
+        let (material, spacing, toolbar) = key;
         let glass = match material {
             WireMaterial::GlassRegular => Some(GlassStyle::Regular),
             WireMaterial::GlassClear => Some(GlassStyle::Clear),
@@ -87,6 +87,9 @@ impl Backdrop {
                     .manager
                     .create_glass_effect(surface, &effects.queue, ());
                 glass.set_style(style);
+                if toolbar && glass.version() >= 2 {
+                    glass.set_place(Place::ToolbarGroup);
+                }
                 let container = (spacing > 0).then(|| {
                     let container = effects.manager.create_glass_container(&effects.queue, ());
                     container.set_spacing(spacing);
@@ -160,7 +163,11 @@ impl Applied {
             material,
             WireMaterial::GlassRegular | WireMaterial::GlassClear
         );
-        let key = (material, if glass { new.glass_spacing } else { 0 });
+        let key = (
+            material,
+            if glass { new.glass_spacing } else { 0 },
+            glass && new.backdrop.toolbar,
+        );
         if self.backdrop.as_ref().is_none_or(|open| open.key != key) {
             if let Some(open) = self.backdrop.take() {
                 open.destroy();

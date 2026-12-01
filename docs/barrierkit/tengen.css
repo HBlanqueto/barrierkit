@@ -336,6 +336,11 @@
   --bk-glass-toolgroup-inactive-outline-dark: -0.0588 -0.102;
   --bk-glass-toolgroup-inactive-outline-dark-0: -0.0588;
   --bk-glass-toolgroup-inactive-outline-dark-1: -0.102;
+  --bk-glass-toolgroup-rim-dark: 0.165 0.043 0.024;
+  --bk-glass-toolgroup-rim-dark-0: 0.165;
+  --bk-glass-toolgroup-rim-dark-1: 0.043;
+  --bk-glass-toolgroup-rim-dark-2: 0.024;
+  --bk-glass-toolgroup-rim-angle-power: 5;
   --bk-glass-interaction-hovered-dark: 0.9276 0.0962;
   --bk-glass-interaction-hovered-dark-0: 0.9276;
   --bk-glass-interaction-hovered-dark-1: 0.0962;

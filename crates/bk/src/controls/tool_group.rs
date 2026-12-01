@@ -157,7 +157,10 @@ impl Component for ToolGroup {
                         .top_left(),
                     glass_size,
                     (HAIRLINE, HAIRLINE),
-                    crate::platform::backdrop::GlassLook::default(),
+                    crate::platform::backdrop::GlassLook {
+                        toolbar: true,
+                        ..Default::default()
+                    },
                 ))
                 .child(root);
             return self.overrides.apply(dimmed(glass, style.opacity));

@@ -53,6 +53,7 @@ pub(crate) enum Effect {
         spacing: u32,
         tint: Option<Rgba>,
         rim: Option<Rgba>,
+        toolbar: bool,
     },
     // The platform's own pane glass lies under the container, so the content beside it shows through the glass.
     Pane,
@@ -68,6 +69,8 @@ pub(crate) struct GlassLook {
     pub(crate) clear: bool,
     pub(crate) spacing: f32,
     pub(crate) tint: Option<Rgba>,
+    // A capsule of the window's toolbar, which the compositor draws in Finder's toolbar look.
+    pub(crate) toolbar: bool,
 }
 
 #[derive(PartialEq)]
@@ -171,6 +174,7 @@ impl Declared {
                 tint: look.tint,
                 rim: (!crate::platform::SYSTEM_GLASS_RIM)
                     .then(|| crate::theme::resolved().toolgroup.palette.rim),
+                toolbar: look.toolbar,
             },
             layout: crate::glass::layout(
                 Size::px(width),
@@ -196,6 +200,7 @@ impl Declared {
                 spacing: 0,
                 tint: None,
                 rim: None,
+                toolbar: false,
             },
             layout: crate::glass::layout(
                 Size::px(width),
@@ -367,6 +372,7 @@ pub(crate) struct Backdrop {
     pub(crate) material: Option<WireMaterial>,
     pub(crate) radius: u32,
     pub(crate) rects: Rects,
+    pub(crate) toolbar: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -426,6 +432,7 @@ impl Requests {
                     radius,
                     clear,
                     spacing,
+                    toolbar,
                     ..
                 } => {
                     let material = if clear {
@@ -433,7 +440,10 @@ impl Requests {
                     } else {
                         WireMaterial::GlassRegular
                     };
-                    if requests.add_backdrop(material, radius, area, (x, y), scale) {
+                    let first = requests.backdrop.material.is_none();
+                    let same_place = first || requests.backdrop.toolbar == toolbar;
+                    if same_place && requests.add_backdrop(material, radius, area, (x, y), scale) {
+                        requests.backdrop.toolbar = toolbar;
                         requests.glass_spacing = requests.glass_spacing.max(spacing);
                     }
                 }

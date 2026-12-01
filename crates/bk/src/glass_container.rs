@@ -40,6 +40,7 @@ impl Glass {
             clear: self.clear,
             spacing: 0.0,
             tint: self.tint,
+            toolbar: false,
         }
     }
 }
@@ -137,6 +138,7 @@ impl Component for GlassContainer {
             clear: style.clear,
             spacing: self.spacing,
             tint: None,
+            toolbar: false,
         };
         let backdrop: Vec<Element> = measured
             .read()

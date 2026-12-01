@@ -13,7 +13,7 @@
     The compositor serves it only to BarrierKit clients.
   </description>
 
-  <interface name="limitless_effects_v1" version="1">
+  <interface name="limitless_effects_v1" version="2">
     <request name="destroy" type="destructor"/>
 
     <request name="create_visual_effect">
@@ -50,7 +50,7 @@
     </request>
   </interface>
 
-  <interface name="limitless_visual_effect_v1" version="1">
+  <interface name="limitless_visual_effect_v1" version="2">
     <enum name="blending_mode">
       <description summary="as NSVisualEffectView.BlendingMode"/>
       <entry name="behind_window" value="0" summary="the wallpaper and the windows below the toplevel"/>
@@ -93,7 +93,7 @@
     </request>
   </interface>
 
-  <interface name="limitless_glass_effect_v1" version="1">
+  <interface name="limitless_glass_effect_v1" version="2">
     <enum name="style">
       <entry name="regular" value="0" summary="NSGlassEffectView.Style.regular"/>
       <entry name="clear" value="1" summary="NSGlassEffectView.Style.clear"/>
@@ -112,9 +112,36 @@
       <description summary="the container this glass merges in; null leaves it"/>
       <arg name="container" type="object" interface="limitless_glass_container_v1" allow-null="true"/>
     </request>
+
+    <enum name="place" since="2">
+      <entry name="generic" value="0" summary="any glass: the GlassSet's looks, adapted to its size"/>
+      <entry name="toolbar_group" value="1" summary="a capsule of the window's toolbar (NSToolbarPlatterView): Finder's measured toolbar look"/>
+    </enum>
+    <request name="set_place" since="2">
+      <description summary="where the glass sits">
+        Tells the compositor which measured place this glass is, so it draws
+        that place's look in place of the generic one. Pending state, applied
+        on wl_surface.commit as set_style and set_shape are: send it before
+        the effect's first commit. A glass is generic until this is sent.
+
+        A toolbar_group glass in Dark: its face is ctdesign's
+        GLASS_TOOLGROUP_TONE_DARK in a key window and _INACTIVE_DARK in one
+        that is not, out = gain * c + offset per channel on what the glass
+        captures under it (0 to 1), in place of the generic face: no
+        saturation and no luma cap. A key window keeps the generic lens; one
+        that is not has no lens and no rim. Inside the edge, a key window's
+        rim is GLASS_TOOLGROUP_RIM_DARK on the first rows at the top and
+        bottom, weighted by sin(angle)^GLASS_TOOLGROUP_RIM_ANGLE_POWER (angle
+        from the side), in place of the generic table. On the first point
+        outside, GLASS_TOOLGROUP_OUTLINE_DARK (key) or _INACTIVE_OUTLINE_DARK
+        replaces the table's outside part: [top and bottom, ends],
+        interpolated by the edge's angle.
+      </description>
+      <arg name="place" type="uint" enum="place"/>
+    </request>
   </interface>
 
-  <interface name="limitless_glass_container_v1" version="1">
+  <interface name="limitless_glass_container_v1" version="2">
     <request name="destroy" type="destructor"/>
     <request name="set_spacing">
       <description summary="GlassEffectContainer spacing in logical pixels"/>
@@ -122,7 +149,7 @@
     </request>
   </interface>
 
-  <interface name="limitless_scroll_edge_effect_v1" version="1">
+  <interface name="limitless_scroll_edge_effect_v1" version="2">
     <enum name="edge">
       <description summary="as SwiftUI's Edge, with physical sides"/>
       <entry name="top" value="0"/>

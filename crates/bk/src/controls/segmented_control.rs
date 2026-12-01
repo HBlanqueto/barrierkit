@@ -136,7 +136,10 @@ impl Component for SegmentedControl {
                     height / 2.0,
                     (natural_width, height),
                     (0.0, 0.0),
-                    crate::platform::backdrop::GlassLook::default(),
+                    crate::platform::backdrop::GlassLook {
+                        toolbar: true,
+                        ..Default::default()
+                    },
                 ))
                 .child(root)
         } else {

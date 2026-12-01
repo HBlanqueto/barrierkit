@@ -800,7 +800,10 @@ impl Component for ToolbarSearch {
                     circle / 2.0 - rim,
                     (shown - 2.0 * rim, circle - 2.0 * rim),
                     (rim, rim),
-                    crate::platform::backdrop::GlassLook::default(),
+                    crate::platform::backdrop::GlassLook {
+                        toolbar: true,
+                        ..Default::default()
+                    },
                 )
             }))
             .child(
@@ -1002,7 +1005,10 @@ impl Component for ToolbarPill {
                     height / 2.0,
                     (width, height),
                     (0.0, 0.0),
-                    crate::platform::backdrop::GlassLook::default(),
+                    crate::platform::backdrop::GlassLook {
+                        toolbar: true,
+                        ..Default::default()
+                    },
                 )
             }))
             .maybe(self.enabled, |el| {
