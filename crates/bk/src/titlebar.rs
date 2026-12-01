@@ -78,6 +78,7 @@ pub struct Titlebar {
     sidebar_toggle: bool,
     toolbar_id: Option<&'static str>,
     title_menu: Option<(Vec<MenuItem>, Callback<String, ()>)>,
+    title_icon: Option<Element>,
     toolbar: Vec<ToolbarContent>,
     probe: Option<&'static str>,
     close_only: bool,
@@ -110,6 +111,7 @@ impl Titlebar {
             sidebar_toggle: true,
             toolbar_id: None,
             title_menu: None,
+            title_icon: None,
             toolbar: Vec::new(),
             probe: None,
             close_only: false,
@@ -185,6 +187,13 @@ impl Titlebar {
         self
     }
 
+    /// `NSWindow.representedURL`'s proxy icon: `icon` shows before the title while the pointer is over it, as Finder's
+    /// folder icon does.
+    pub fn title_icon(mut self, icon: impl IntoElement) -> Self {
+        self.title_icon = Some(icon.into_element());
+        self
+    }
+
     /// SwiftUI's `toolbar(removing:)`: without the `SidebarToggle` the left slot holds only `.left` and the navigation items, as Finder's bar.
     pub fn toolbar_removing(mut self, kind: ToolbarDefaultItemKind) -> Self {
         match kind {
@@ -239,6 +248,7 @@ impl ProbeExt for Titlebar {
 impl Component for Titlebar {
     fn render(&self) -> impl IntoElement {
         let title_area = use_state(Area::default);
+        let mut title_hovered = use_state(|| false);
         let controls =
             try_consume_root_context::<WindowControls>().filter(|_| self.preview.is_none());
         let close_only = self.close_only
@@ -521,6 +531,17 @@ impl Component for Titlebar {
                 .into_element()
         } else {
             title_label.into_element()
+        };
+        let title_label = match &self.title_icon {
+            Some(icon) => rect()
+                .direction(Direction::Horizontal)
+                .cross_align(Alignment::Center)
+                .spacing(ctdesign::SPACE_1)
+                .on_hover(move |hovered| title_hovered.set_if_modified(hovered))
+                .maybe_child((*title_hovered.read()).then(|| icon.clone()))
+                .child(title_label)
+                .into_element(),
+            None => title_label,
         };
         let title_label = match &self.title_menu {
             Some((items, on_activate)) => {
