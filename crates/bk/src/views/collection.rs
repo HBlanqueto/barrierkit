@@ -21,7 +21,7 @@ use crate::drag::{DragPayload, DragPicture, DragTile, StartDrag};
 use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{Interaction, track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
-use crate::platform::{KitSender, Timers, window_activated};
+use crate::platform::{KitSender, Timer, Timers, window_activated};
 use crate::scroll::{ScrollController, ScrollView, use_scroll_controller};
 use crate::style::text;
 use crate::styles::{
@@ -880,7 +880,7 @@ fn sectioned(
     sections: &[(usize, Cow<'static, str>)],
     expanded: &HashSet<usize>,
     columns: usize,
-    style: &CollectionViewStyle,
+    (style, trailing): (&CollectionViewStyle, f32),
     toggle: Callback<usize, ()>,
 ) -> Vec<Element> {
     let wrap = |tiles: Vec<Element>| {
@@ -907,8 +907,13 @@ fn sectioned(
             } else {
                 crate::i18n::text!("show-less").to_string()
             };
+            // Finder's Show All stands clear of an inspector over the view's trailing edge.
             rect()
-                .position(Position::new_absolute().right(style.header_inset).top(0.0))
+                .position(
+                    Position::new_absolute()
+                        .right(style.header_inset + trailing)
+                        .top(0.0),
+                )
                 .height(Size::fill())
                 .main_align(Alignment::Center)
                 .a11y_role(AccessibilityRole::Link)
@@ -1212,6 +1217,50 @@ impl Component for CollectionView {
         let preview = self.drag_preview.clone();
         let band_area = band.read().as_ref().map(Band::area);
         let paints = Paints::current(ControlState::default());
+        // The band's step for a pointer at `global`; a resting pointer (the timer's tick) only scrolls the view.
+        let advance_band = Rc::new({
+            let band_grid = band_grid.clone();
+            move |global: CursorPoint, resting: bool| {
+                let mut band = band;
+                let Some(mut moved) = band.peek().clone() else {
+                    return;
+                };
+                // A band near the top or bottom edge scrolls the view, as a drag does; the band's origin follows the
+                // content by what the view really scrolled.
+                let shown = (insets.top, *viewport.peek() - insets.bottom);
+                let step = autoscroll(
+                    global.y as f32 - origin.peek().1,
+                    shown,
+                    DRAG.autoscroll_edge,
+                );
+                if resting && step == 0.0 {
+                    return;
+                }
+                if step != 0.0 {
+                    let (_, before): (i32, i32) = controller.into();
+                    controller.scroll_by_y(step);
+                    let (_, after): (i32, i32) = controller.into();
+                    moved.origin.1 += f64::from(after - before);
+                }
+                moved.to = (
+                    (global.x - moved.origin.0) as f32,
+                    (global.y - moved.origin.1) as f32,
+                );
+                if let Some(mut selection) = selection {
+                    let mut next = moved.kept.clone();
+                    next.extend(
+                        band_grid
+                            .hits(moved.area(), count)
+                            .filter(|hit| !moved.kept.contains(hit)),
+                    );
+                    selection.set_if_modified(next);
+                }
+                band.set(Some(moved));
+            }
+        });
+        let band_timer = use_hook(|| Rc::new(RefCell::new(None::<Timer>)));
+        let band_pointer = use_hook(|| Rc::new(Cell::new(None::<CursorPoint>)));
+        let released_timer = band_timer.clone();
         let grid_view = track_modifiers(interaction.attach(rect(), true), held)
             .a11y_role(AccessibilityRole::Grid)
             .a11y_alt(&*self.label)
@@ -1290,42 +1339,28 @@ impl Component for CollectionView {
                     }
                     return;
                 }
-                let Some(mut moved) = band.peek().clone() else {
+                if band.peek().is_none() {
                     return;
-                };
+                }
                 let global = event.global_location();
-                // A band near the top or bottom edge scrolls the view, as a drag does; the band's origin follows the
-                // content by what the view really scrolled.
-                // shortcut: it steps on pointer motion only; add a timer if a resting band must keep scrolling.
-                let shown = (insets.top, *viewport.peek() - insets.bottom);
-                let step = autoscroll(
-                    global.y as f32 - origin.peek().1,
-                    shown,
-                    DRAG.autoscroll_edge,
-                );
-                if step != 0.0 {
-                    let (_, before): (i32, i32) = controller.into();
-                    controller.scroll_by_y(step);
-                    let (_, after): (i32, i32) = controller.into();
-                    moved.origin.1 += f64::from(after - before);
+                band_pointer.set(Some(global));
+                // Finder's band keeps scrolling while the pointer rests at the edge, so a timer steps it too.
+                if band_timer.borrow().is_none() {
+                    let (advance, pointer) = (advance_band.clone(), band_pointer.clone());
+                    let tick = Duration::from_millis(DRAG.autoscroll_tick_ms as u64);
+                    *band_timer.borrow_mut() = Some(Timers::get().every(tick, move || {
+                        if let Some(at) = pointer.get() {
+                            advance(at, true);
+                        }
+                    }));
                 }
-                moved.to = (
-                    (global.x - moved.origin.0) as f32,
-                    (global.y - moved.origin.1) as f32,
-                );
-                if let Some(mut selection) = selection {
-                    let mut next = moved.kept.clone();
-                    next.extend(
-                        band_grid
-                            .hits(moved.area(), count)
-                            .filter(|hit| !moved.kept.contains(hit)),
-                    );
-                    selection.set_if_modified(next);
-                }
-                band.set(Some(moved));
+                advance_band(global, false);
             })
             .on_global_pointer_up(move |_| {
                 interaction.release();
+                if let Some(timer) = released_timer.borrow_mut().take() {
+                    timer.invalidate();
+                }
                 if band.peek().is_some() {
                     band.set(None);
                 }
@@ -1433,12 +1468,16 @@ impl Component for CollectionView {
                         typed.set(state);
                         found.map(|next| (vec![next], next))
                     }
-                    Key::Named(NamedKey::Tab) => tab_select(
-                        names.iter().map(|name| &**name),
-                        current.last().copied(),
-                        event.modifiers.contains(Modifiers::SHIFT),
-                    )
-                    .map(|next| (vec![next], next)),
+                    Key::Named(NamedKey::Tab) => {
+                        // Without prevent_default Freya also moves the focus on Tab.
+                        event.prevent_default();
+                        tab_select(
+                            names.iter().map(|name| &**name),
+                            current.last().copied(),
+                            event.modifiers.contains(Modifiers::SHIFT),
+                        )
+                        .map(|next| (vec![next], next))
+                    }
                     _ => None,
                 };
                 if let Some((chosen, at)) = next {
@@ -1471,7 +1510,7 @@ impl Component for CollectionView {
                     &self.sections,
                     &expanded.read(),
                     grid.columns,
-                    &style,
+                    (&style, insets.trailing),
                     Callback::new(move |section: usize| {
                         let mut shown = expanded.write();
                         if !shown.remove(&section) {

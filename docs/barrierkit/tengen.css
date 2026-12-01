@@ -468,6 +468,7 @@
   --bk-drag-threshold: 8;
   --bk-drag-spring-delay-ms: 500;
   --bk-drag-autoscroll-edge: 20;
+  --bk-drag-autoscroll-tick-ms: 16;
   --bk-drag-picture-opacity: 0.85;
   --bk-drag-badge-size: 19;
   --bk-drag-badge-x: 14;

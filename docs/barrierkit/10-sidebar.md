@@ -401,7 +401,8 @@ on Linux where the compositor serves glass: the detail lays out under the inspec
 `SafeAreaInsets.trailing` of its views. A vertical `ScrollView` keeps its bar
 left of it, a sideways one ends its range and its bar there, a `Table` lays its
 columns out in the clear width (wider ones run under the pane) and a
-`CollectionView` its grid, while a group's row runs on under the pane. A bottom
+`CollectionView` its grid, while a group's row runs on under the pane and its
+Show All stands clear of it, as Finder's. A bottom
 `safe_area_bar` stops at it, as Finder's path and status bars. The pane draws
 over the detail and takes the pointer over its rect, on a material that shows
 what lies under it: blurred by `MATERIAL_INSPECTOR_BLUR` (9; the research's σ of 17 to 20 was fitted in a 2x capture's pixels, and 9 pt gives Finder's blurred document peak of 118 over 39), saturated by

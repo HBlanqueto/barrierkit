@@ -1169,6 +1169,8 @@ impl Component for Browser {
                         column_step(&nodes, &current, NamedKey::End)
                     }
                     Key::Named(NamedKey::Tab) if !command => {
+                        // Without prevent_default Freya also moves the focus on Tab.
+                        event.prevent_default();
                         tab_step(&nodes, &current, event.modifiers.contains(Modifiers::SHIFT))
                     }
                     Key::Named(key) if !command => column_step(&nodes, &current, *key),

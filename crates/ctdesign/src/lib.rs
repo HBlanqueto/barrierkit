@@ -859,6 +859,7 @@ pub struct DragMetrics {
     pub threshold: f32,
     pub spring_delay_ms: f32,
     pub autoscroll_edge: f32,
+    pub autoscroll_tick_ms: f32,
     pub picture_opacity: f32,
     pub badge_size: f32,
     pub badge_x: f32,

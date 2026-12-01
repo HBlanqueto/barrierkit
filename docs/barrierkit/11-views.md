@@ -609,7 +609,9 @@ CollectionView::new("Documents")
    scroll under a drag that nears their top or bottom edge
    (`DRAG.autoscroll_edge`). A press on `Table`'s empty space, below the rows
    or beside a name, starts a rubber band that selects the rows it crosses
-   (⌘ and ⇧ keep the selection), and it scrolls the same way; a press on a
+   (⌘ and ⇧ keep the selection), and it scrolls the same way; `CollectionView`'s
+   band keeps scrolling every `DRAG.autoscroll_tick_ms` (16) while the pointer
+   rests at the edge, as Finder's; a press on a
    row's icon or name drags it. Space springs the item under a file drag at
    once instead of after `DRAG.spring_delay_ms`.
 2. A press on empty space clears the selection and starts a rubber band; the

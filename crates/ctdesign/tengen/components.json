@@ -133,6 +133,7 @@
       "threshold": 8,
       "spring-delay-ms": 500,
       "autoscroll-edge": 20,
+      "autoscroll-tick-ms": 16,
       "picture-opacity": 0.85,
       "badge-size": 19,
       "badge-x": 14,

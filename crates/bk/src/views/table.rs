@@ -521,6 +521,19 @@ fn fitting_width(texts: &[f32], title: f32, extra: f32) -> f32 {
     texts.iter().copied().fold(title, f32::max) + extra
 }
 
+/// The width a double click on a column's divider gives it: its widest cell or title, its padding, the first column's
+/// `icon`, and the `column_shift` a later column's cells start with.
+fn divider_fit(
+    (texts, title): (&[f32], f32),
+    position: usize,
+    icon: Option<f32>,
+    (padding_x, column_shift): (f32, f32),
+) -> f32 {
+    let icon = icon.filter(|_| position == 0).unwrap_or(0.0);
+    let shift = if position > 0 { column_shift } else { 0.0 };
+    fitting_width(texts, title, 2.0 * padding_x + icon + shift)
+}
+
 fn customizable_columns(count: usize, fixed: &[usize]) -> Vec<usize> {
     (0..count)
         .filter(|column| !fixed.contains(column))
@@ -697,11 +710,9 @@ impl Component for Table {
                     .map(|text| measure_face(text, font))
                     .collect();
                 let title = measure_face(&self.columns[index], style.header_font);
-                let icon = match position == 0 && !self.icons.is_empty() {
-                    true => icon_box(style.icon_size) + style.icon_spacing,
-                    false => 0.0,
-                };
-                fitting_width(&texts, title, 2.0 * padding_x + icon)
+                let icon = (!self.icons.is_empty())
+                    .then(|| icon_box(style.icon_size) + style.icon_spacing);
+                divider_fit((&texts, title), position, icon, (padding_x, column_shift))
             };
             let handle = rect()
                 .position(
@@ -1655,6 +1666,8 @@ impl Component for Table {
                     }
                     // Tab and ⇧Tab pick the next or previous row by name, whatever the sort, as Finder's.
                     Key::Named(NamedKey::Tab) if !command => {
+                        // Without prevent_default Freya also moves the focus on Tab.
+                        event.prevent_default();
                         let names = names
                             .iter()
                             .map(|row| row.first().map_or("", String::as_str));
@@ -2285,6 +2298,14 @@ mod tests {
     }
 
     #[test]
+    fn a_divider_fits_a_later_column_with_the_shift_its_cells_start_with() {
+        let fit = |position, icon| super::divider_fit((&[80.0], 40.0), position, icon, (6.0, 4.0));
+        assert_eq!(fit(0, None), 92.0);
+        assert_eq!(fit(1, Some(20.0)), 96.0);
+        assert_eq!(fit(0, Some(20.0)), 112.0);
+    }
+
+    #[test]
     fn the_header_menu_offers_every_column_but_the_fixed_ones() {
         assert_eq!(super::customizable_columns(4, &[0]), vec![1, 2, 3]);
         assert_eq!(super::customizable_columns(3, &[]), vec![0, 1, 2]);
@@ -2457,6 +2478,37 @@ mod tests {
         });
         window.sync_and_update();
         assert_eq!(*selection.peek(), vec![0]);
+    }
+
+    #[test]
+    fn tab_picks_the_next_row_and_keeps_the_focus() {
+        thread_local! {
+            static CHOSEN: Cell<Option<State<Vec<usize>>>> = const { Cell::new(None) };
+        }
+        fn files() -> impl IntoElement {
+            let selection = use_state(|| vec![0]);
+            CHOSEN.set(Some(selection));
+            rect().child(crate::controls::Button::new("Back")).child(
+                Table::new("Files", ["Name"])
+                    .rows(vec![vec!["a.txt".into()], vec!["b.txt".into()]])
+                    .selection(selection)
+                    .prefers_default_focus(true),
+            )
+        }
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            files,
+            torin::prelude::Size2D::new(400.0, 300.0),
+            |_| {},
+            1.0,
+        );
+        let mut focus = window.sync_and_update().focus;
+        for _ in 0..2 {
+            focus = window.sync_and_update().focus;
+        }
+        window.press_key(Key::Named(NamedKey::Tab));
+        // freya-components' global Tab handler would move the focus on to the button.
+        assert_eq!(window.sync_and_update().focus, focus);
+        assert_eq!(*CHOSEN.get().expect("the selection").peek(), vec![1]);
     }
 
     thread_local! {
