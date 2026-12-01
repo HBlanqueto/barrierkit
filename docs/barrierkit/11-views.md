@@ -755,7 +755,9 @@ the clicked row, as `NSBrowser.clickedColumn` and `clickedRow`, and chooses
 that row first, as Finder does. A column's empty space gives no row and
 chooses the column's node, for Finder's menu of that folder; the preview
 column is its node's row. An empty menu opens nothing. The arrow keys move within a
-column and between columns ([`column_step`](#tree-helpers)), typed letters
+column and between columns ([`column_step`](#tree-helpers)), ⌥↑/⌥↓ and Home/End
+go to the column's first or last node, Tab/⇧Tab pick the next or previous node
+by title ([`tab_step`](#tree-helpers)), typed letters
 pick a node among its siblings, and `.prefers_default_focus(true)` takes the
 focus when the window opens with nothing focused.
 
@@ -766,7 +768,8 @@ focus when the window opens with nothing focused.
 | `visible_rows(nodes, expanded)` | `(path, depth)` for each row shown when the paths in `expanded` are open |
 | `node_at(nodes, path)` | The node at `path`, or `None` |
 | `open_paths(nodes)` | The paths of the nodes marked `expanded` |
-| `column_step(nodes, path, key)` | The path an arrow key reaches in a `Browser`: ↑ and ↓ within the column, → to the first child, ← to the parent; `None` where it cannot move |
+| `column_step(nodes, path, key)` | The path an arrow key reaches in a `Browser`: ↑ and ↓ within the column, → to the first child, ← to the parent, Home and End to the column's ends; `None` where it cannot move |
+| `tab_step(nodes, path, back)` | The path Tab (⇧Tab with `back`) reaches in a `Browser`: the next (previous) node of the column by title, whatever the order shown |
 
 ### Style
 

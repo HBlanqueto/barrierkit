@@ -798,6 +798,7 @@ impl Component for Browser {
                 let command = event
                     .modifiers
                     .intersects(Modifiers::META | Modifiers::CONTROL);
+                let alt = !command && event.modifiers.contains(Modifiers::ALT);
                 let next = match &event.key {
                     Key::Named(NamedKey::ArrowDown) if command => {
                         if let Some(primary) = key_primary.as_ref().filter(|_| !current.is_empty())
@@ -805,6 +806,16 @@ impl Component for Browser {
                             primary.call(current.clone());
                         }
                         None
+                    }
+                    // ⌥↑ and ⌥↓ go to the first and last item of the column, as Finder's.
+                    Key::Named(NamedKey::ArrowUp) if alt => {
+                        column_step(&nodes, &current, NamedKey::Home)
+                    }
+                    Key::Named(NamedKey::ArrowDown) if alt => {
+                        column_step(&nodes, &current, NamedKey::End)
+                    }
+                    Key::Named(NamedKey::Tab) if !command => {
+                        tab_step(&nodes, &current, event.modifiers.contains(Modifiers::SHIFT))
                     }
                     Key::Named(key) if !command => column_step(&nodes, &current, *key),
                     Key::Character(letters)
@@ -931,8 +942,34 @@ pub fn column_step(nodes: &[TreeNode], path: &[usize], key: NamedKey) -> Option<
             .filter(|node| !node.children.is_empty())
             .map(|_| [path, &[0]].concat()),
         NamedKey::ArrowLeft => (!parent.is_empty()).then(|| parent.to_vec()),
+        NamedKey::Home => Some([parent, &[0]].concat()),
+        NamedKey::End => Some([parent, &[siblings.saturating_sub(1)]].concat()),
         _ => None,
     }
+}
+
+/// The path Tab (or ⇧Tab, `back`) picks in the chosen item's column: the next (previous) item by title, whatever the
+/// order shown, as Finder's.
+pub fn tab_step(nodes: &[TreeNode], path: &[usize], back: bool) -> Option<Vec<usize>> {
+    let (parent, at) = match path.split_last() {
+        Some((&last, parent)) => (parent, Some(last)),
+        None => (&[][..], None),
+    };
+    let siblings = match parent {
+        [] => nodes,
+        _ => &node_at(nodes, parent)?.children[..],
+    };
+    let last = siblings.len().checked_sub(1)?;
+    let mut by_title: Vec<usize> = (0..siblings.len()).collect();
+    by_title.sort_by_key(|&index| siblings[index].title.to_lowercase());
+    let place = at.and_then(|at| by_title.iter().position(|&index| index == at));
+    let step = match (place, back) {
+        (None, false) => 0,
+        (None, true) => last,
+        (Some(place), false) => (place + 1).min(last),
+        (Some(place), true) => place.saturating_sub(1),
+    };
+    Some([parent, &[by_title[step]]].concat())
 }
 
 #[cfg(test)]
@@ -969,6 +1006,22 @@ mod tests {
             column_step(&nodes, &[0, 0], NamedKey::ArrowUp),
             Some(vec![0, 0])
         );
+    }
+
+    #[test]
+    fn column_keys_go_to_the_ends_and_tab_by_title() {
+        let nodes = vec![
+            TreeNode::new("c"),
+            TreeNode::new("a").child(TreeNode::new("a1")),
+            TreeNode::new("b"),
+        ];
+        assert_eq!(column_step(&nodes, &[1], NamedKey::Home), Some(vec![0]));
+        assert_eq!(column_step(&nodes, &[1], NamedKey::End), Some(vec![2]));
+        assert_eq!(tab_step(&nodes, &[1], false), Some(vec![2]));
+        assert_eq!(tab_step(&nodes, &[2], false), Some(vec![0]));
+        assert_eq!(tab_step(&nodes, &[2], true), Some(vec![1]));
+        assert_eq!(tab_step(&nodes, &[], false), Some(vec![1]));
+        assert_eq!(tab_step(&nodes, &[1, 0], false), Some(vec![1, 0]));
     }
 
     #[test]
