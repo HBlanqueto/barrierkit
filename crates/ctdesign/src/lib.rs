@@ -2,6 +2,7 @@
 
 mod ease;
 mod folder;
+mod liquid_glass;
 mod rgba;
 
 pub use ease::{
@@ -9,6 +10,7 @@ pub use ease::{
     slider_press, smoothstep,
 };
 pub use folder::{FolderColors, FolderPalette};
+pub use liquid_glass::smooth_union;
 pub use rgba::Rgba;
 
 /// The window protocol's fixed point: a fraction travels as thousandths in a `u32`.
@@ -1985,6 +1987,79 @@ pub struct SidebarPalette {
 pub struct ToolgroupPalette {
     pub separator: Rgba,
     pub rim: Rgba,
+}
+
+pub const RIM_BINS: usize = 35;
+
+/// The inputs of Liquid Glass's filter for one style, scheme and state, at a 200 × 160 pt shape.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlassLook {
+    pub blur: f32,
+    pub blur_opacity: [f32; 4],
+    pub blur_distance: [f32; 4],
+    pub white: f32,
+    pub black: f32,
+    pub saturation: f32,
+    pub max_luma: f32,
+    pub fill: Rgba,
+    pub refraction: [f32; 2],
+    pub tone_delta: [f32; 9],
+}
+
+/// Rim, ring and shadow levels: two angle profiles of 7.5° bins times two distance profiles.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlassRim {
+    pub angle_1: [f32; 12],
+    pub angle_2: [f32; 12],
+    pub distance_1: [f32; RIM_BINS],
+    pub distance_2: [f32; RIM_BINS],
+}
+
+/// Each rule is `[slope, offset, lo, hi]`: `clamp(slope × shorter side + offset, lo, hi)`, in points.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlassScale {
+    pub refraction_amount: [f32; 4],
+    pub refraction_height: [f32; 4],
+    pub blur_opacity_0: [f32; 4],
+    pub blur_opacity_1: [f32; 4],
+    pub blur_distance_0: [f32; 4],
+    pub max_luma: [f32; 4],
+    pub shadow_opacity: [f32; 4],
+    pub shadow_radius: [f32; 4],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlassSet {
+    pub active: GlassLook,
+    pub inactive: GlassLook,
+    pub reduced: GlassLook,
+    pub increased_contrast: GlassLook,
+    pub reduced_contrast: GlassLook,
+    pub rim: GlassRim,
+    pub scale: GlassScale,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlassLens {
+    pub scale: f32,
+    pub decay: f32,
+}
+
+/// The Liquid Glass slider: knots at tint amounts 0, 0.5 and 1, and tone shifts every 0.25.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlassTint {
+    pub blur: [f32; 3],
+    pub blur_opacity: [f32; 4],
+    pub blur_fill_opacity: [f32; 3],
+    pub blur_fill_radius: f32,
+    pub fill_rgb: [f32; 3],
+    pub fill_alpha: [f32; 3],
+    pub max_luma: [f32; 3],
+    pub read_halvings: [f32; 2],
+    pub tone_shift_t25: [f32; 9],
+    pub tone_shift_t50: [f32; 9],
+    pub tone_shift_t75: [f32; 9],
+    pub tone_shift_t100: [f32; 9],
 }
 
 include!(concat!(env!("OUT_DIR"), "/tengen.rs"));

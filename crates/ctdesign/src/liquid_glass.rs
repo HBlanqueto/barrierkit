@@ -1,0 +1,151 @@
+use crate::{GlassLens, GlassLook, GlassRim, GlassScale, LIQUID_GLASS_UNION, RIM_BINS};
+
+const RIM_ANGLE_BIN: f32 = 7.5;
+
+fn rule(rule: [f32; 4], shorter: f32) -> f32 {
+    (rule[0] * shorter + rule[1]).clamp(rule[2].min(rule[3]), rule[2].max(rule[3]))
+}
+
+fn lerp(table: &[f32], at: f32) -> f32 {
+    let at = at.clamp(0.0, (table.len() - 1) as f32);
+    let below = at.floor() as usize;
+    let above = (below + 1).min(table.len() - 1);
+    table[below] + (table[above] - table[below]) * (at - below as f32)
+}
+
+fn rim_center(bin: usize) -> f32 {
+    match bin {
+        0..24 => -8.0 + 0.5 * bin as f32 + 0.25,
+        24 => 5.0,
+        _ => 6.0 + 2.0 * (bin - 25) as f32 + 1.0,
+    }
+}
+
+impl GlassLook {
+    /// The look of a shape whose shorter side is `shorter` points, by the size rules of `scale`.
+    pub fn adapted(&self, scale: &GlassScale, shorter: f32) -> Self {
+        let mut adapted = *self;
+        adapted.refraction = [
+            rule(scale.refraction_amount, shorter),
+            rule(scale.refraction_height, shorter),
+        ];
+        adapted.blur_opacity[0] = rule(scale.blur_opacity_0, shorter);
+        adapted.blur_opacity[1] = rule(scale.blur_opacity_1, shorter);
+        adapted.blur_distance[0] = rule(scale.blur_distance_0, shorter);
+        adapted.max_luma = rule(scale.max_luma, shorter);
+        adapted
+    }
+
+    /// Points the lens moves the sample inward at `depth` points inside the edge.
+    pub fn lens_offset(&self, lens: &GlassLens, depth: f32) -> f32 {
+        let [amount, height] = self.refraction;
+        let u = depth / height;
+        if height <= 0.0 || !(0.0..1.0).contains(&u) {
+            return 0.0;
+        }
+        amount.abs() * lens.scale * ((-lens.decay * u).exp() - (-lens.decay).exp())
+            / (1.0 - (-lens.decay).exp())
+    }
+}
+
+impl GlassRim {
+    /// Levels of 255 added to every channel at signed `distance` (negative inside) and the normal's `angle` in degrees.
+    pub fn levels(&self, distance: f32, angle: f32) -> f32 {
+        let folded = 90.0 - ((angle.rem_euclid(180.0)) - 90.0).abs();
+        let angle_at = (folded / RIM_ANGLE_BIN - 0.5).clamp(0.0, 11.0);
+        let centers: [f32; RIM_BINS] = std::array::from_fn(rim_center);
+        if distance < centers[0] - 0.25 || distance > centers[RIM_BINS - 1] + 1.0 {
+            return 0.0;
+        }
+        let at = centers
+            .windows(2)
+            .position(|pair| distance < pair[1])
+            .unwrap_or(RIM_BINS - 2);
+        let t = ((distance - centers[at]) / (centers[at + 1] - centers[at])).clamp(0.0, 1.0);
+        [
+            (&self.distance_1, &self.angle_1),
+            (&self.distance_2, &self.angle_2),
+        ]
+        .iter()
+        .map(|(profile, angles)| {
+            lerp(*angles, angle_at) * (profile[at] + (profile[at + 1] - profile[at]) * t)
+        })
+        .sum()
+    }
+}
+
+/// The signed distance of two shapes of a glass container `spacing` points apart, joined.
+pub fn smooth_union(a: f32, b: f32, spacing: f32) -> f32 {
+    let k = spacing * LIQUID_GLASS_UNION;
+    if k <= 0.0 {
+        return a.min(b);
+    }
+    let blend = (k - (a - b).abs()).max(0.0) / k;
+    a.min(b) - blend * blend * k * 0.25
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{LIQUID_GLASS_CLEAR_LIGHT, LIQUID_GLASS_LENS, LIQUID_GLASS_REGULAR_DARK};
+
+    fn close(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-3
+    }
+
+    #[test]
+    fn a_regular_glass_of_160_points_keeps_the_full_lens_and_blur() {
+        let set = LIQUID_GLASS_REGULAR_DARK;
+        let look = set.active.adapted(&set.scale, 160.0);
+        assert_eq!(look.refraction, [-60.0, 20.0]);
+        assert!(close(look.blur_opacity[0], 0.8) && close(look.blur_opacity[1], 0.4));
+        assert_eq!(look.blur_distance[0], -80.0);
+        assert_eq!(look.max_luma, 0.45);
+    }
+
+    #[test]
+    fn a_regular_glass_of_40_points_has_a_shallow_lens_and_no_deep_blur() {
+        let set = LIQUID_GLASS_REGULAR_DARK;
+        let look = set.active.adapted(&set.scale, 40.0);
+        assert_eq!(look.refraction, [-20.0, 10.0]);
+        assert_eq!(look.blur_opacity[0], 0.0);
+        assert_eq!(look.max_luma, 0.6);
+    }
+
+    #[test]
+    fn the_lens_follows_the_measured_displacement_within_one_and_a_half_points() {
+        let look = LIQUID_GLASS_CLEAR_LIGHT.active;
+        let measured = [
+            (0.025, 0.78),
+            (0.075, 0.64),
+            (0.125, 0.51),
+            (0.225, 0.37),
+            (0.325, 0.25),
+            (0.425, 0.18),
+            (0.525, 0.115),
+            (0.675, 0.057),
+            (0.825, 0.013),
+            (0.975, 0.0),
+        ];
+        for (u, share) in measured {
+            let offset = look.lens_offset(&LIQUID_GLASS_LENS, u * 20.0);
+            assert!((offset - share * 60.0).abs() < 1.5, "u {u}: {offset}");
+        }
+        assert_eq!(look.lens_offset(&LIQUID_GLASS_LENS, 20.0), 0.0);
+    }
+
+    #[test]
+    fn the_rim_adds_nothing_beyond_its_table() {
+        let rim = LIQUID_GLASS_REGULAR_DARK.rim;
+        assert_eq!(rim.levels(30.0, 0.0), 0.0);
+        assert_eq!(rim.levels(-9.0, 90.0), 0.0);
+        assert_ne!(rim.levels(0.0, 90.0), 0.0);
+    }
+
+    #[test]
+    fn shapes_far_apart_keep_their_distance_and_touching_ones_dip_by_a_quarter_of_k() {
+        assert_eq!(smooth_union(3.0, 20.0, 10.0), 3.0);
+        assert!(close(smooth_union(0.0, 0.0, 10.0), -2.0));
+        assert_eq!(smooth_union(1.0, 2.0, 0.0), 1.0);
+    }
+}
