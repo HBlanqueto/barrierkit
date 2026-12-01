@@ -2,29 +2,38 @@ use super::*;
 
 use ctdesign::{MENU_ICON_TEXT_GAP, MENU_MARK_TEXT_GAP};
 
+// AppKit keeps a mark column only while a row shows a mark: an unchecked toggle alone leaves the titles at the edge.
 pub(super) fn has_marks(items: &[MenuItem]) -> bool {
     items.iter().any(|item| match item {
-        MenuItem::Action { check, .. } => !matches!(check, CheckState::None),
+        MenuItem::Action { check, .. } => shows_mark(*check),
         _ => false,
     })
 }
 
-fn has_icon(item: &MenuItem) -> bool {
+fn shows_mark(check: CheckState) -> bool {
+    !matches!(
+        check,
+        CheckState::None | CheckState::Checkbox(false) | CheckState::Radio(false)
+    )
+}
+
+pub(super) fn has_icon(item: &MenuItem) -> bool {
     match item {
         MenuItem::Action { icon, .. } | MenuItem::Submenu { icon, .. } => icon.is_some(),
         _ => false,
     }
 }
 
-pub(super) fn icon_width(icon_column: f32) -> f32 {
-    if icon_column > 0.0 {
+// Only a row with an image takes the image column; the others keep their titles at the edge.
+pub(super) fn icon_width(item: &MenuItem, icon_column: f32) -> f32 {
+    if icon_column > 0.0 && has_icon(item) {
         icon_column + MENU_ICON_TEXT_GAP
     } else {
         0.0
     }
 }
 
-// AppKit fits a menu's image column to its widest image and aligns the titles of the rows without one.
+// AppKit fits a menu's image column to its widest image.
 pub(super) fn icon_column(items: &[MenuItem], m: MenuPalette) -> f32 {
     if !items.iter().any(has_icon) {
         return 0.0;
@@ -36,7 +45,7 @@ pub(super) fn icon_column(items: &[MenuItem], m: MenuPalette) -> f32 {
             _ => None,
         })
         .map(|icon| m.icon_size * icon_aspect(icon))
-        .fold(m.leading_width, f32::max)
+        .fold(m.icon_size, f32::max)
 }
 
 type AspectCache = HashMap<Arc<str>, f32>;
@@ -143,7 +152,7 @@ impl RowCtx {
         let max_width = m.max_width
             - 2.0 * m.padding
             - self.text_inset
-            - icon_width(self.icon_column)
+            - icon_width(item, self.icon_column)
             - m.item_padding_x
             - trailing_width(item, m);
         truncate_middle(
@@ -216,9 +225,9 @@ pub(super) fn render_item(
             .height(Size::px(m.separator_height))
             .margin(Gaps::new(
                 m.separator_margin_y,
-                m.item_padding_x,
+                m.separator_inset,
                 m.separator_margin_y,
-                m.item_padding_x,
+                m.separator_inset,
             ))
             .background(theme::color(m.separator_color))
             .into_element(),
@@ -267,7 +276,7 @@ pub(super) fn render_item(
                 .cross_align(Alignment::Center)
                 .spacing(MENU_MARK_TEXT_GAP)
                 .maybe_child(ctx.marks.then(|| mark_element(check, fg, m)))
-                .maybe_child((ctx.icon_column > 0.0).then(|| {
+                .maybe_child((icon_width(item, ctx.icon_column) > 0.0).then(|| {
                     rect()
                         .width(Size::px(ctx.icon_column))
                         .margin(Gaps::new(
@@ -385,14 +394,14 @@ fn palette_row(ctx: &RowCtx, items: &[MenuItem], index: usize, is_focused: bool)
             .maybe_child(icon.clone().map(|icon| {
                 rect()
                     .width(Size::px(m.icon_size))
-                    .child(icon_slot(icon, fg, m, m.leading_width))
+                    .child(icon_slot(icon, fg, m, m.icon_size))
             }))
             .into_element()
     });
     rect()
         .width(Size::fill())
         .height(Size::px(m.item_height))
-        .padding(Gaps::new(0.0, m.item_padding_x, 0.0, m.item_padding_x))
+        .padding(Gaps::new(0.0, m.item_padding_x, 0.0, m.palette_inset))
         .direction(Direction::Horizontal)
         .cross_align(Alignment::Center)
         .children(cells)

@@ -162,6 +162,8 @@ pub fn apply_popover_metrics(mut palette: MenuPalette) -> MenuPalette {
     palette.leading_width = ctdesign::MENU_POPOVER.leading_column;
     palette.mark_check = ctdesign::MENU_POPOVER.check;
     palette.separator_margin_y = ctdesign::MENU_POPOVER.separator_margin;
+    palette.separator_inset = ctdesign::MENU_POPOVER.separator_inset;
+    palette.palette_inset = ctdesign::MENU_POPOVER.palette_inset;
     palette
 }
 

@@ -1779,11 +1779,13 @@
     "menu-popover": {
       "item-height": 24,
       "item-radius": "radius.sm",
-      "padding": 4,
+      "padding": 5,
       "min-width": 180,
-      "item-padding-start": 6,
+      "item-padding-start": 12,
       "check": 12,
-      "leading-column": 18,
+      "leading-column": 17,
+      "separator-inset": 11,
+      "palette-inset": 9,
       "swatch-grid-size": 16,
       "swatch-grid-dot": 12,
       "swatch-grid-gap": 4,
@@ -1952,6 +1954,7 @@
       },
       "menu": {
         "dark-ink-above": 0.4,
+        "palette-inset": 12,
         "panel": {
           "padding": 5,
           "min-width": 0,
@@ -1980,6 +1983,7 @@
         "separator": {
           "height": 1,
           "margin-y": 5,
+          "inset": 12,
           "color": "separator",
           "tint-ink-mix": 0.14
         },

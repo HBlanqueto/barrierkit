@@ -1782,6 +1782,8 @@ pub struct MenuPopoverMetrics {
     pub swatch_grid_dot: f32,
     pub swatch_grid_gap: f32,
     pub separator_margin: f32,
+    pub separator_inset: f32,
+    pub palette_inset: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1822,6 +1824,8 @@ pub struct MenuPalette {
     pub chevron_scroll: f32,
     pub chevron_color: Rgba,
     pub icon_size: f32,
+    pub separator_inset: f32,
+    pub palette_inset: f32,
     pub header_font_size: f32,
     pub header_weight: i32,
     pub header_height: f32,
