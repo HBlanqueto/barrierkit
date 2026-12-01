@@ -399,7 +399,7 @@ columns out in the clear width (wider ones run under the pane) and a
 `CollectionView` its grid, while a group's row runs on under the pane. A bottom
 `safe_area_bar` stops at it, as Finder's path and status bars. The pane draws
 over the detail and takes the pointer over its rect, on a material that shows
-what lies under it: blurred by `MATERIAL_INSPECTOR_BLUR` (18), saturated by
+what lies under it: blurred by `MATERIAL_INSPECTOR_BLUR` (9; the research's σ of 17 to 20 was fitted in a 2x capture's pixels, and 9 pt gives Finder's blurred document peak of 118 over 39), saturated by
 `MATERIAL_INSPECTOR_SATURATION` (1.4) and seen through `MATERIAL_INSPECTOR_TINT`
 (grey 42 at 0.64 in Dark), uniform and in the active and the inactive window, as
 Finder's preview pane over the items under it

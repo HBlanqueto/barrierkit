@@ -938,7 +938,7 @@
       "bleed-saturation-dark": 2.2
     },
     "material-inspector": {
-      "blur": 18,
+      "blur": 9,
       "saturation": 1.4,
       "tint-light": "#edededa3",
       "tint-dark": "#2a2a2aa3"
