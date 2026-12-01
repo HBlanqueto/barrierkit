@@ -8,6 +8,7 @@ mod timeline;
 mod undo;
 mod windows;
 
+pub use crate::tab_bar::use_tab_drop;
 pub(crate) use action::MenuActions;
 pub use action::{Action, Shortcut, ShortcutKey, use_menu_action};
 pub use application::{Instance, Launch, launch};

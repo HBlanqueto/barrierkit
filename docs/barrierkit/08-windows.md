@@ -329,7 +329,10 @@ and an app gives the same id to the scenes whose windows tab together.
    Window gives the tab a toplevel of its own; Merge All Windows brings the
    tabs of every window with the same identifier into this one, last. A file
    drag held over another tab selects it after `DRAG.spring_delay_ms`, so the
-   drop lands in its view, as Finder's tabs spring open. Not built
+   drop lands in its view, as Finder's tabs spring open. Files dropped on a tab
+   go to that tab's window, which comes to the front, and files dropped on the
+   "+" open in new tabs: each window says what to do with `app::use_tab_drop`
+   (`(paths, false)` for its tab, `(paths, true)` for its "+"). Not built
    there: the tab overview (Show All Tabs stays disabled), dragging tabs, and
    keeping Show Tab Bar for new windows.
 

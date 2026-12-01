@@ -1,4 +1,6 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -9,7 +11,7 @@ use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Position, Size};
 use crate::animation::use_animated;
 use crate::app::{MenuActions, NEW_TAB};
 use crate::platform::backdrop::{Declared, GlassLook};
-use crate::platform::{Timers, WindowControls};
+use crate::platform::{ObjectId, Timers, WindowControls};
 use crate::style::with_font;
 use crate::styles::{Animation, ControlState, Paints, Role, ShapeStyle, per_scheme};
 use crate::symbol::{ImageScale, Symbol, SymbolWeight, SystemLook, control_symbol};
@@ -25,6 +27,40 @@ const CLOSE_LOOK: SystemLook = SystemLook {
     weight: SymbolWeight::Regular,
     scale: ImageScale::Small,
 };
+
+type TabDrop = Callback<(Vec<PathBuf>, bool), ()>;
+
+thread_local! {
+    // Each window's handler for a drop on its tab: the tab bar that takes it may be another window's.
+    static TAB_DROPS: RefCell<HashMap<ObjectId, TabDrop>> = RefCell::new(HashMap::new());
+}
+
+/// Files dropped on this window's tab in a kit-drawn tab bar, with `false`, or on its bar's "+", with `true`: the
+/// window moves them into its place or opens them in new tabs, as Finder's tabs take a drop.
+pub fn use_tab_drop(callback: impl Into<TabDrop>) {
+    let id = WindowControls::get().id();
+    TAB_DROPS.with(|drops| drops.borrow_mut().insert(id.clone(), callback.into()));
+    use_drop(move || {
+        TAB_DROPS.with(|drops| drops.borrow_mut().remove(&id));
+    });
+}
+
+// Hands `paths` to the window's own handler; false when it has none.
+fn deliver(window: &ObjectId, paths: Vec<PathBuf>, new_tab: bool) -> bool {
+    let handler = TAB_DROPS.with(|drops| drops.borrow().get(window).cloned());
+    handler
+        .map(|handler| handler.call((paths, new_tab)))
+        .is_some()
+}
+
+// A file drag's state over one target: under the drag, and the files dropped since the drag came.
+fn use_drop_target() -> (State<Area>, State<bool>, Rc<RefCell<Vec<PathBuf>>>) {
+    (
+        use_state(Area::default),
+        use_state(|| false),
+        use_hook(|| Rc::new(RefCell::new(Vec::new()))),
+    )
+}
 
 /// Finder's window tab bar, drawn by the kit where the system draws none: a track of equal tabs and a "+". The tabs are
 /// the windows of the group; the one drawing it is the selected one.
@@ -64,6 +100,9 @@ impl Component for TabBar {
         let inner = (*track.read() - 2.0 * inset()).max(0.0);
         let width = inner / shown;
         let actions = use_hook(try_consume_root_context::<MenuActions>);
+        let (mut plus_area, mut over_plus, plus_dropped) = use_drop_target();
+        let (plus_taken, plus_left) = (plus_dropped.clone(), plus_dropped);
+        let plus_owner = WindowControls::get().id();
         let tabs = self.0.iter().enumerate().map(|(index, tab)| {
             let last = index + 1 == count;
             let previous_selected = index > 0 && self.0[index - 1].id() == own;
@@ -124,6 +163,26 @@ impl Component for TabBar {
                 .on_press(move |_| {
                     if let Some(actions) = &actions {
                         actions.dispatch(NEW_TAB.id);
+                    }
+                })
+                // A folder dropped on the "+" opens in a new tab, as Finder's.
+                .on_sized(move |event: Event<SizedEventData>| plus_area.set_if_modified(event.area))
+                .on_global_file_hover(move |event: Event<FileEventData>| {
+                    let at = (event.cursor.x as f32, event.cursor.y as f32);
+                    over_plus.set_if_modified(plus_area.peek().contains(at.into()));
+                })
+                .on_file_drop(move |event: Event<FileEventData>| {
+                    if *over_plus.peek() {
+                        plus_taken
+                            .borrow_mut()
+                            .extend(event.file_paths.iter().cloned());
+                    }
+                })
+                .on_global_file_hover_cancelled(move |_| {
+                    over_plus.set_if_modified(false);
+                    let paths = std::mem::take(&mut *plus_left.borrow_mut());
+                    if !paths.is_empty() {
+                        deliver(&plus_owner, paths, true);
                     }
                 })
                 .child(symbol(Symbol::Plus, PLUS_LOOK, Role::Label)),
@@ -189,8 +248,7 @@ impl PartialEq for Tab {
 impl Component for Tab {
     fn render(&self) -> impl IntoElement {
         let mut hovered = use_state(|| false);
-        let mut area = use_state(Area::default);
-        let mut dragged_over = use_state(|| false);
+        let (mut area, mut dragged_over, dropped) = use_drop_target();
         let hovers = use_hook(|| Rc::new(Cell::new(0u64)));
         let paints = Paints::current(ControlState::default());
         let selected = self.selected;
@@ -205,12 +263,14 @@ impl Component for Tab {
             weight: if selected { 510 } else { SUBHEADLINE.weight },
             ..SUBHEADLINE
         };
-        let (select, close, spring) = (
+        let (select, close, spring, target) = (
+            self.window.clone(),
             self.window.clone(),
             self.window.clone(),
             self.window.clone(),
         );
         let springs = hovers.clone();
+        let (taken, left) = (dropped.clone(), dropped);
         rect()
             .width(Size::px(self.width.max(0.0)))
             .height(Size::px(TAB_BAR.tab_height))
@@ -259,9 +319,19 @@ impl Component for Tab {
                     );
                 }
             })
+            .on_file_drop(move |event: Event<FileEventData>| {
+                if *dragged_over.peek() {
+                    taken.borrow_mut().extend(event.file_paths.iter().cloned());
+                }
+            })
+            // A drop on a tab goes into that tab's window, which comes to the front, as Finder's.
             .on_global_file_hover_cancelled(move |_| {
                 springs.set(springs.get() + 1);
                 dragged_over.set_if_modified(false);
+                let paths = std::mem::take(&mut *left.borrow_mut());
+                if !paths.is_empty() && deliver(&target.id(), paths, false) && !selected {
+                    target.make_key_and_order_front();
+                }
             })
             .on_press(move |_| {
                 if !selected {
@@ -311,5 +381,54 @@ impl Component for Tab {
                     )),
             )
             .main_align(Alignment::Center)
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod tests {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+
+    use freya_testing::TestingRunner;
+    use torin::prelude::Size2D;
+
+    use super::*;
+    use crate::platform::WindowOptions;
+
+    thread_local! {
+        static DROPPED: RefCell<Vec<(Vec<PathBuf>, bool)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn window() -> impl IntoElement {
+        use_tab_drop(|dropped: (Vec<PathBuf>, bool)| {
+            DROPPED.with(|kept| kept.borrow_mut().push(dropped))
+        });
+        rect()
+    }
+
+    #[test]
+    fn a_drop_on_a_tab_reaches_the_window_of_that_tab() {
+        let (controls, timers) = WindowControls::detached(&WindowOptions::new("Tab", "tab"));
+        let id = controls.id();
+        let (mut runner, ()) = TestingRunner::new(
+            window,
+            Size2D::new(100.0, 100.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+                runner.provide_root_context(move || controls);
+            },
+            1.0,
+        );
+        runner.sync_and_update();
+        assert!(deliver(&id, vec![PathBuf::from("/tmp/a.txt")], false));
+        assert!(deliver(&id, vec![PathBuf::from("/tmp/Fotos")], true));
+        let dropped = DROPPED.with(|kept| kept.borrow().clone());
+        assert_eq!(
+            dropped,
+            vec![
+                (vec![PathBuf::from("/tmp/a.txt")], false),
+                (vec![PathBuf::from("/tmp/Fotos")], true)
+            ]
+        );
     }
 }
