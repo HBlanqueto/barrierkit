@@ -539,7 +539,7 @@ and `DocumentGroup`; AppKit: `NSOpenPanel`, `NSSavePanel` and `NSDocument`. The 
 [`recipes/documents.rs`](../../crates/bk/examples/documents.rs).
 
 1. **Choose files.** `.file_importer(is_presented, types, multiple, on_completion)` and `.file_exporter(is_presented, "Name.png", types, on_completion)` take a `State<bool>`, as `sheet` does. `types` is a `Vec<ContentType>`: `ContentType::extension("png")` or `ContentType::Folder`. An empty list allows every file. `on_completion` runs only when the user chose.
-2. **Start folder.** `.file_dialog_default_directory(path)` wraps a view; the dialogs of the views below it start there. For a dialog of your own use `FileDialog::open()` or `FileDialog::save(name)`, `.directory(path)` and `.present(&WindowControls::get()).await`.
+2. **Start folder.** `.file_dialog_default_directory(path)` wraps a view; the dialogs of the views below it start there. For a dialog of your own use `FileDialog::open()` or `FileDialog::save(name)`, `.directory(path)` and `.present(&WindowControls::get()).await`; `.try_present(..)` returns `None` instead when the system has no file chooser (a Linux desktop without the FileChooser portal), so the app can say so.
 3. **Where it opens.** On macOS the dialog is a sheet of the window. On Linux the FileChooser portal opens it without a parent; the extensions become its filters, in any case, and the start folder its `current_folder`.
 4. **Make a window a document.** Call `use_document(|path| write(path))` in the window's component. It returns a `Document`.
 5. **Keep it dirty.** `document.set_edited(true)` when the content differs from the file, `false` when it matches. An edited window shows the dot in its close button.

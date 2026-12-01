@@ -67,6 +67,12 @@ impl FileDialog {
 
     /// Shows the dialog as a sheet of `window` and returns the chosen paths; empty when the user cancels.
     pub async fn present(self, window: &WindowControls) -> Vec<PathBuf> {
+        panels::present(self, window).await.unwrap_or_default()
+    }
+
+    /// As `present`, but `None` when the system has no file chooser to show (a Linux desktop without the
+    /// FileChooser portal), so the app can say so instead of seeming to do nothing.
+    pub async fn try_present(self, window: &WindowControls) -> Option<Vec<PathBuf>> {
         panels::present(self, window).await
     }
 

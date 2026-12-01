@@ -154,6 +154,21 @@ pub async fn notify(id: &str, title: &str, body: &str) {
     }
 }
 
+/// The chosen paths, empty on cancel; `None` when the FileChooser portal is missing or fails.
+pub(super) async fn choose_or_unavailable(
+    method: &str,
+    title: &str,
+    options: HashMap<&str, Value<'_>>,
+) -> Option<Vec<PathBuf>> {
+    match request(method, title, options).await {
+        Ok(paths) => Some(paths.unwrap_or_default()),
+        Err(error) => {
+            tracing::warn!(%error, "BarrierKit: the file chooser portal failed");
+            None
+        }
+    }
+}
+
 pub(super) async fn choose(
     method: &str,
     title: &str,

@@ -55,8 +55,9 @@ pub async fn save_file(title: &str, current_name: &str) -> Option<PathBuf> {
         .next()
 }
 
-pub(crate) async fn present(dialog: FileDialog, window: &WindowControls) -> Vec<PathBuf> {
-    run(dialog, Some(window.surface_id.raw())).await
+// macOS always has its panels.
+pub(crate) async fn present(dialog: FileDialog, window: &WindowControls) -> Option<Vec<PathBuf>> {
+    Some(run(dialog, Some(window.surface_id.raw())).await)
 }
 
 fn extensions(dialog: &FileDialog) -> Vec<&str> {

@@ -13,7 +13,7 @@ use crate::document::SaveChoice;
 use crate::file_dialog::{ContentType, FileDialog};
 use crate::i18n::text;
 pub use crate::platform::linux::activation::activation_token;
-use crate::platform::linux::portal::choose;
+use crate::platform::linux::portal::choose_or_unavailable;
 pub use crate::platform::linux::portal::{
     compose_email, open_file, open_files, open_uri, print_file, save_file,
 };
@@ -22,7 +22,7 @@ use crate::styles::Theme;
 use crate::views::feedback::{Alert, sheet_window_root};
 
 // A Wayland parent window needs an xdg-foreign handle (portal window-identifiers), so the dialog has none.
-pub(crate) async fn present(dialog: FileDialog, _window: &WindowControls) -> Vec<PathBuf> {
+pub(crate) async fn present(dialog: FileDialog, _window: &WindowControls) -> Option<Vec<PathBuf>> {
     let mut options = HashMap::new();
     let method = match &dialog.save_as {
         Some(name) => {
@@ -53,9 +53,7 @@ pub(crate) async fn present(dialog: FileDialog, _window: &WindowControls) -> Vec
         folder.push(0);
         options.insert("current_folder", Value::from(folder));
     }
-    choose(method, &dialog.title, options)
-        .await
-        .unwrap_or_default()
+    choose_or_unavailable(method, &dialog.title, options).await
 }
 
 // Portal globs are case-sensitive and the spec spells `*.[tT][xX][tT]` for any case, as macOS matches extensions.
