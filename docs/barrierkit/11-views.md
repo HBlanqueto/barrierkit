@@ -968,7 +968,11 @@ toplevel marked modal with `xdg-dialog-v1`, sized to its content (it starts at
 on the window that opened it and moves it with that window. It is not a
 panel: it takes the keyboard, so the window behind deactivates and dims under
 the veil. On macOS it is an AppKit sheet (`beginSheet`): AppKit places it and
-veils the window, so the kit draws no veil. Without a window, in a panel
+veils the window, so the kit draws no veil. Under Malaysia
+(`limitless_effects_v1`) the sheet window leaves its fill out and sends one
+`behind_window` panel of the `sheet` material with its corner, through the
+sidebar's path (`GlassPanels::sheet`); the compositor draws the material, and
+its solid with Reduce Transparency. Without a window, in a panel
 (tests, shell layers), or on Linux where the kit frames the window (no
 `limitless_window_style_v1`), it draws inside the surface over the veil: a
 window of its own would have no shadow there, as no compositor draws one. The

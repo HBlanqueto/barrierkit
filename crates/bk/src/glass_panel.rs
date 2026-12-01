@@ -73,21 +73,19 @@ pub(crate) fn use_publish_inspector(area: Option<Area>) {
     });
 }
 
-pub(crate) fn use_publish(
-    glass: Option<SidebarGlass>,
-    radius: f32,
-    area: Area,
-    contents_above: bool,
-) {
+pub(crate) fn use_publish(glass: bool, radius: f32, area: Area, contents_above: bool, sheet: bool) {
     let sent = use_hook(|| Rc::new(RefCell::new(GlassPanels::default())));
-    let panels = glass
-        .filter(|_| area.width() > 0.0 && area.height() > 0.0)
-        .map_or_else(GlassPanels::default, |_| GlassPanels {
+    let panels = if glass && area.width() > 0.0 && area.height() > 0.0 {
+        GlassPanels {
             radius: radius.round() as u32,
             rects: vec![rounded(area)],
             inspector: None,
             contents_above,
-        });
+            sheet,
+        }
+    } else {
+        GlassPanels::default()
+    };
     let outbox = use_hook(GlassOutbox::get);
     if *sent.borrow() != panels {
         *sent.borrow_mut() = panels.clone();
@@ -172,7 +170,7 @@ impl Component for WindowGlass {
         let glass = sidebar_glass();
         let radius = CORNER_WINDOW.fitted;
         let mut area = use_state(Area::default);
-        use_publish(glass, radius, *area.read(), false);
+        use_publish(glass.is_some(), radius, *area.read(), false, false);
         let root = rect()
             .expanded()
             .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))

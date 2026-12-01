@@ -63,7 +63,11 @@ impl SurfaceWindow {
         };
         let sidebar = self.behind_window.get_or_insert_with(|| {
             let sidebar = effects.visual(&self.surface);
-            sidebar.set_material(Material::Sidebar);
+            sidebar.set_material(if panels.sheet {
+                Material::Sheet
+            } else {
+                Material::Sidebar
+            });
             sidebar.set_blending_mode(BlendingMode::BehindWindow);
             sidebar
         });

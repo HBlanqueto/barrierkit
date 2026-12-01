@@ -287,16 +287,31 @@ pub(crate) fn sheet_window_root(
     });
     let style: SheetStyle = resolve(theme);
     let paints = Paints::current(ControlState::default());
-    rect().expanded().painted(&paints, &style.background).child(
-        rect()
-            .padding(Gaps::new_all(style.padding))
-            .on_sized(move |event: Event<SizedEventData>| {
-                let size = event.area.size;
-                let most = limit.map_or((0.0, 0.0), |limit| *limit.peek());
-                window.fit(sheet_fit((size.width, size.height), most));
-            })
-            .child(content.read().clone()),
-    )
+    // Where the compositor draws effects, it draws the sheet's material, as AppKit does under a native sheet.
+    let material = crate::glass::composed_by_compositor()
+        && !try_consume_root_context::<crate::platform::backdrop::NativeSheets>()
+            .is_some_and(|sheets| sheets.0);
+    let mut area = use_state(torin::prelude::Area::default);
+    let shown = *area.read();
+    let radius = match style.shape {
+        crate::styles::Shape::RoundedRectangle { radius, .. } => radius,
+        _ => 0.0,
+    };
+    crate::glass_panel::use_publish(material, radius, shown, false, true);
+    rect()
+        .expanded()
+        .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
+        .maybe(!material, |root| root.painted(&paints, &style.background))
+        .child(
+            rect()
+                .padding(Gaps::new_all(style.padding))
+                .on_sized(move |event: Event<SizedEventData>| {
+                    let size = event.area.size;
+                    let most = limit.map_or((0.0, 0.0), |limit| *limit.peek());
+                    window.fit(sheet_fit((size.width, size.height), most));
+                })
+                .child(content.read().clone()),
+        )
 }
 
 fn sheet(content: impl IntoElement, style: &SheetStyle) -> Rect {

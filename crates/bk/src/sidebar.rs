@@ -380,7 +380,13 @@ impl Component for Sidebar {
         use_provide_context(move || Engaged(engaged));
         let mut panel_area = use_state(Area::default);
         let native_pane = crate::glass_panel::native_pane_glass();
-        crate::glass_panel::use_publish(glass, 0.0, *panel_area.read(), native_pane);
+        crate::glass_panel::use_publish(
+            glass.is_some(),
+            0.0,
+            *panel_area.read(),
+            native_pane,
+            false,
+        );
         let span = controls.as_ref().map(|controls| controls.sidebar_span);
         if let Some(mut span) = span {
             let area = *panel_area.read();
