@@ -250,7 +250,7 @@ impl Runtime {
             None => options.app_id.clone(),
         };
         let utility = parent.is_some();
-        // A sheet is not a panel: it takes the keyboard and deactivates its parent, like AppKit.
+        // A sheet is not a panel: it takes the keyboard, and its parent stays activated, as AppKit keeps a window main under its sheet.
         let panel = utility && !options.modal || options.panel.is_some();
         let behavior = options.panel.unwrap_or(PanelBehavior::UTILITY);
         if let Some((parent, _)) = &parent {

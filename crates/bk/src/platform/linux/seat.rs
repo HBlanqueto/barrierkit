@@ -572,9 +572,12 @@ impl Runtime {
                 {
                     return None;
                 }
+                let context = surface.context.as_ref();
                 let owner = match &surface.menu_handle {
                     Some(_) => idx,
-                    None => self.surface_index_by_id(surface.context.as_ref()?.parent.as_ref()?)?,
+                    // A sheet holds the keyboard for itself: as under AppKit, no key equivalent reaches the window it covers.
+                    None if context?.modal => return None,
+                    None => self.surface_index_by_id(context?.parent.as_ref()?)?,
                 };
                 let menu = self.surfaces[owner].menu_handle.as_ref()?.snapshot().0;
                 crate::main_menu::find_menu_shortcut(&menu, modifiers, &key)
