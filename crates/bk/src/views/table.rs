@@ -1299,7 +1299,8 @@ impl Component for Table {
                             // Finder renames the only selected row whose name is pressed again, after the
                             // double-click pause; another press or a drag cancels it.
                             let serial = rename_press(rename_clock);
-                            let plain = crate::platform::modifier_flags().is_empty();
+                            let plain = event.button == Some(MouseButton::Left)
+                                && crate::platform::modifier_flags().is_empty();
                             let on_name = hit.replace(false);
                             if let Some(rename) = renames
                                 .clone()
