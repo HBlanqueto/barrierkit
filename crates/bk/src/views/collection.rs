@@ -665,6 +665,22 @@ impl Grid {
         ]
     }
 
+    // The items whose rows overlap the band `shown` of the grid: only those mount.
+    fn mounted(&self, count: usize, shown: Range<f32>) -> Vec<usize> {
+        let in_view = |top: f32| top + self.tile.1 > shown.start && top < shown.end;
+        match &self.cells {
+            Some(_) => (0..count)
+                .filter(|&index| in_view(self.slot(index).1))
+                .collect(),
+            None => self
+                .rows
+                .iter()
+                .filter(|(_, top)| in_view(*top))
+                .flat_map(|(items, _)| items.clone())
+                .collect(),
+        }
+    }
+
     // The top and bottom of the row that holds `index`, its margin included at the ends.
     fn row_span(&self, index: usize) -> (f32, f32) {
         let (_, top) = self.slot(index);
@@ -902,34 +918,58 @@ pub(crate) fn autoscroll(y: f32, (top, bottom): (f32, f32), edge: f32) -> f32 {
 }
 
 // The tiles wrapped in rows, each section under its header; torin 0.5.3 adds a wrapping node's extra
-// rows on top of a fixed height, so the rows wrap inside the grid rather than in it. Finder shows a
-// group as one row that scrolls sideways until «Show All» opens it into rows.
+// rows on top of a fixed height, so the rows wrap inside a node of the section's height rather than in it, below its
+// rows out of view. Finder shows a group as one row that scrolls sideways until «Show All» opens it into rows.
+// shortcut: a group's sideways row mounts all its items while it is in view; mount only those scrolled into it if a
+// group of thousands of items stalls.
 // shortcut: a band or a drop over a row scrolled sideways reads the tiles at their unscrolled places; keep the row's
 // offset in the grid if band selection in a scrolled group lands oddly.
 fn sectioned(
-    mut tiles: Vec<Element>,
+    mut tiles: Vec<(usize, Element)>,
     sections: &[(usize, Cow<'static, str>)],
+    grid: &Grid,
     expanded: &HashSet<usize>,
-    columns: usize,
     (style, trailing): (&CollectionViewStyle, f32),
     toggle: Callback<usize, ()>,
 ) -> Vec<Element> {
-    let wrap = |tiles: Vec<Element>| {
+    let (columns, total) = (grid.columns, grid.rows.last().map_or(0, |(row, _)| row.end));
+    let wrap = |tiles: Vec<(usize, Element)>, items: Range<usize>| {
+        let section_rows: Vec<&Range<usize>> = grid
+            .rows
+            .iter()
+            .map(|(row, _)| row)
+            .filter(|row| items.contains(&row.start))
+            .collect();
+        let above = tiles.first().map_or(0, |(first, _)| {
+            section_rows
+                .iter()
+                .position(|row| row.contains(first))
+                .unwrap_or(0)
+        });
         rect()
             .width(Size::fill())
-            .direction(Direction::Horizontal)
-            .content(Content::wrap())
-            .children(tiles)
+            .height(Size::px(section_rows.len() as f32 * style.tile_height))
+            .padding(Gaps::new(above as f32 * style.tile_height, 0.0, 0.0, 0.0))
+            .child(
+                rect()
+                    .width(Size::fill())
+                    .direction(Direction::Horizontal)
+                    .content(Content::wrap())
+                    .children(tiles.into_iter().map(|(_, tile)| tile)),
+            )
             .into_element()
     };
     if sections.is_empty() {
-        return vec![wrap(tiles)];
+        return vec![wrap(tiles, 0..total)];
     }
     let paints = Paints::current(ControlState::default());
     let mut parts = Vec::new();
+    let mut end = total;
     for (position, (start, title)) in sections.iter().enumerate().rev() {
-        let rest = tiles.split_off((*start).min(tiles.len()));
-        let count = rest.len();
+        let rest = tiles.split_off(tiles.partition_point(|(index, _)| index < start));
+        let items = *start..end;
+        end = *start;
+        let count = items.len();
         let collapsed = !expanded.contains(&position);
         let toggle = toggle.clone();
         let link = (count > columns).then(|| {
@@ -981,10 +1021,14 @@ fn sectioned(
                 .width(Size::fill())
                 .height(Size::px(style.tile_height))
                 .scroll_bar(false)
-                .child(rect().direction(Direction::Horizontal).children(rest))
+                .child(
+                    rect()
+                        .direction(Direction::Horizontal)
+                        .children(rest.into_iter().map(|(_, tile)| tile)),
+                )
                 .into_element()
         } else {
-            wrap(rest)
+            wrap(rest, items)
         });
         parts.push(header.into_element());
     }
@@ -1145,7 +1189,12 @@ impl Component for CollectionView {
         let primary = self.primary_action.clone();
         let rename_action = self.rename_action.clone();
         let target = *drop_target.read();
-        let tiles = self.items.iter().enumerate().map(|(index, (icon, name))| {
+        // Only the rows in view, one more each way, mount: a folder of 259,000 items would mount a tile for each.
+        let (_, scrolled): (i32, i32) = controller.into();
+        let shown_top = -scrolled as f32 - insets.top - style.tile_height;
+        let shown = shown_top..shown_top + *viewport.read() + 3.0 * style.tile_height;
+        let tiles = grid.mounted(count, shown).into_iter().map(|index| {
+            let (icon, name) = &self.items[index];
             let is_selected = chosen.contains(&index);
             let sole = is_selected && chosen.len() == 1;
             let renames = self.rename_action.clone();
@@ -1157,7 +1206,8 @@ impl Component for CollectionView {
                 .map(|(_, editor)| editor.clone());
             let primary_action = self.primary_action.clone();
             let open_menu = open_menu.clone();
-            Tile {
+            let tile = Tile {
+                index,
                 icon: icon.clone(),
                 frame: self.selection_frame.clone().filter(|_| lead == Some(index)),
                 name: name.clone(),
@@ -1220,8 +1270,8 @@ impl Component for CollectionView {
                         _ => {}
                     }
                 }),
-            }
-            .into_element()
+            };
+            (index, tile.into_element())
         });
         let names: Vec<Cow<'static, str>> =
             self.items.iter().map(|(_, name)| name.clone()).collect();
@@ -1525,7 +1575,6 @@ impl Component for CollectionView {
             })
             .children(match &placed_grid.cells {
                 Some(_) => tiles
-                    .enumerate()
                     .map(|(index, tile)| {
                         // The grid's padding already offsets its children; `slot` counts it too.
                         let (left, top) = placed_grid.slot(index);
@@ -1543,8 +1592,8 @@ impl Component for CollectionView {
                 None => sectioned(
                     tiles.collect(),
                     &self.sections,
+                    &placed_grid,
                     &expanded.read(),
-                    grid.columns,
                     (&style, insets.trailing),
                     Callback::new(move |section: usize| {
                         let mut shown = expanded.write();
@@ -1671,6 +1720,7 @@ impl Component for CollectionView {
 }
 
 struct Tile {
+    index: usize,
     icon: Element,
     frame: Option<Callback<Frame, ()>>,
     name: Cow<'static, str>,
@@ -1713,6 +1763,10 @@ impl PartialEq for Tile {
 }
 
 impl Component for Tile {
+    fn render_key(&self) -> DiffKey {
+        DiffKey::from(&self.index)
+    }
+
     fn render(&self) -> impl IntoElement {
         let style: CollectionViewStyle = resolve(&self.style);
         let state = ControlState {
@@ -2132,6 +2186,19 @@ mod tests {
         };
         assert_eq!(rows(&[]), vec![0..3, 3..10]);
         assert_eq!(rows(&[1]), vec![0..3, 3..7, 7..10]);
+    }
+
+    #[test]
+    fn only_the_rows_in_view_mount() {
+        let window = freya_testing::launch_test(rect);
+        let mounted = window.run_in(|| {
+            let style: CollectionViewStyle = crate::styles::ControlStyle::tengen();
+            let width = 2.0 * style.padding + 4.0 * style.tile_width;
+            let grid = Grid::new(&style, width, 10_000, &[], None, &HashSet::new());
+            let top = style.padding + 100.0 * style.tile_height;
+            grid.mounted(10_000, top..top + 2.0 * style.tile_height)
+        });
+        assert_eq!(mounted, (400..408).collect::<Vec<_>>());
     }
 
     #[test]

@@ -702,19 +702,21 @@ impl Component for Table {
                 }),
             };
             let movable = !self.fixed_columns.contains(&index);
-            // A double click on the divider fits the column to its widest cell, as AppKit's.
+            // A double click on the divider fits the column to its widest cell, as AppKit's; the cells are measured
+            // only then, as a table may hold hundreds of thousands of rows.
             let fitting = {
-                let font = style.font;
-                let texts: Vec<f32> = self
-                    .rows
-                    .iter()
-                    .filter_map(|row| row.get(index))
-                    .map(|text| measure_face(text, font))
-                    .collect();
+                let (font, rows) = (style.font, self.rows.clone());
                 let title = measure_face(&self.columns[index], style.header_font);
                 let icon = (!self.icons.is_empty())
                     .then(|| icon_box(style.icon_size) + style.icon_spacing);
-                divider_fit((&texts, title), position, icon, (padding_x, column_shift))
+                move || {
+                    let texts: Vec<f32> = rows
+                        .iter()
+                        .filter_map(|row| row.get(index))
+                        .map(|text| measure_face(text, font))
+                        .collect();
+                    divider_fit((&texts, title), position, icon, (padding_x, column_shift))
+                }
             };
             let handle = rect()
                 .position(
@@ -726,7 +728,7 @@ impl Component for Table {
                 .on_pointer_down(move |event: Event<PointerEventData>| {
                     event.stop_propagation();
                     if EventsCombos::<()>::pressed(event.global_location()).is_double() {
-                        widths.write()[index] = Some(fitting);
+                        widths.write()[index] = Some(fitting());
                         return;
                     }
                     let start = measured.peek()[index];

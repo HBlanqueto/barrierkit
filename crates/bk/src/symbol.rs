@@ -1259,6 +1259,35 @@ enum Source {
         height: u32,
         pixels: Bytes,
     },
+    Deferred(Deferred),
+}
+
+#[derive(Clone)]
+struct Deferred {
+    key: u64,
+    fallback: Symbol,
+    load: std::rc::Rc<dyn Fn() -> Option<Bytes>>,
+}
+
+impl PartialEq for Deferred {
+    fn eq(&self, other: &Self) -> bool {
+        (self.key, self.fallback) == (other.key, other.fallback)
+    }
+}
+
+// A deferred image loads its bytes in its own render, so only the rows a list mounts load theirs.
+#[derive(PartialEq)]
+struct DeferredImage(Image);
+
+impl Component for DeferredImage {
+    fn render(&self) -> impl IntoElement {
+        let mut image = self.0.clone();
+        if let Source::Deferred(deferred) = &image.source {
+            image.source =
+                (deferred.load)().map_or(Source::System(deferred.fallback), Source::Data);
+        }
+        Element::from(image)
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -1282,6 +1311,22 @@ impl Image {
 
     pub fn data(bytes: impl Into<Bytes>) -> Self {
         Self::from_source(Source::Data(bytes.into()))
+    }
+
+    /// An image whose bytes `load` gives only once it is drawn, `fallback` when it gives none; two with the same
+    /// `key` are the same image, so a list can build one for each of thousands of items and load only those it shows.
+    pub fn deferred(
+        key: impl Hash,
+        fallback: Symbol,
+        load: impl Fn() -> Option<Bytes> + 'static,
+    ) -> Self {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        key.hash(&mut hasher);
+        Self::from_source(Source::Deferred(Deferred {
+            key: hasher.finish(),
+            fallback,
+            load: std::rc::Rc::new(load),
+        }))
     }
 
     pub fn rgba(width: u32, height: u32, pixels: impl Into<Bytes>) -> Self {
@@ -1384,6 +1429,9 @@ impl Image {
 
 impl From<Image> for Element {
     fn from(image: Image) -> Self {
+        if matches!(image.source, Source::Deferred(_)) {
+            return DeferredImage(image).into_element();
+        }
         let style: ImageStyle = resolve(&image.style);
         let paints = Paints::current(ControlState::default());
         let color = paints.color(style.foreground.resolve(ControlState::default()));
@@ -1774,7 +1822,7 @@ fn cached_image(source: &Source, size: f32, treatment: Treatment) -> Option<Imag
     let (bytes, width) = match source {
         Source::Data(bytes) => (bytes.clone(), 0),
         Source::Rgba { width, pixels, .. } => (pixels.clone(), *width),
-        Source::System(_) => return None,
+        Source::System(_) | Source::Deferred(_) => return None,
     };
     let key = (SourceBytes(bytes), width, side, treatment.key());
     TEMPLATE_CACHE.with(|cache| {
@@ -1843,7 +1891,7 @@ fn raster(source: &Source, svg_side: u32) -> Option<SkImage> {
             );
             raster_from_data(&info, SkData::new_copy(pixels), *width as usize * 4)
         }
-        Source::System(_) => None,
+        Source::System(_) | Source::Deferred(_) => None,
     }
 }
 

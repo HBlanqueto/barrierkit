@@ -111,6 +111,10 @@ impl ScrollController {
         self.viewport.set_if_modified(size);
     }
 
+    pub(crate) fn viewport(self) -> (f32, f32) {
+        *self.viewport.read()
+    }
+
     pub(crate) fn set_content(mut self, size: (f32, f32)) {
         self.content.set_if_modified(size);
     }

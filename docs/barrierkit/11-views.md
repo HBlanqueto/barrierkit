@@ -572,7 +572,12 @@ view. Tiles sit on Finder's grid at its default 64 pt icon, measured on macOS
 26: `COLLECTION.tile` (112) apart both ways, `COLLECTION.inset` (10) from the
 edges, with no gap between them. The view scrolls, as `NSCollectionView`
 inside its `NSScrollView`, so it is not put in a `ScrollView`; the grid fills
-at least the visible height, so a press below the last row reaches it.
+at least the visible height, so a press below the last row reaches it. Only the
+rows in view, and one more each way, mount their tiles, so a folder of
+259,000 items costs what its visible rows cost; give its icons with
+[`Image::deferred`](04-appearance-and-tokens.md#images-and-template-rendering) so
+the others load none either. A group shown as one sideways row mounts all its
+items while the row is in view.
 
 ```rust
 CollectionView::new("Documents")
@@ -744,7 +749,8 @@ like Finder's column view (`NSBrowser`). Choosing a node with children, or
 one marked `expandable`, opens the next column. Columns are
 `DISCLOSURE.column_width` (200) wide and scroll sideways. A new path scrolls the
 last column into view, and each column scrolls its chosen row into view, as
-`NSBrowser` does. Each column ends in Finder's divider: a
+`NSBrowser` does. A column builds only its rows near the page in view, one page
+each side, so a column of 259,000 nodes builds a few hundred rows. Each column ends in Finder's divider: a
 `DISCLOSURE.column_divider` (11) rounded strip, `DISCLOSURE.column_divider_inset`
 (3) in from the column's edge and from the bars, with a two-bar grip
 `DISCLOSURE.column_grip_inset` (5) above its foot. Dragging it sets that column's
@@ -785,7 +791,10 @@ with the row they fell on when `accepts` takes it, else with the path of the
 column they fell in, once the drag ends, as `CollectionView` and `Table`. A
 folder row it accepts, held under the drag, is chosen after
 `DRAG.spring_delay_ms` or at once on Space, so its column opens; a drag that
-ends without a drop chooses the path and the rows it found again.
+ends without a drop chooses the path and the rows it found again. A spring
+never moves the columns under a pointer that stays still: while the drag
+springs, they keep the widest width they had and a choice reveals only the new
+column, and a drop waits until the pointer moves again over them.
 `.rename_action(|path| ..)` is SwiftUI's `renameAction`: Return with one node
 chosen, and a second press on the chosen node's name once the double-click
 pause (`TITLEBAR_DOUBLE_CLICK`) passes with no other press, as Finder's

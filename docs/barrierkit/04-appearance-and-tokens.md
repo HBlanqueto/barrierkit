@@ -285,6 +285,12 @@ an SVG stays sharp at every scale and takes the theme's color.
 height, rgba)` draws straight-alpha pixels, such as a status item's `Pixmap`.
 Both draw the image's own colors by default.
 
+`Image::deferred(key, fallback, load)` gets its bytes from `load` only once it is
+drawn, and draws the `fallback` symbol when `load` gives none. Two with the same
+`key` are the same image. A list builds one for each of its rows, and only the rows
+it mounts load theirs. A file manager's views build one per file, and a folder of
+259,000 files then loads icons only for those in view.
+
 `symbol::pixel_size(bytes)` reads a picture's width and height in pixels, so a view
 can show it at its own size, as Quick Look does. `symbol::rotated_png(bytes,
 clockwise)` turns a picture a quarter turn, as a file manager's Rotate Left and Right.

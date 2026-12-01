@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -17,7 +18,7 @@ use crate::drag::{DragPayload, StartDrag};
 use crate::elements::{Overrides, forward_key, forward_overrides};
 use crate::interaction::{track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
-use crate::scroll::{IdentityModifiers, ScrollPosition, ScrollView};
+use crate::scroll::{IdentityModifiers, ScrollPosition, ScrollView, use_scroll_controller};
 use crate::style::text;
 use crate::styles::Painted;
 use crate::styles::{
@@ -641,11 +642,7 @@ impl Component for Browser {
                 .last()
                 .is_some_and(|lead| chosen_rows.contains(lead));
         let last_column = current[..current.len().saturating_sub(1)].to_vec();
-        // Each choice shows the last column, as NSBrowser scrolls a new column into view.
         let mut shown = use_state(|| ScrollPosition::edge(Edge::Trailing));
-        use_side_effect_with_deps(&current, move |_| {
-            shown.set(ScrollPosition::edge(Edge::Trailing))
-        });
         let mut columns: Vec<(Vec<usize>, &[TreeNode])> = vec![(Vec::new(), &self.nodes)];
         for depth in 0..current.len() - usize::from(several) {
             let prefix = current[..=depth].to_vec();
@@ -705,15 +702,36 @@ impl Component for Browser {
         // The kit gets no file hover per element: each row's window area finds the row a drag rests on, among the
         // columns shown now.
         let row_areas = use_hook(|| Rc::new(RefCell::new(HashMap::<Vec<usize>, Area>::new())));
-        let shown_columns: Vec<(Vec<usize>, usize)> = columns
+        // Each column builds only its rows near the page in view, which it reports here as it scrolls.
+        let pages = use_state(HashMap::<Vec<usize>, (usize, usize)>::new);
+        let shown_columns: Vec<(Vec<usize>, Range<usize>)> = columns
             .iter()
-            .map(|(prefix, nodes)| (prefix.clone(), nodes.len()))
+            .map(|(prefix, nodes)| {
+                let built = built_rows(pages.read().get(prefix).copied(), nodes.len());
+                (prefix.clone(), built)
+            })
             .collect();
         // The folder row under a drag springs after DRAG.spring_delay_ms or on Space; a drag that ends without a
         // drop takes the path and the chosen rows back to where it found them, as Finder's.
         let springs = use_hook(|| Rc::new(Cell::new(0u64)));
         let mut hover_row = use_state(|| None::<Vec<usize>>);
         let mut sprung_from = use_state(|| None::<(Vec<usize>, Vec<usize>)>);
+        // A spring must not move the columns under a pointer that stays still: they keep the widest width they had
+        // during the drag, a drop waits until the pointer moves again over them, and a choice reveals only the new
+        // column (L68: a spring that shortened the path slid `/` under the pointer and a release dropped there).
+        let (mut held_width, mut row_width) = (use_state(|| None::<f32>), use_state(|| 0.0f32));
+        let (mut moved_at, mut last_hover) = (
+            use_state(|| None::<CursorPoint>),
+            use_state(CursorPoint::default),
+        );
+        // Each choice shows the last column, as NSBrowser scrolls a new column into view.
+        let last_depth = columns.last().map_or(0, |(prefix, _)| prefix.len());
+        use_side_effect_with_deps(&(current.clone(), last_depth), move |(_, last_depth)| {
+            shown.set(match sprung_from.peek().is_some() {
+                true => ScrollPosition::id(format!("column-{last_depth}"), None),
+                false => ScrollPosition::edge(Edge::Trailing),
+            })
+        });
         // Each column's longest name, within `DISCLOSURE.fitted_column_width`.
         let [narrowest, widest] = DISCLOSURE.fitted_column_width;
         let fits: Rc<HashMap<usize, f32>> = Rc::new(
@@ -742,7 +760,9 @@ impl Component for Browser {
                 .copied()
                 .or(fitted)
                 .unwrap_or(style.column_width);
-            let rows = nodes.iter().enumerate().map(|(index, node)| {
+            let built = built_rows(pages.read().get(&prefix).copied(), nodes.len());
+            let built_nodes = nodes.iter().enumerate().skip(built.start);
+            let rows = built_nodes.take(built.len()).map(|(index, node)| {
                 let mut target = prefix.clone();
                 target.push(index);
                 let (row_path, area_path) = (target.clone(), target.clone());
@@ -808,7 +828,7 @@ impl Component for Browser {
                         .into_element()
                     }
                 };
-                let element = row(
+                row(
                     &style,
                     paints,
                     state,
@@ -898,6 +918,9 @@ impl Component for Browser {
                 .map(drops.clone(), |row, (accepts, _)| {
                     let (column, dropped) = (prefix.clone(), dropped.clone());
                     row.on_file_drop(move |event: Event<FileEventData>| {
+                        if moved_at.peek().is_some() {
+                            return;
+                        }
                         let mut dropped = dropped.borrow_mut();
                         dropped.0 = Some(match accepts.call(row_path.clone()) {
                             true => row_path.clone(),
@@ -906,11 +929,7 @@ impl Component for Browser {
                         gather(&mut dropped.1, &event.file_paths);
                     })
                 })
-                .into_element();
-                match chosen {
-                    true => element.id(index.to_string()).into_element(),
-                    false => element,
-                }
+                .into_element()
             });
             let column = BrowserColumn {
                 prefix: prefix.clone(),
@@ -919,6 +938,10 @@ impl Component for Browser {
                     .copied()
                     .filter(|_| current.starts_with(&prefix)),
                 rows: rows.collect(),
+                first: built.start,
+                count: nodes.len(),
+                row_height: style.row_height,
+                pages,
             };
             let (menu, column_path) = (menu.clone(), prefix.clone());
             let inset = DISCLOSURE.column_divider_inset;
@@ -936,6 +959,9 @@ impl Component for Browser {
                 .map(drops.clone(), |column_view, _| {
                     let (column, dropped) = (prefix.clone(), dropped.clone());
                     column_view.on_file_drop(move |event: Event<FileEventData>| {
+                        if moved_at.peek().is_some() {
+                            return;
+                        }
                         let mut dropped = dropped.borrow_mut();
                         dropped.0.get_or_insert_with(|| column.clone());
                         gather(&mut dropped.1, &event.file_paths);
@@ -991,6 +1017,7 @@ impl Component for Browser {
                         ),
                 )
                 .content(torin::prelude::Content::flex())
+                .id(format!("column-{}", prefix.len()))
                 .into_element()
         });
         let nodes = self.nodes.clone();
@@ -1006,6 +1033,12 @@ impl Component for Browser {
             if from.peek().is_none() {
                 from.set(Some((chosen.peek().clone(), chosen_rows.peek().clone())));
             }
+            let (mut held, mut moved) = (held_width, moved_at);
+            let width = held
+                .peek()
+                .map_or(*row_width.peek(), |held| held.max(*row_width.peek()));
+            held.set(Some(width));
+            moved.set(Some(*last_hover.peek()));
             chosen_rows.set_if_modified(Vec::new());
             chosen.set(target);
         };
@@ -1052,6 +1085,10 @@ impl Component for Browser {
             // The hover's end after the drop events closes the drop, as on Linux it follows at once.
             .map(hover_accepts, |root, accepts| {
                 root.on_global_file_hover(move |event: Event<FileEventData>| {
+                    if moved_at.peek().is_some_and(|moved| moved != event.cursor) {
+                        moved_at.set(None);
+                    }
+                    last_hover.set_if_modified(event.cursor);
                     let at = (event.cursor.x as f32, event.cursor.y as f32).into();
                     let over = hover_areas
                         .borrow()
@@ -1082,6 +1119,8 @@ impl Component for Browser {
                 root.on_global_file_hover_cancelled(move |_| {
                     ending.set(ending.get() + 1);
                     hover_row.set_if_modified(None);
+                    moved_at.set_if_modified(None);
+                    held_width.set_if_modified(None);
                     let (target, paths) = std::mem::take(&mut *ended.borrow_mut());
                     let origin = sprung_from.peek().clone();
                     if origin.is_some() {
@@ -1224,6 +1263,12 @@ impl Component for Browser {
                         rect()
                             .direction(Direction::Horizontal)
                             .height(Size::fill())
+                            .map(*held_width.read(), |columns, held| {
+                                columns.min_width(Size::px(held))
+                            })
+                            .on_sized(move |event: Event<SizedEventData>| {
+                                row_width.set_if_modified(event.area.width());
+                            })
                             .children(views)
                             .maybe_child(preview),
                     ),
@@ -1251,12 +1296,17 @@ fn column_grip(style: &OutlineViewStyle, paints: &Paints) -> Rect {
         .child(line(light))
 }
 
-// A column scrolls its chosen row into view when the choice changes, as NSBrowser's `scrollRowToVisible:`.
+// A column scrolls its chosen row into view when the choice changes, as NSBrowser's `scrollRowToVisible:`. It holds
+// the rows `first..` of its `count`, and reports the page it scrolls to so the browser builds the rows near it.
 #[derive(PartialEq)]
 struct BrowserColumn {
     prefix: Vec<usize>,
     chosen: Option<usize>,
     rows: Vec<Element>,
+    first: usize,
+    count: usize,
+    row_height: f32,
+    pages: State<HashMap<Vec<usize>, (usize, usize)>>,
 }
 
 impl Component for BrowserColumn {
@@ -1265,21 +1315,48 @@ impl Component for BrowserColumn {
     }
 
     fn render(&self) -> impl IntoElement {
-        let mut shown = use_state(ScrollPosition::default);
-        use_side_effect_with_deps(&self.chosen, move |chosen| {
-            if let Some(row) = chosen {
-                shown.set(ScrollPosition::id(row.to_string(), None));
+        let controller = use_scroll_controller();
+        let (_, offset): (i32, i32) = controller.into();
+        let (row_height, viewport) = (self.row_height.max(1.0), controller.viewport().1);
+        let page_rows = (viewport / row_height).ceil() as usize;
+        let page = (-offset).max(0) as usize / row_height as usize / page_rows.max(1);
+        let (prefix, mut pages) = (self.prefix.clone(), self.pages);
+        use_side_effect_with_deps(&(page, page_rows), move |&(page, page_rows)| {
+            if page_rows > 0 && pages.peek().get(&prefix) != Some(&(page, page_rows)) {
+                pages.write().insert(prefix.clone(), (page, page_rows));
             }
         });
-        ScrollView::new()
+        // The ScrollView pads its rows by the bars over it; a revealed row clears them too, as the collection's does.
+        let insets = crate::modifiers::use_safe_area_insets();
+        let cleared = insets.top + insets.bottom;
+        use_side_effect_with_deps(
+            &(self.chosen, viewport > 0.0),
+            move |&(chosen, laid_out)| {
+                if let Some(row) = chosen.filter(|_| laid_out) {
+                    let top = TABLE.body_inset + row as f32 * row_height;
+                    controller.reveal_y(top, top + row_height + cleared);
+                }
+            },
+        );
+        rect()
             .width(Size::flex(1.0))
             .height(Size::fill())
-            .scroll_position(shown)
+            .on_sized(move |event: Event<SizedEventData>| {
+                controller.set_viewport((event.area.width(), event.area.height()));
+            })
             .child(
-                rect()
-                    .width(Size::fill())
-                    .padding(Gaps::new(TABLE.body_inset, 0.0, 0.0, 0.0))
-                    .children(self.rows.clone()),
+                ScrollView::new().controller(controller).expanded().child(
+                    rect()
+                        .width(Size::fill())
+                        .height(Size::px(TABLE.body_inset + self.count as f32 * row_height))
+                        .padding(Gaps::new(
+                            TABLE.body_inset + self.first as f32 * row_height,
+                            0.0,
+                            0.0,
+                            0.0,
+                        ))
+                        .children(self.rows.clone()),
+                ),
             )
     }
 }
@@ -1297,14 +1374,23 @@ fn open_menu(menu: &Option<ContextMenu>, target: (Vec<usize>, Option<usize>), at
 /// node's first child, ← back to its column's parent; the first node when nothing is chosen.
 /// The path and the rows a press on `target` leaves, as NSBrowser's: ⌘ toggles a row and ⇧ extends a range
 /// in the column of the path's last node; any other press chooses `target` alone.
-/// Whether `row` is a row of a column shown now (`shown`: each column's path and its number of rows).
-fn is_shown(shown: &[(Vec<usize>, usize)], row: &[usize]) -> bool {
+/// Whether `row` is a row of a column shown now (`shown`: each column's path and the rows it builds).
+fn is_shown(shown: &[(Vec<usize>, Range<usize>)], row: &[usize]) -> bool {
     row.split_last().is_some_and(|(&index, column)| {
         shown
             .iter()
-            .any(|(prefix, count)| prefix == column && index < *count)
+            .any(|(prefix, built)| prefix == column && built.contains(&index))
     })
 }
+
+// The rows a column of `count` builds: its page in view, `(page, rows a page)`, and one page each side; before the
+// column has laid out, its first rows.
+fn built_rows(page: Option<(usize, usize)>, count: usize) -> Range<usize> {
+    let (page, rows) = page.unwrap_or((0, FIRST_PAGE_ROWS));
+    (page.saturating_sub(1) * rows).min(count)..((page + 2) * rows).min(count)
+}
+
+const FIRST_PAGE_ROWS: usize = 64;
 
 type BrowserDrop = (
     Callback<Vec<usize>, bool>,
@@ -1574,12 +1660,23 @@ mod tests {
 
     #[test]
     fn only_rows_of_the_columns_shown_now_take_a_drag() {
-        let shown = vec![(vec![], 3), (vec![1], 2)];
+        let shown = vec![(vec![], 0..3), (vec![1], 0..2), (vec![2], 40..80)];
         assert!(is_shown(&shown, &[2]));
         assert!(is_shown(&shown, &[1, 1]));
         assert!(!is_shown(&shown, &[1, 2]));
         assert!(!is_shown(&shown, &[0, 0]));
         assert!(!is_shown(&shown, &[]));
+        assert!(is_shown(&shown, &[2, 40]));
+        assert!(!is_shown(&shown, &[2, 39]));
+    }
+
+    #[test]
+    fn a_column_builds_the_page_in_view_and_one_each_side() {
+        assert_eq!(built_rows(None, 10), 0..10);
+        assert_eq!(built_rows(None, 1000), 0..2 * FIRST_PAGE_ROWS);
+        assert_eq!(built_rows(Some((0, 20)), 1000), 0..40);
+        assert_eq!(built_rows(Some((3, 20)), 1000), 40..100);
+        assert_eq!(built_rows(Some((49, 20)), 1000), 960..1000);
     }
 
     #[test]
@@ -1652,6 +1749,77 @@ mod tests {
         assert_eq!(chosen(), (vec![0], vec![]));
         hover(&mut window, FileEventName::FileHoverCancelled);
         assert_eq!(chosen(), (vec![2], vec![1, 2]));
+    }
+
+    thread_local! {
+        static LANDED: std::cell::RefCell<Vec<Vec<usize>>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    // Four columns, wider than the window: each level's "0" opens the next, and "1" is a folder of its own.
+    fn shortening_browser() -> impl IntoElement {
+        let level = |below: Option<Vec<TreeNode>>| -> Vec<TreeNode> {
+            let first = below
+                .into_iter()
+                .flatten()
+                .fold(TreeNode::new("0"), TreeNode::child);
+            vec![first, TreeNode::new("1").child(TreeNode::new("x"))]
+        };
+        let nodes = level(Some(level(Some(level(Some(level(None)))))));
+        let path = use_state(|| vec![0, 0, 0]);
+        Browser::new("x", nodes).selection(path).drop_destination(
+            |_: Vec<usize>| true,
+            |(_, target): (Vec<PathBuf>, Vec<usize>)| {
+                LANDED.with(|landed| landed.borrow_mut().push(target))
+            },
+        )
+    }
+
+    #[test]
+    fn a_release_right_after_a_spring_that_shortens_the_path_drops_nowhere() {
+        use freya_core::integration::{FileEventName, PlatformEvent};
+        let (timers, queue) = crate::platform::Timers::for_tests();
+        let size = torin::prelude::Size2D::new(600.0, 300.0);
+        let (mut window, _) = freya_testing::TestingRunner::new(
+            shortening_browser,
+            size,
+            move |runner| {
+                runner.provide_root_context(move || timers);
+            },
+            1.0,
+        );
+        for _ in 0..4 {
+            window.sync_and_update();
+        }
+        let y = (TABLE.body_inset + 1.5 * DISCLOSURE.row_height) as f64;
+        let send = |window: &mut freya_testing::TestingRunner, name, x: f64, file: Option<&str>| {
+            window.send_event(PlatformEvent::File {
+                name,
+                cursor: CursorPoint::new(x, y),
+                file_paths: file.map(PathBuf::from).into_iter().collect(),
+            });
+            window.sync_and_update();
+        };
+        let drag = |window: &mut freya_testing::TestingRunner, moves: bool| {
+            // The second column's folder "1" lies under x = 30 while the window shows the last three columns.
+            send(window, FileEventName::FileHover, 30.0, None);
+            let due: Vec<_> = queue.borrow_mut().drain(..).collect();
+            for (_, spring) in due {
+                window.run_in(|| spring());
+            }
+            for _ in 0..4 {
+                window.sync_and_update();
+            }
+            let x = if moves { 31.0 } else { 30.0 };
+            if moves {
+                send(window, FileEventName::FileHover, x, None);
+            }
+            send(window, FileEventName::FileDrop, x, Some("/tmp/f.txt"));
+            send(window, FileEventName::FileHoverCancelled, x, None);
+            LANDED.with(|landed| landed.borrow_mut().drain(..).collect::<Vec<_>>())
+        };
+        assert_eq!(drag(&mut window, false), Vec::<Vec<usize>>::new());
+        assert_eq!(drag(&mut window, true), vec![vec![0, 1]]);
     }
 
     #[test]
