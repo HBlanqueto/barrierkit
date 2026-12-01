@@ -7,10 +7,15 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSControlStateValueMixed, NSControlStateValueOff, NSControlStateValueOn,
-    NSEventModifierFlags, NSImage, NSMenu, NSMenuItem,
+    NSApplication, NSButton, NSCellImagePosition, NSControlStateValueMixed, NSControlStateValueOff,
+    NSControlStateValueOn, NSEventModifierFlags, NSImage, NSMenu, NSMenuItem,
+    NSUserInterfaceItemIdentification, NSView,
 };
-use objc2_foundation::{NSBundle, NSData, NSObject, NSObjectProtocol, NSSize, NSString, ns_string};
+use objc2_foundation::{
+    NSBundle, NSData, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, ns_string,
+};
+
+use ctdesign::Rgba;
 
 use super::symbol::symbol_image;
 use super::with_runtime;
@@ -62,7 +67,18 @@ enum Entry {
     Services {
         title: String,
     },
+    Palette {
+        swatches: Vec<Swatch>,
+    },
     Separator,
+}
+
+#[derive(Debug, PartialEq)]
+struct Swatch {
+    id: String,
+    title: String,
+    fill: Rgba,
+    enabled: bool,
 }
 
 const SERVICES: &str = "app-services";
@@ -156,7 +172,7 @@ fn menu_image(icon: &MenuIcon) -> Option<Retained<NSImage>> {
 fn entries(items: &[MenuItem]) -> Vec<Entry> {
     items
         .iter()
-        .filter_map(|item| match item {
+        .map(|item| match item {
             MenuItem::Action {
                 id,
                 label,
@@ -166,7 +182,7 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 alternate,
                 icon,
                 ..
-            } => Some(Entry::Action {
+            } => Entry::Action {
                 id: id.clone(),
                 title: label.to_string(),
                 key: shortcut.as_deref().and_then(key_equivalent),
@@ -174,31 +190,50 @@ fn entries(items: &[MenuItem]) -> Vec<Entry> {
                 state: state(check),
                 alternate: *alternate,
                 image: icon.clone(),
-            }),
+            },
             MenuItem::Submenu {
                 id: Some(id),
                 label,
                 ..
-            } if id == SERVICES => Some(Entry::Services {
+            } if id == SERVICES => Entry::Services {
                 title: label.to_string(),
-            }),
+            },
             MenuItem::Submenu {
                 label,
                 enabled,
                 items,
                 icon,
                 ..
-            } => Some(Entry::Submenu {
+            } => Entry::Submenu {
                 title: label.to_string(),
                 enabled: *enabled,
                 items: entries(items),
                 image: icon.clone(),
-            }),
-            MenuItem::Header { label, .. } => Some(Entry::Header {
+            },
+            MenuItem::Header { label, .. } => Entry::Header {
                 title: label.to_string(),
-            }),
-            MenuItem::Separator => Some(Entry::Separator),
-            MenuItem::Palette { .. } => None,
+            },
+            MenuItem::Separator => Entry::Separator,
+            MenuItem::Palette { items } => Entry::Palette {
+                swatches: items
+                    .iter()
+                    .filter_map(|item| match item {
+                        MenuItem::Action {
+                            id,
+                            label,
+                            enabled,
+                            icon: Some(MenuIcon::Swatch(fill)),
+                            ..
+                        } => Some(Swatch {
+                            id: id.clone(),
+                            title: label.to_string(),
+                            fill: *fill,
+                            enabled: *enabled,
+                        }),
+                        _ => None,
+                    })
+                    .collect(),
+            },
         })
         .collect()
 }
@@ -220,6 +255,18 @@ define_class!(
                 .representedObject()
                 .and_then(|object| object.downcast::<NSString>().ok())
             {
+                fire(&id.to_string(), *self.ivars());
+            }
+        }
+
+        // A dot of a palette row: the button's identifier is the kit's id, and the click closes the menu, as an item's does.
+        #[unsafe(method(firePalette:))]
+        fn fire_palette(&self, button: &NSButton) {
+            // SAFETY: the open menu holds the item that holds the button, all alive while its action runs.
+            if let Some(menu) = button.enclosingMenuItem().and_then(|item| unsafe { item.menu() }) {
+                menu.cancelTracking();
+            }
+            if let Some(id) = button.identifier() {
                 fire(&id.to_string(), *self.ivars());
             }
         }
@@ -365,6 +412,10 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
         } => (title, *enabled, None, None, State::Off, image.as_ref()),
         Entry::Header { title } => (title, false, None, None, State::Off, None),
         Entry::Services { title } => (title, true, None, None, State::Off, None),
+        Entry::Palette { swatches } => {
+            item.setView(Some(&palette_view(installed, swatches)));
+            return;
+        }
         Entry::Separator => return,
     };
     item.setTitle(&text(title));
@@ -436,6 +487,56 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
     }
 }
 
+const PALETTE_FOOT: f64 = 1.0;
+
+// Finder's row of tag dots: a button per color in the menu's square cells, as the kit's own menus lay the row out.
+fn palette_view(installed: &Installed, swatches: &[Swatch]) -> Retained<NSView> {
+    let menu = crate::theme::resolved().menu;
+    let (cell, inset) = (f64::from(menu.item_height), f64::from(menu.item_padding_x));
+    // Finder's row is a point taller than an item, below its dots (separator to separator: 60 against 59).
+    let size = NSSize::new(
+        inset * 2.0 + cell * swatches.len() as f64,
+        cell + PALETTE_FOOT,
+    );
+    let view = NSView::initWithFrame(
+        NSView::alloc(installed.mtm),
+        NSRect::new(NSPoint::new(0.0, 0.0), size),
+    );
+    for (index, swatch) in swatches.iter().enumerate() {
+        let frame = NSRect::new(
+            NSPoint::new(inset + cell * index as f64, PALETTE_FOOT),
+            NSSize::new(cell, cell),
+        );
+        let button = NSButton::initWithFrame(NSButton::alloc(installed.mtm), frame);
+        button.setBordered(false);
+        button.setRefusesFirstResponder(true);
+        button.setImagePosition(NSCellImagePosition::ImageOnly);
+        button.setImage(swatch_image(swatch.fill, menu.icon_size).as_deref());
+        button.setEnabled(swatch.enabled);
+        button.setToolTip(Some(&text(&swatch.title)));
+        button.setIdentifier(Some(&text(&swatch.id)));
+        // SAFETY: `firePalette:` is `Target`'s action, and `Target` lives in `Installed` as long as the menu.
+        unsafe {
+            button.setTarget(Some(&installed.target));
+            button.setAction(Some(sel!(firePalette:)));
+        }
+        view.addSubview(&button);
+    }
+    view
+}
+
+// A dot `side` points across, drawn at twice its size for a Retina screen.
+fn swatch_image(fill: Rgba, side: f32) -> Option<Retained<NSImage>> {
+    let [red, green, blue, _] = fill.to_rgba8();
+    let svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#{red:02x}{green:02x}{blue:02x}"/></svg>"##
+    );
+    let png = crate::symbol::fit_png(svg.as_bytes(), (side * 2.0).round() as u32)?;
+    let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png))?;
+    image.setSize(NSSize::new(f64::from(side), f64::from(side)));
+    Some(image)
+}
+
 fn named(id: &str, app: &str) -> Option<String> {
     Some(match id {
         _ if id == HELP.id => crate::i18n::text!("help-app", app = app),
@@ -487,8 +588,9 @@ fn same_kind(item: &NSMenuItem, entry: &Entry) -> bool {
     match entry {
         Entry::Separator => item.isSeparatorItem(),
         Entry::Submenu { .. } | Entry::Services { .. } => item.hasSubmenu(),
+        Entry::Palette { .. } => item.view().is_some(),
         Entry::Action { .. } | Entry::Header { .. } => {
-            !item.isSeparatorItem() && !item.hasSubmenu()
+            !item.isSeparatorItem() && !item.hasSubmenu() && item.view().is_none()
         }
     }
 }
@@ -726,4 +828,30 @@ pub(super) fn fire(id: &str, owner: Option<u64>) {
         runtime.install_timers();
         runtime.redraw_all();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_palette_becomes_a_row_of_swatches_and_drops_an_item_without_one() {
+        let red = Rgba::rgb8(255, 0, 0);
+        let items = [MenuItem::palette(vec![
+            MenuItem::action("tag-dot:0", "Rojo").with_icon(MenuIcon::Swatch(red)),
+            MenuItem::action("plain", "Plain"),
+        ])];
+        let swatch = Swatch {
+            id: "tag-dot:0".into(),
+            title: "Rojo".into(),
+            fill: red,
+            enabled: true,
+        };
+        assert_eq!(
+            entries(&items),
+            [Entry::Palette {
+                swatches: vec![swatch]
+            }]
+        );
+    }
 }
