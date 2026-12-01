@@ -353,7 +353,7 @@ Animations:
 | Anchor moved | One frame | measured | MP §2 |
 | Interrupted | A `close` at 65 % jumps to full size, then dismisses | measured | MP §2 |
 
-Token: `POPOVER` (`radius` 20, `arrow-width` 25.42, `arrow-height` 13, `arrow-tip-radius` 4, `arrow-fillet` 4 — the measured arrow is 26.17 × 12.41 with 4.46 and 4.83). None for the appear and dismiss springs and the shadow. Added for the compositor: `GLASS_POPOVER_*` (appear and dismiss springs), `GLASS_POPOVER_LIGHT_SHADOW` and `_DARK_SHADOW`.
+Token: `POPOVER` (`radius` 20, `arrow-width` 26.17, `arrow-height` 12.41, `arrow-tip-radius` 4.46, `arrow-fillet` 4.83, the measured arrow). None for the appear and dismiss springs and the shadow. Added for the compositor: `GLASS_POPOVER_*` (appear and dismiss springs), `GLASS_POPOVER_LIGHT_SHADOW` and `_DARK_SHADOW`.
 
 ## 10. Sheets
 

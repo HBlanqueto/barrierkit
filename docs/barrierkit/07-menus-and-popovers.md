@@ -317,7 +317,7 @@ own view, as an `NSToolbarItem`'s popover does.
 
 On Linux the app asks Malaysia, with `limitless_window_style_v1.set_popover` (version
 2), for the shape of `NSPopover` on macOS 26: a continuous 20 px corner and a
-25.42 × 13 px arrow with a round tip, filleted into the body, pointing at the
+26.17 × 12.41 px arrow with a round tip, filleted into the body, pointing at the
 centre of the anchor. The compositor clips, borders and shadows that shape
 ([Malaysia ADR 0059](https://github.com/HBlanqueto/malaysia/blob/main/docs/decisions.md)).
 The measurements come from the Flutter package
@@ -365,15 +365,15 @@ material under the popup; `theme::over_glass`, tooltips and popovers read it.
 The compositor puts the arrow on the edge that faces the anchor rectangle:
 the bottom edge when the popup opens above it, the right edge when it opens
 to its left, the left edge when it opens to its right, and the top edge
-otherwise. Add `POPOVER.arrow_height` (13) on that edge to `spec.size` and
+otherwise. Add `POPOVER.arrow_height` (12.41) on that edge to `spec.size` and
 leave that band empty in `content`.
 
 `PopoverShape` picks the corner and the arrow:
 
 | Shape | Corner | Arrow | Used by |
 |---|---|---|---|
-| `Popover` | `POPOVER.radius` (20) | `POPOVER`, 25.42 × 13 | `Popover` |
-| `Menu` | the menu corner, `components.shell.menu.panel.radius` (12; `CORNER_MENU.fitted` 12.5) | `POPOVER`, 25.42 × 13, with the `DOCK_MENU_ARROW_*` tip (6) and fillet (8) | the desktop shell's Dock menu |
+| `Popover` | `POPOVER.radius` (20) | `POPOVER`, 26.17 × 12.41 | `Popover` |
+| `Menu` | the menu corner, `components.shell.menu.panel.radius` (12; `CORNER_MENU.fitted` 12.5) | `POPOVER`, 26.17 × 12.41, with the `DOCK_MENU_ARROW_*` tip (6) and fillet (8) | the desktop shell's Dock menu |
 | `Label` | `DOCK_LABEL_RADIUS` (12, the menu bar's title pill), with circular arcs | `DOCK_LABEL_ARROW_*`, 22 × 6.5 | the name over a Dock icon |
 
 `Menu` and `Label` need `limitless_window_style_v1.set_popover_shape`
