@@ -437,6 +437,13 @@
   --bk-path-control-name-padding: 3;
   --bk-path-control-fade: 10;
   --bk-path-control-hover-ms: 200;
+  --bk-tag-dots-diameter: 10;
+  --bk-tag-dots-step: 5;
+  --bk-tag-dots-gap: 1;
+  --bk-tag-dots-rim: 1;
+  --bk-tag-dots-label-gap: 6;
+  --bk-tag-dots-trailing-inset: 8;
+  --bk-tag-dots-chevron-gap: 0;
   --bk-icon-picker-columns: 6;
   --bk-icon-picker-cell: 44;
   --bk-icon-picker-image: 32;
