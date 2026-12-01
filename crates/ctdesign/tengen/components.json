@@ -1760,6 +1760,7 @@
       "alert-width": 260,
       "alert-max-width": 304,
       "alert-padding": 16,
+      "alert-text-inset": 2,
       "alert-spacing": 10,
       "alert-line-height": 16,
       "button-width": 84,

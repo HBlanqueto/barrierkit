@@ -1054,7 +1054,7 @@ Alert::new("Forget this network?", "You will have to type the password again.")
 The alert grows with its texts, as `NSAlert` does: `DIALOG_ALERT_WIDTH` (260)
 with short ones, up to `DIALOG_ALERT_MAX_WIDTH` (304, Finder's rename alerts),
 and they wrap beyond. It splits its two large buttons evenly, 16 from the sides
-and the bottom (`DIALOG_ALERT_PADDING`), while the texts keep the sheet's 20;
+and the bottom (`DIALOG_ALERT_PADDING`), while the texts keep the sheet's 20 and `DIALOG_ALERT_TEXT_INSET` (2) more on each side, AppKit's text field padding;
 the buttons stack when a title does not fit half the row. Title and message are one color and 16 a line, 10
 apart (`DIALOG_ALERT_SPACING`). Built by hand, it does not close itself: the
 callbacks stop drawing it; `.alert(is_presented, ..)` closes it. Its glass and

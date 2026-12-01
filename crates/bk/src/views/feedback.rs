@@ -6,8 +6,8 @@ use freya_core::integration::AppComponent;
 
 use ctdesign::{
     DIALOG_ALERT_BADGE, DIALOG_ALERT_CAUTION, DIALOG_ALERT_CAUTION_AT, DIALOG_ALERT_CAUTION_SIZE,
-    DIALOG_ALERT_HELP_INSET, DIALOG_ALERT_HELP_SIZE, DIALOG_BUTTON_WIDTH, DIALOG_SHEET_HEIGHT,
-    DIALOG_SHEET_WIDTH, SPACE_2,
+    DIALOG_ALERT_HELP_INSET, DIALOG_ALERT_HELP_SIZE, DIALOG_ALERT_TEXT_INSET, DIALOG_BUTTON_WIDTH,
+    DIALOG_SHEET_HEIGHT, DIALOG_SHEET_WIDTH, SPACE_2,
 };
 
 use crate::elements::{HStack, Overrides, forward_container, forward_overrides};
@@ -615,7 +615,14 @@ impl Component for Alert {
         let inset = sheet_style.padding - style.padding;
         let padding = style.padding;
         let gap = style.buttons_margin_top;
-        let width = alert_width(&style, sheet_style.padding, &self.title, &self.message);
+        let width = alert_width(
+            &style,
+            sheet_style.padding + DIALOG_ALERT_TEXT_INSET,
+            &self.title,
+            &self.message,
+        );
+        // NSTextField lays its text 2 points in from its frame (its line fragment padding), the icon none.
+        let text_inset = Gaps::new(0.0, DIALOG_ALERT_TEXT_INSET, 0.0, DIALOG_ALERT_TEXT_INSET);
         // NSAlert stacks two buttons too when a title does not fit half the row.
         let large = ButtonStyle::tengen().sized(ControlSize::Large);
         let half = (width - 2.0 * padding - style.buttons_spacing) / 2.0;
@@ -759,6 +766,7 @@ impl Component for Alert {
                                 style.title_font,
                                 paints.color(style.title.resolve(state)),
                             )
+                            .margin(text_inset)
                             .max_lines(None),
                         )
                         .maybe_child((!self.message.is_empty()).then(|| {
@@ -767,6 +775,7 @@ impl Component for Alert {
                                 style.message_font,
                                 paints.color(style.message.resolve(state)),
                             )
+                            .margin(text_inset)
                             .max_lines(None)
                         })),
                 )
