@@ -1156,6 +1156,9 @@
   --bk-collection-editor-inset: 3;
   --bk-collection-header-height: 32;
   --bk-collection-header-inset: 18;
+  --bk-collection-trailing-icon-inset: 6;
+  --bk-collection-trailing-label-gap: 12;
+  --bk-collection-trailing-label-width: 100;
   --bk-split-panes-divider: 1;
   --bk-split-panes-grab: 5;
   --bk-split-panes-pane-min: 60;

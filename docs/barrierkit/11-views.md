@@ -582,8 +582,9 @@ CollectionView::new("Documents")
 | Method | Effect |
 |---|---|
 | `CollectionView::new(label)` | An empty grid; `label` names it for accessibility |
-| `.item(icon, name)` | A tile with a `COLLECTION.icon` (64) icon area and the name under it |
+| `.item(icon, name)` | A tile with a `COLLECTION.icon` (64) icon area and the name under it; with the style's `label_position: Edge::Trailing` the name sits right of the icon instead, left-aligned, `COLLECTION.trailing_label_gap` (12) past the icon's backing, at most `COLLECTION.trailing_label_width` (100) wide in two lines, centered on the icon, which stands `COLLECTION.trailing_icon_inset` (6) in from the tile's edge, as Finder's «Posición de la etiqueta: Derecha» (icon-view.md, measured on macOS 27.2); a rubber band and a drag follow that layout |
 | `.tag_dots(dots)` | Each item's [`TagDots`](05-controls.md#adornments), by index, `TAG_DOTS.label_gap` (6) before its name and beside its first line, as Finder's icon view; the name wraps in the width left |
+| `.item_info(Vec<Option<String>>)` | A line under each item's name, by index, in the style's `info_font` (`FOOTNOTE`) and `info` ink (the accent; the selection's ink while selected), as Finder's «Mostrar información»: a folder's item count, a file's size |
 | `.selection(State<Vec<usize>>)` | The selected items; a click writes them. Without it items do not select |
 | `.on_selection_frame(\|frame\| ..)` | Gets the last selected item's icon frame, in window points, each time it is laid out: when the selection reaches it, when it scrolls and when the window resizes. A popover then points at the icon, as Finder's Customize Folder does, after a keyboard selection too |
 | `.primary_action(\|items: Vec<usize>\| ..)` | Runs on a double click of an item, with the selection, or that item alone without `.selection`; SwiftUI's `primaryAction`, without Return |

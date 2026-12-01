@@ -1367,6 +1367,9 @@ pub struct CollectionMetrics {
     pub editor_inset: f32,
     pub header_height: f32,
     pub header_inset: f32,
+    pub trailing_icon_inset: f32,
+    pub trailing_label_gap: f32,
+    pub trailing_label_width: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

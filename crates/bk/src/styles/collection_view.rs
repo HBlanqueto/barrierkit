@@ -1,8 +1,8 @@
-use ctdesign::{CALLOUT, COLLECTION, Font, HAIRLINE, HEADLINE, Rgba, TITLE_3};
+use ctdesign::{CALLOUT, COLLECTION, FOOTNOTE, Font, HAIRLINE, HEADLINE, Rgba, TITLE_3};
 
 use crate::style::Palette;
 use crate::styles::button::rounded;
-use crate::styles::{ControlStyle, Role, Shape, ShapeStyle, StateValue};
+use crate::styles::{ControlStyle, Edge, Role, Shape, ShapeStyle, StateValue};
 
 #[derive(Clone, Debug)]
 pub struct CollectionViewStyle {
@@ -18,6 +18,13 @@ pub struct CollectionViewStyle {
     pub icon_padding: f32,
     /// Tengen: `COLLECTION.label_gap`, from the icon's backing to the name.
     pub label_spacing: f32,
+    /// Tengen: `Edge::Bottom`; `Edge::Trailing` sets the name, left-aligned, right of the icon, as Finder's
+    /// «Posición de la etiqueta: Derecha» (`COLLECTION.trailing_*`).
+    pub label_position: Edge,
+    /// Tengen: `FOOTNOTE`, the font of the line `CollectionView::item_info` adds under the name.
+    pub info_font: Font,
+    /// Tengen: `ShapeStyle::Accent`, the ink of that line, as Finder's.
+    pub info: ShapeStyle,
     /// Tengen: `COLLECTION.label_inset_x`, the name's backing past the text on each side.
     pub label_padding_x: f32,
     /// Tengen: `COLLECTION.label_inset_y`, the name's backing above and below the text.
@@ -73,6 +80,9 @@ impl ControlStyle for CollectionViewStyle {
             padding: COLLECTION.inset,
             icon_padding: COLLECTION.icon_inset,
             label_spacing: COLLECTION.label_gap,
+            label_position: Edge::Bottom,
+            info_font: FOOTNOTE,
+            info: ShapeStyle::Accent,
             label_padding_x: COLLECTION.label_inset_x,
             label_padding_y: COLLECTION.label_inset_y,
             shape: rounded(COLLECTION.radius),

@@ -23,7 +23,7 @@ use crate::platform::{KitSender, Timers, window_activated};
 use crate::scroll::{ScrollController, ScrollView, use_scroll_controller};
 use crate::style::text;
 use crate::styles::{
-    CollectionViewStyle, ControlState, LayoutDirection, Painted, Paints, Role, ShapeStyle,
+    CollectionViewStyle, ControlState, Edge, LayoutDirection, Painted, Paints, Role, ShapeStyle,
     StateValue, SystemColor, Theme, resolve,
 };
 use crate::theme::{color, resolved};
@@ -45,6 +45,7 @@ pub struct CollectionView {
     label: Cow<'static, str>,
     items: Vec<(Element, Cow<'static, str>)>,
     tag_dots: Vec<Vec<(Rgba, Rgba)>>,
+    item_info: Vec<Option<String>>,
     selection: Option<State<Vec<usize>>>,
     selection_frame: Option<Callback<Frame, ()>>,
     primary_action: Option<Callback<Vec<usize>, ()>>,
@@ -67,6 +68,7 @@ impl CollectionView {
             label: label.into(),
             items: Vec::new(),
             tag_dots: Vec::new(),
+            item_info: Vec::new(),
             selection: None,
             selection_frame: None,
             primary_action: None,
@@ -100,6 +102,13 @@ impl CollectionView {
     /// Each item's tag dots before its name, by index, as Finder's icon view draws them (`TagDots`).
     pub fn tag_dots(mut self, dots: Vec<Vec<(Rgba, Rgba)>>) -> Self {
         self.tag_dots = dots;
+        self
+    }
+
+    /// A line under each item's name, in the style's `info_font` and `info` ink, as Finder's «Mostrar información»
+    /// (a folder's item count, a file's size); `None` adds none for that item.
+    pub fn item_info(mut self, info: Vec<Option<String>>) -> Self {
+        self.item_info = info;
         self
     }
 
@@ -415,6 +424,8 @@ struct Grid {
     label_top: f32,
     label_inset: f32,
     label_height: f32,
+    // The name right of the icon (`Edge::Trailing`), centered on it.
+    trailing: bool,
     // Each visual row: its items and its top; a section's header sits above its first row.
     rows: Rc<Vec<(Range<usize>, f32)>>,
     // A free arrangement's cell of each item, which replaces the rows.
@@ -470,6 +481,7 @@ impl Grid {
             label_inset: style.label_padding_x,
             label_height: COLLECTION.label_lines * style.font.line_height as f32
                 + 2.0 * style.label_padding_y,
+            trailing: style.label_position == Edge::Trailing,
             height: cells.as_ref().map_or(top + style.padding, |cells| {
                 cells
                     .iter()
@@ -536,6 +548,26 @@ impl Grid {
     // The icon's backing and the name's area: what a rubber band must touch to take the item.
     fn targets(&self, index: usize) -> [Area; 2] {
         let (left, top) = self.slot(index);
+        if self.trailing {
+            let icon_left = left + COLLECTION.trailing_icon_inset;
+            let icon_top = top + (self.tile.1 - self.icon_box) / 2.0;
+            let label_left = icon_left + self.icon_box + COLLECTION.trailing_label_gap;
+            let label_top = top + (self.tile.1 - self.label_height) / 2.0;
+            return [
+                (
+                    icon_left,
+                    icon_top,
+                    icon_left + self.icon_box,
+                    icon_top + self.icon_box,
+                ),
+                (
+                    label_left,
+                    label_top,
+                    label_left + COLLECTION.trailing_label_width,
+                    label_top + self.label_height,
+                ),
+            ];
+        }
         let icon_left = left + (self.tile.0 - self.icon_box) / 2.0;
         let label_top = top + self.label_top;
         [
@@ -590,7 +622,10 @@ fn drag_tiles(
         .filter_map(|&index| {
             let name = names.get(index)?;
             let (left, top) = grid.slot(index);
-            let width = style.tile_width - 2.0 * style.label_padding_x;
+            let width = match grid.trailing {
+                true => COLLECTION.trailing_label_width,
+                false => style.tile_width,
+            } - 2.0 * style.label_padding_x;
             let lines: Vec<(String, f32)> =
                 name_lines(name, width, COLLECTION.label_lines as usize, measure)
                     .into_iter()
@@ -604,19 +639,41 @@ fn drag_tiles(
                 widest + 2.0 * style.label_padding_x,
                 lines.len() as f32 * line + 2.0 * style.label_padding_y,
             );
+            let (icon, backing) = match grid.trailing {
+                true => {
+                    let icon_top = top + (style.tile_height - icon_box) / 2.0;
+                    (
+                        (
+                            left + COLLECTION.trailing_icon_inset + style.icon_padding,
+                            icon_top + style.icon_padding,
+                        ),
+                        (
+                            left + COLLECTION.trailing_icon_inset
+                                + icon_box
+                                + COLLECTION.trailing_label_gap,
+                            top + (style.tile_height - backing.1) / 2.0,
+                            backing.0,
+                            backing.1,
+                        ),
+                    )
+                }
+                false => (
+                    (
+                        left + (style.tile_width - style.icon_size) / 2.0,
+                        top + style.icon_padding,
+                    ),
+                    (
+                        left + (style.tile_width - backing.0) / 2.0,
+                        top + icon_box + style.label_spacing,
+                        backing.0,
+                        backing.1,
+                    ),
+                ),
+            };
             Some(DragTile {
-                icon: (
-                    left + (style.tile_width - style.icon_size) / 2.0 - at.0,
-                    top + style.icon_padding - at.1,
-                    style.icon_size,
-                ),
+                icon: (icon.0 - at.0, icon.1 - at.1, style.icon_size),
                 image: preview.and_then(|preview| preview.call(index)),
-                backing: (
-                    left + (style.tile_width - backing.0) / 2.0 - at.0,
-                    top + icon_box + style.label_spacing - at.1,
-                    backing.0,
-                    backing.1,
-                ),
+                backing: (backing.0 - at.0, backing.1 - at.1, backing.2, backing.3),
                 lines,
             })
         })
@@ -1014,6 +1071,7 @@ impl Component for CollectionView {
                 frame: self.selection_frame.clone().filter(|_| lead == Some(index)),
                 name: name.clone(),
                 dots: self.tag_dots.get(index).cloned().unwrap_or_default(),
+                info: self.item_info.get(index).cloned().flatten(),
                 selected: is_selected || target == Some(index),
                 emphasized,
                 editor,
@@ -1428,6 +1486,7 @@ struct Tile {
     frame: Option<Callback<Frame, ()>>,
     name: Cow<'static, str>,
     dots: Vec<(Rgba, Rgba)>,
+    info: Option<String>,
     selected: bool,
     emphasized: bool,
     editor: Option<FieldEditor>,
@@ -1444,6 +1503,7 @@ impl PartialEq for Tile {
             self.frame.is_some(),
             &self.name,
             &self.dots,
+            &self.info,
             self.selected,
             self.emphasized,
             &self.editor,
@@ -1453,6 +1513,7 @@ impl PartialEq for Tile {
             other.frame.is_some(),
             &other.name,
             &other.dots,
+            &other.info,
             other.selected,
             other.emphasized,
             &other.editor,
@@ -1489,10 +1550,19 @@ impl Component for Tile {
         let line = style.font.line_height as f32;
         let label_radius = style.label_shape.corner_radius(line, line, direction);
         let ink = paints.color(label.resolve(state));
+        let info_ink = match selected {
+            true => ink,
+            false => paints.color(&style.info),
+        };
         let font = style.font;
+        let trailing = style.label_position == Edge::Trailing;
+        let label_room = match trailing {
+            true => COLLECTION.trailing_label_width,
+            false => style.tile_width,
+        };
         let lines = name_lines(
             &self.name,
-            style.tile_width
+            label_room
                 - 2.0 * style.label_padding_x
                 - if self.dots.is_empty() {
                     0.0
@@ -1528,9 +1598,20 @@ impl Component for Tile {
             })
             .width(Size::px(style.tile_width))
             .height(Size::px(style.tile_height))
-            .direction(Direction::Vertical)
+            .direction(if trailing {
+                Direction::Horizontal
+            } else {
+                Direction::Vertical
+            })
             .cross_align(Alignment::Center)
-            .spacing(style.label_spacing)
+            .maybe(trailing, |tile| {
+                tile.padding(Gaps::new(0.0, 0.0, 0.0, COLLECTION.trailing_icon_inset))
+            })
+            .spacing(if trailing {
+                COLLECTION.trailing_label_gap
+            } else {
+                style.label_spacing
+            })
             .child(
                 rect()
                     .width(Size::px(icon_box))
@@ -1557,7 +1638,11 @@ impl Component for Tile {
                     &self.dots,
                     rect()
                         .direction(Direction::Vertical)
-                        .cross_align(Alignment::Center)
+                        .cross_align(if trailing {
+                            Alignment::Start
+                        } else {
+                            Alignment::Center
+                        })
                         .padding(Gaps::new(
                             style.label_padding_y,
                             style.label_padding_x,
@@ -1571,6 +1656,11 @@ impl Component for Tile {
                             lines
                                 .into_iter()
                                 .map(|line| text(line, font, ink).into_element()),
+                        )
+                        .maybe_child(
+                            self.info
+                                .clone()
+                                .map(|info| text(info, style.info_font, info_ink)),
                         ),
                     style.label_padding_y + (line - TAG_DOTS.diameter) / 2.0,
                 ),
@@ -1668,6 +1758,7 @@ mod tests {
             label_top: 73.0,
             label_inset: 4.0,
             label_height: 32.0,
+            trailing: false,
             rows: Rc::new(vec![(0..5, 10.0), (5..7, 122.0)]),
             cells: None,
             columns: 5,
@@ -1793,6 +1884,7 @@ mod tests {
             label_top: 73.0,
             label_inset: 4.0,
             label_height: 32.0,
+            trailing: false,
             rows: Rc::new(Vec::new()),
             cells: Some(Rc::new(cells)),
             columns: 5,
@@ -1838,6 +1930,23 @@ mod tests {
         };
         assert_eq!(rows(&[]), vec![0..3, 3..10]);
         assert_eq!(rows(&[1]), vec![0..3, 3..7, 7..10]);
+    }
+
+    #[test]
+    fn a_trailing_label_sits_right_of_the_icon_centered_on_it() {
+        let window = freya_testing::launch_test(rect);
+        let [icon, label] = window.run_in(|| {
+            let style = CollectionViewStyle {
+                label_position: Edge::Trailing,
+                tile_height: 124.0,
+                ..crate::styles::ControlStyle::tengen()
+            };
+            Grid::new(&style, 1000.0, 1, &[], None, &HashSet::new()).targets(0)
+        });
+        assert_eq!(icon.0 - COLLECTION.inset, COLLECTION.trailing_icon_inset);
+        assert_eq!(label.0, icon.2 + COLLECTION.trailing_label_gap);
+        assert_eq!(label.2 - label.0, COLLECTION.trailing_label_width);
+        assert_eq!((icon.1 + icon.3) / 2.0, (label.1 + label.3) / 2.0);
     }
 
     use crate::symbol::{Image, Symbol};
