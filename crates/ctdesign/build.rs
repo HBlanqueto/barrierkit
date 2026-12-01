@@ -36,6 +36,7 @@ CORNER_MENU CornerShape components.corner.menu
 CORNER_TOOLTIP CornerShape components.corner.tooltip
 CORNER_CONTROLS CornerControls components.corner.controls
 WINDOW_RESIZE WindowResize components.window edge=resize-edge corner=resize-corner
+SIDEBAR_INSERTION_LINE f32 components.window.sidebar.insertion-line
 DIALOG_PADDING f32 components.dialog.padding
 DIALOG_ALERT_WIDTH f32 components.dialog.alert-width
 DIALOG_ALERT_MAX_WIDTH f32 components.dialog.alert-max-width

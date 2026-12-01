@@ -1074,6 +1074,7 @@
       },
       "sidebar": {
         "padding-x": 10,
+        "insertion-line": 2,
         "rim-width": 1,
         "traffic-x": 19,
         "traffic-y": 19,

@@ -193,6 +193,7 @@ or with the keyboard focus.
 |---|---|
 | `SidebarSection::new(title)` | A section with that title (11 pt, weight 600) |
 | `.child(view)`, `.children(views)` | Adds rows |
+| `.on_insert(\|(index, paths)\| ..)` | SwiftUI's `onInsert`: files dropped between the rows reach the callback with the index of the row they land before, and a `SIDEBAR_INSERTION_LINE` (2) accent line shows the place, as NSOutlineView's drop between rows. Within a quarter row of a gap the drop goes between; over a row's middle half the row's own `drop_destination` takes it |
 | `.is_expanded(State<bool>)` | SwiftUI's `Section(isExpanded:)`: the section folds and opens with this state, so it can start folded, as Finder's Tags; without it the section starts open and keeps its own state |
 | `.style(f)` | A `SidebarSectionStyle` ([Style](#style)) |
 | `.key(key)` | Diff key |

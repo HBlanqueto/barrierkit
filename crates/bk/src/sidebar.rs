@@ -2,7 +2,7 @@ use crate::elements::{Overrides, forward_container, forward_key, forward_overrid
 use ctappearance::{ColorScheme, SidebarSurface};
 use ctdesign::{
     DRAG, Font, GlassSelection, Rgba, SIDEBAR, SIDEBAR_GLASS_SELECTION_DARK,
-    SIDEBAR_GLASS_SELECTION_LIGHT, SYMBOL, SidebarPalette,
+    SIDEBAR_GLASS_SELECTION_LIGHT, SIDEBAR_INSERTION_LINE, SYMBOL, SidebarPalette,
 };
 use freya_core::prelude::*;
 use std::borrow::Cow;
@@ -625,9 +625,13 @@ impl Component for SidebarItem {
             .map(self.on_drop.clone(), |el, action| {
                 let (dropping, left, springs) = (dropped.clone(), dropped, hovers.clone());
                 let spring = self.on_select.clone();
+                let between = try_consume_context::<DropsBetween>().is_some();
                 el.on_global_file_hover(move |event: Event<FileEventData>| {
-                    let at = (event.cursor.x as f32, event.cursor.y as f32);
-                    let over = area.peek().contains(at.into());
+                    let row = *area.peek();
+                    let edge = if between { row.height() / 4.0 } else { 0.0 };
+                    let (x, y) = (event.cursor.x as f32, event.cursor.y as f32);
+                    let over = (row.min_x()..row.max_x()).contains(&x)
+                        && (row.min_y() + edge..row.max_y() - edge).contains(&y);
                     if over == *targeted.peek() {
                         return;
                     }
@@ -737,6 +741,7 @@ pub struct SidebarSection {
     title: Cow<'static, str>,
     children: Vec<Element>,
     is_expanded: Option<State<bool>>,
+    on_insert: Option<Callback<(usize, Vec<PathBuf>), ()>>,
     style: Theme,
     key: DiffKey,
     overrides: Overrides,
@@ -748,6 +753,7 @@ impl SidebarSection {
             title: title.into(),
             children: Vec::new(),
             is_expanded: None,
+            on_insert: None,
             style: Theme::tengen(),
             key: DiffKey::None,
             overrides: Overrides::default(),
@@ -755,6 +761,13 @@ impl SidebarSection {
     }
 
     /// SwiftUI's `Section(isExpanded:)`: the section opens and folds with this `State`, as Finder keeps Tags folded.
+    /// SwiftUI's `onInsert`: files dropped between the rows go to `action` with the index of the row they land before,
+    /// and a line shows the place, as NSOutlineView's drop between rows. A row's middle half still takes its own drop.
+    pub fn on_insert(mut self, action: impl Into<Callback<(usize, Vec<PathBuf>), ()>>) -> Self {
+        self.on_insert = Some(action.into());
+        self
+    }
+
     pub fn is_expanded(mut self, expanded: State<bool>) -> Self {
         self.is_expanded = Some(expanded);
         self
@@ -779,6 +792,20 @@ forward_key!(SidebarSection);
 
 forward_overrides!(SidebarSection);
 
+// Inside a section that takes inserts a row takes a drop on its middle half only: near its edges the drop goes between
+// the rows, as NSOutlineView decides between a drop on an item and a drop between items.
+#[derive(Clone, Copy)]
+struct DropsBetween;
+
+// The gap a drop at `y` lands in, with rows `row_height` tall from `top`: the row it comes before, or none over a row's
+// middle half (which the row takes) and away from the rows.
+fn insertion_index(y: f32, top: f32, row_height: f32, count: usize) -> Option<usize> {
+    let rows = (y - top) / row_height;
+    let nearest = rows.round();
+    let near_a_gap = (rows - nearest).abs() <= 0.25;
+    (near_a_gap && (0.0..=count as f32).contains(&nearest)).then_some(nearest as usize)
+}
+
 impl Component for SidebarSection {
     forward_key!();
 
@@ -799,6 +826,29 @@ impl Component for SidebarSection {
         let measured = use_state(|| 0.0f32);
         let progress =
             crate::animation::use_animated(f32::from(u8::from(*expanded.read())), style.animation);
+        let inserts = self.on_insert.is_some();
+        use_hook(|| inserts.then(|| provide_context(DropsBetween)));
+        let mut rows_area = use_state(Area::default);
+        let mut gap = use_state(|| None::<usize>);
+        let dropped = use_hook(|| Rc::new(RefCell::new(Vec::<PathBuf>::new())));
+        let row_height = resolve::<SidebarItemStyle>(&Theme::tengen()).height;
+        let count = self.children.len();
+        let line = (*gap.read()).map(|before| {
+            rect()
+                .position(
+                    Position::new_absolute()
+                        .left(style.padding_x)
+                        .top(before as f32 * row_height - SIDEBAR_INSERTION_LINE / 2.0),
+                )
+                .width(Size::px(
+                    (rows_area.read().width() - 2.0 * style.padding_x).max(0.0),
+                ))
+                .height(Size::px(SIDEBAR_INSERTION_LINE))
+                .corner_radius(SIDEBAR_INSERTION_LINE / 2.0)
+                .background(theme::color(
+                    paints.color(&ShapeStyle::Role(Role::SelectedContent)),
+                ))
+        });
 
         let root = rect()
             .width(Size::fill())
@@ -841,11 +891,44 @@ impl Component for SidebarSection {
                         ))
                     }),
             )
-            .child(crate::views::group::drawer(
-                progress,
-                measured,
-                self.children.iter().cloned(),
-            ));
+            .child(
+                rect()
+                    .width(Size::fill())
+                    .on_sized(move |event: Event<SizedEventData>| {
+                        rows_area.set_if_modified(event.area)
+                    })
+                    .child(crate::views::group::drawer(
+                        progress,
+                        measured,
+                        self.children.iter().cloned(),
+                    ))
+                    .maybe_child(line),
+            )
+            .map(self.on_insert.clone(), |root, action| {
+                let (taken, left) = (dropped.clone(), dropped);
+                root.on_global_file_hover(move |event: Event<FileEventData>| {
+                    let area = *rows_area.peek();
+                    let (x, y) = (event.cursor.x as f32, event.cursor.y as f32);
+                    let beside = (area.min_x()..area.max_x()).contains(&x) && *expanded.peek();
+                    let before = beside
+                        .then(|| insertion_index(y, area.min_y(), row_height, count))
+                        .flatten();
+                    gap.set_if_modified(before);
+                })
+                .on_file_drop(move |event: Event<FileEventData>| {
+                    if gap.peek().is_some() {
+                        taken.borrow_mut().extend(event.file_paths.iter().cloned());
+                    }
+                })
+                .on_global_file_hover_cancelled(move |_| {
+                    let before = *gap.peek();
+                    gap.set_if_modified(None);
+                    let paths = std::mem::take(&mut *left.borrow_mut());
+                    if let (Some(before), false) = (before, paths.is_empty()) {
+                        action.call((before, paths));
+                    }
+                })
+            });
         self.overrides.apply(root)
     }
 }
@@ -968,6 +1051,74 @@ mod drop_tests {
             dropped(),
             vec![PathBuf::from("/tmp/a.txt"), PathBuf::from("/tmp/b.txt")]
         );
+    }
+
+    thread_local! {
+        static INSERTED: RefCell<Vec<(usize, Vec<PathBuf>)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn section() -> impl IntoElement {
+        SidebarSection::new("Favoritos")
+            .on_insert(|inserted: (usize, Vec<PathBuf>)| {
+                INSERTED.with(|kept| kept.borrow_mut().push(inserted))
+            })
+            .child(row())
+            .child(SidebarItem::new("Música"))
+    }
+
+    // The window y of the first row's top and of a row's height, as the section lays them out.
+    fn rows(window: &mut TestingRunner) -> (f64, f64) {
+        window.run_in(|| {
+            let header = resolve::<SidebarSectionStyle>(&Theme::tengen()).height;
+            let row = resolve::<SidebarItemStyle>(&Theme::tengen()).height;
+            (f64::from(header), f64::from(row))
+        })
+    }
+
+    #[test]
+    fn a_drop_near_a_gap_lands_between_the_rows_and_one_on_a_row_lands_in_it() {
+        assert_eq!(insertion_index(28.0, 0.0, 28.0, 2), Some(1));
+        assert_eq!(insertion_index(-5.0, 0.0, 28.0, 2), Some(0));
+        assert_eq!(insertion_index(60.0, 0.0, 28.0, 2), Some(2));
+        assert_eq!(insertion_index(14.0, 0.0, 28.0, 2), None);
+        assert_eq!(insertion_index(120.0, 0.0, 28.0, 2), None);
+    }
+
+    #[test]
+    fn files_dropped_between_favorites_reach_the_section_with_their_place() {
+        let (mut window, _) = TestingRunner::new(section, Size2D::new(240.0, 200.0), |_| {}, 1.0);
+        window.sync_and_update();
+        let (top, height) = rows(&mut window);
+        let between = top + height;
+        file(&mut window, FileEventName::FileHover, between, &[]);
+        file(
+            &mut window,
+            FileEventName::FileDrop,
+            between,
+            &["/tmp/Fotos"],
+        );
+        file(&mut window, FileEventName::FileHoverCancelled, between, &[]);
+        let inserted = INSERTED.with(|kept| kept.borrow().clone());
+        assert_eq!(inserted, vec![(1, vec![PathBuf::from("/tmp/Fotos")])]);
+        assert!(dropped().is_empty());
+    }
+
+    #[test]
+    fn files_dropped_on_the_middle_of_a_favorite_go_into_it_not_between() {
+        let (mut window, _) = TestingRunner::new(section, Size2D::new(240.0, 200.0), |_| {}, 1.0);
+        window.sync_and_update();
+        let (top, height) = rows(&mut window);
+        let middle = top + height / 2.0;
+        file(&mut window, FileEventName::FileHover, middle, &[]);
+        file(
+            &mut window,
+            FileEventName::FileDrop,
+            middle,
+            &["/tmp/a.txt"],
+        );
+        file(&mut window, FileEventName::FileHoverCancelled, middle, &[]);
+        assert_eq!(dropped(), vec![PathBuf::from("/tmp/a.txt")]);
+        assert!(INSERTED.with(|kept| kept.borrow().is_empty()));
     }
 
     #[test]

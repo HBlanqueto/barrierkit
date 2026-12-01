@@ -458,6 +458,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `sidebar::SidebarItem::style` | method | — | — | — | Changes the style of one sidebar row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarItem::on_eject` | method | — | — | — | Finder's eject button at the row's end | [10](10-sidebar.md#sidebaritem) |
 | `sidebar::SidebarItem::drop_destination` | method | `dropDestination(for:action:isTargeted:)` | `NSDraggingDestination` | — | Files dropped on the row; a drag held over it selects it | [10](10-sidebar.md#sidebaritem) |
+| `sidebar::SidebarSection::on_insert` | method | `onInsert(of:perform:)` | `NSOutlineViewDropOnItemIndex` / drop between rows | — | Files dropped between the section's rows, with the index they land before | [10](10-sidebar.md#sidebarsection) |
 | `sidebar::SidebarSection::is_expanded` | method | `Section(isExpanded:)` | — | — | Folds and opens the section with a `State<bool>` | [10](10-sidebar.md#sidebarsection) |
 | `sidebar::SidebarSection::style` | method | — | — | — | Changes the style of one sidebar section | [Styles](../../crates/bk/src/styles/sidebar.rs) |
 | `sidebar::SidebarAccount::style` | method | — | — | — | Changes the style of one account row | [Styles](../../crates/bk/src/styles/sidebar.rs) |
@@ -860,6 +861,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctdesign::TitlebarToolbarStart`, `TITLEBAR_TOOLBAR_START`, `TITLEBAR_FULLSCREEN_START` | struct, constant | — | — | — | Where a toolbar's first item starts after the lights in the unified, compact and expanded bars, and from the edge in full screen | [4](04-appearance-and-tokens.md#windows-and-titlebars) |
 | `ctdesign::TitlebarRevealMetrics` | struct | — | — | — | Pill, reveal zone, corner and resting edges of a hidden title bar | [4](04-appearance-and-tokens.md#windows-and-titlebars) |
 | `ctdesign::ToolbarItemHighlight`, `TOOLBAR_ITEM_HIGHLIGHT` | struct, constant | — | — | — | The circle under the pointer and under a press of a toolbar item on glass; an item alone on its glass lights the whole capsule | [9](09-titlebars.md#toolbar-items) |
+| `ctdesign::SIDEBAR_INSERTION_LINE` | constant | — | — | — | The thickness of the line that marks a drop between sidebar rows | [10](10-sidebar.md#sidebarsection) |
 | `ctdesign::GlassSelection`, `SIDEBAR_GLASS_SELECTION_LIGHT`, `SIDEBAR_GLASS_SELECTION_DARK` | struct, constant | — | — | — | The veil a sidebar on glass lays over a selection without focus, and in an inactive window | [10](10-sidebar.md#glass) |
 | `ctdesign::GlassMetrics`, `GLASS` | struct, constant | — | — | — | The sidebar glass over a backdrop: chroma, lightness, blur passes, edge and shadow per scheme | [4](04-appearance-and-tokens.md#glass-over-a-backdrop) |
 | `ctdesign::IconPlateMetrics`, `ICON_PLATE`, `IconPlateLook`, `ICON_PLATE_*`, `IconLogoEnds`, `ICON_LOGO_*`, `IconStyleMetrics`, `ICON_STYLE` | struct, constant | — | — | — | The plate behind a restyled app icon (body, corner, shadows, the look of each style) and the tint and cut of the dark, tinted and clear styles | [4](04-appearance-and-tokens.md#icon-styles) |
