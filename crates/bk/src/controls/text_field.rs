@@ -488,6 +488,7 @@ impl Component for SearchField {
         let margin_y = (height - style.font.line_height as f32) / 2.0;
         let radius = style.shape.corner_radius(height, height, ambient());
         let on_navigate = self.on_navigate.clone();
+        let clearable = !value.read().is_empty() || !shown_tokens.is_empty();
         let input = input(
             value,
             self.placeholder.clone(),
@@ -535,7 +536,7 @@ impl Component for SearchField {
                 _ => default_pre_key(&event),
             })
         })
-        .maybe(!value.read().is_empty(), |input| {
+        .maybe(clearable, |input| {
             input.trailing(
                 rect()
                     .offset_x(style.clear_offset.0)
@@ -547,6 +548,9 @@ impl Component for SearchField {
                             .on_pointer_down(move |event: Event<PointerEventData>| {
                                 if event.is_primary() && !disabled {
                                     value.set(String::new());
+                                    if let Some(mut tokens) = tokens {
+                                        tokens.set(Vec::new());
+                                    }
                                 }
                             })
                             .width(Size::px(clear.0))

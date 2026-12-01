@@ -1088,6 +1088,9 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `controls::ToolGroup` | struct | `ToolbarItemGroup` | `NSToolbarItemGroup` | `UIBarButtonItemGroup` | Toolbar items in 36 slots; capsule with separators | [5](05-controls.md#toolbar-controls) |
 | `compact::ToolbarSearch` | struct | `≈ .searchable(text:placement:prompt:)` | `NSSearchToolbarItem` | ≈ `UISearchController` | Toolbar search field, optionally collapsed to an icon | [5](05-controls.md#toolbar-controls) |
 | `compact::ToolbarSearch::is_presented` | method | `.searchable(text:isPresented:)` | `NSSearchToolbarItem.beginSearchInteraction()` | — | Opens and focuses a collapsed field while the `State` is `true` | [5](05-controls.md#toolbar-controls) |
+| `compact::ToolbarSearch::tokens` | method | `.searchable(text:tokens:)` | ≈ `NSTokenField` | `UISearchTextField.tokens` | Capsules before the text; Backspace at its start removes the last, the clear button clears both | [5](05-controls.md#toolbar-controls) |
+| `compact::ToolbarSearch::search_suggestions` | method | `.searchSuggestions(_:)` | — | — | A menu of sections under the focused field while it holds text; ↑/↓, Return or a click choose a row's id, Escape closes it | [5](05-controls.md#toolbar-controls) |
+| `compact::SuggestionSection` | type | — | — | — | A `search_suggestions` section: its header, then each row's id and title | [5](05-controls.md#toolbar-controls) |
 | `compact::ToolbarOverflow` | struct | — | — | — | Chevron button that lists extra toolbar items in a menu | [5](05-controls.md#toolbar-controls) |
 
 ## Toggles and choices

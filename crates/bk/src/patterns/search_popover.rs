@@ -8,6 +8,7 @@ use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
 use torin::prelude::{Alignment, Area, Content, Direction, Gaps, Size};
 
+use crate::adornments::Divider;
 use crate::interaction::{control_state, use_interaction};
 use crate::layout::ambient;
 use crate::platform::{
@@ -16,15 +17,15 @@ use crate::platform::{
 use crate::sidebar::SymbolTile;
 use crate::style::text;
 use crate::styles::Painted;
-use crate::styles::{ControlState, Paints, SettingsWindowStyle, Theme, resolve};
+use crate::styles::{ControlState, DividerStyle, Paints, SettingsWindowStyle, Theme, resolve};
 use crate::symbol::Symbol;
 
 #[derive(Clone, PartialEq)]
 pub(crate) enum Entry {
-    Header(&'static str),
+    Header(Cow<'static, str>),
+    Separator,
     Result {
-        symbol: Symbol,
-        tint: Rgba,
+        tile: Option<(Symbol, Rgba)>,
         title: Cow<'static, str>,
         subtitle: Option<Cow<'static, str>>,
         on_select: Callback<(), ()>,
@@ -35,9 +36,15 @@ impl Entry {
     fn height(&self, style: &SettingsWindowStyle) -> f32 {
         match self {
             Self::Header(_) => style.header_height,
+            Self::Separator => separator_height(),
             Self::Result { subtitle, .. } => result_height(style, subtitle.as_deref()),
         }
     }
+}
+
+fn separator_height() -> f32 {
+    let divider: DividerStyle = resolve(&Theme::tengen());
+    divider.thickness + 2.0 * ctdesign::MENU_POPOVER.separator_margin
 }
 
 fn result_height(style: &SettingsWindowStyle, subtitle: Option<&str>) -> f32 {
@@ -52,6 +59,17 @@ pub(crate) struct SearchResults {
     pub(crate) entries: Vec<Entry>,
     pub(crate) accent_highlight: bool,
     pub(crate) active: Option<usize>,
+}
+
+/// The row ↑ or ↓ moves to among `count` rows; ↑ from the first leaves none.
+pub(crate) fn moved_cursor(active: Option<usize>, count: usize, key: NamedKey) -> Option<usize> {
+    match key {
+        NamedKey::ArrowDown => count
+            .checked_sub(1)
+            .map(|last| active.map_or(0, |index| (index + 1).min(last))),
+        NamedKey::ArrowUp => active.and_then(|index| index.checked_sub(1)),
+        _ => active,
+    }
 }
 
 type Placement = ((i32, i32, u32, u32), (u32, u32));
@@ -168,15 +186,19 @@ impl App for SearchPopover {
                     paints.color(style.header.resolve(state)),
                 ))
                 .into_element(),
+            Entry::Separator => rect()
+                .height(Size::px(separator_height()))
+                .padding(Gaps::new(0.0, padding_x, 0.0, padding_x))
+                .main_align(Alignment::Center)
+                .child(Divider::new())
+                .into_element(),
             Entry::Result {
-                symbol,
-                tint,
+                tile,
                 title,
                 subtitle,
                 on_select,
             } => SearchResult {
-                symbol,
-                tint,
+                tile,
                 title,
                 subtitle,
                 on_select,
@@ -201,8 +223,7 @@ impl App for SearchPopover {
 
 #[derive(PartialEq)]
 struct SearchResult {
-    symbol: Symbol,
-    tint: Rgba,
+    tile: Option<(Symbol, Rgba)>,
     title: Cow<'static, str>,
     subtitle: Option<Cow<'static, str>>,
     on_select: Callback<(), ()>,
@@ -256,7 +277,10 @@ impl Component for SearchResult {
             .corner_radius(radius)
             .painted(&paints, background)
             .on_press(move |_| on_select.call(()))
-            .child(SymbolTile::new(self.symbol, self.tint))
+            .maybe_child(
+                self.tile
+                    .map(|(symbol, tint)| SymbolTile::new(symbol, tint)),
+            )
             .child(
                 rect()
                     .width(Size::flex(1.0))
@@ -278,5 +302,18 @@ impl Component for SearchResult {
                     })),
             );
         interaction.focus_ring(row, radius.top_left())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arrows_move_within_the_rows_and_up_from_the_first_leaves_none() {
+        assert_eq!(moved_cursor(None, 3, NamedKey::ArrowDown), Some(0));
+        assert_eq!(moved_cursor(Some(2), 3, NamedKey::ArrowDown), Some(2));
+        assert_eq!(moved_cursor(Some(0), 3, NamedKey::ArrowUp), None);
+        assert_eq!(moved_cursor(None, 0, NamedKey::ArrowDown), None);
     }
 }

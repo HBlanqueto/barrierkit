@@ -18,7 +18,7 @@ use crate::views::navigation::{History, NavigationButtons};
 use crate::views::search::SearchIndex;
 use crate::views::split::{NarrowSidebar, SidebarLayout, SidebarToggle, SplitView};
 
-use super::search_popover::{Entry, SearchResults, use_search_popover};
+use super::search_popover::{Entry, SearchResults, moved_cursor, use_search_popover};
 use crate::i18n::text;
 
 const RECENTS: usize = 3;
@@ -327,8 +327,7 @@ impl Component for SettingsWindow {
         };
         let result =
             |pane: &Pane, title: Cow<'static, str>, row: Option<Cow<'static, str>>| Entry::Result {
-                symbol: pane.symbol,
-                tint: pane.tint,
+                tile: Some((pane.symbol, pane.tint)),
                 title,
                 subtitle: row.as_ref().map(|_| pane.title.clone()),
                 on_select: open(pane.id, row),
@@ -339,7 +338,7 @@ impl Component for SettingsWindow {
         if !text.trim().is_empty() {
             let hits = index(&panes).search(&text);
             if hits.is_empty() {
-                entries.push(Entry::Header(text!("no-results")));
+                entries.push(Entry::Header(text!("no-results").into()));
             }
             for hit in hits {
                 let (id, row) = hit.key;
@@ -348,7 +347,7 @@ impl Component for SettingsWindow {
                 }
             }
         } else if let Some(suggestions) = self.suggestions {
-            entries.push(Entry::Header(text!("suggestions")));
+            entries.push(Entry::Header(text!("suggestions").into()));
             entries.extend(
                 suggestions
                     .iter()
@@ -362,7 +361,7 @@ impl Component for SettingsWindow {
                 .map(|pane| result(pane, pane.title.clone(), None))
                 .collect();
             if !recent.is_empty() {
-                entries.push(Entry::Header(text!("recents")));
+                entries.push(Entry::Header(text!("recents").into()));
                 entries.extend(recent);
             }
         }
@@ -371,7 +370,7 @@ impl Component for SettingsWindow {
             .iter()
             .filter_map(|entry| match entry {
                 Entry::Result { on_select, .. } => Some(on_select.clone()),
-                Entry::Header(_) => None,
+                Entry::Header(_) | Entry::Separator => None,
             })
             .collect();
         let active = cursor
@@ -384,10 +383,8 @@ impl Component for SettingsWindow {
             if !popover_open {
                 return;
             }
-            let last = choices.len().checked_sub(1);
             let next = match key {
-                NamedKey::ArrowDown => last.map(|last| active.map_or(0, |i| (i + 1).min(last))),
-                NamedKey::ArrowUp => active.and_then(|i| i.checked_sub(1)),
+                NamedKey::ArrowDown | NamedKey::ArrowUp => moved_cursor(active, choices.len(), key),
                 NamedKey::Enter => {
                     if let Some(choice) = active.and_then(|i| choices.get(i)) {
                         choice.call(());

@@ -21,6 +21,7 @@ use crate::interaction::{control_state, use_interaction};
 use crate::layout::ambient;
 use crate::menu::MenuItem;
 use crate::modifiers::ViewModifiers;
+use crate::patterns::search_popover::{Entry, SearchResults, moved_cursor, use_search_popover};
 use crate::style::text_style;
 use crate::styles::Painted;
 use crate::styles::{
@@ -552,9 +553,15 @@ pub struct ToolbarSearch {
     placeholder: Cow<'static, str>,
     collapsed: bool,
     presented: Option<State<bool>>,
+    tokens: Option<State<Vec<String>>>,
+    suggestions: Vec<SuggestionSection>,
+    on_choose: Option<Callback<String, ()>>,
     style: Theme,
     overrides: Overrides,
 }
+
+/// A section of `search_suggestions`: its header, then each row's id and title.
+pub type SuggestionSection = (Cow<'static, str>, Vec<(String, Cow<'static, str>)>);
 
 impl ToolbarSearch {
     pub fn new(value: State<String>, placeholder: impl Into<Cow<'static, str>>) -> Self {
@@ -563,6 +570,9 @@ impl ToolbarSearch {
             placeholder: placeholder.into(),
             collapsed: false,
             presented: None,
+            tokens: None,
+            suggestions: Vec::new(),
+            on_choose: None,
             style: Theme::tengen(),
             overrides: Overrides::default(),
         }
@@ -571,6 +581,23 @@ impl ToolbarSearch {
     /// SwiftUI's `searchable(text:isPresented:)`: a collapsed field opens and focuses while this `State` holds `true`, as Finder's ⌘F does, and sets it back to `false` when it closes.
     pub fn is_presented(mut self, presented: State<bool>) -> Self {
         self.presented = Some(presented);
+        self
+    }
+
+    /// SwiftUI's `searchable(text:tokens:)`: capsules before the text; Backspace at its start removes the last, the clear button clears both.
+    pub fn tokens(mut self, tokens: State<Vec<String>>) -> Self {
+        self.tokens = Some(tokens);
+        self
+    }
+
+    /// SwiftUI's `searchSuggestions`: a menu under the focused field while it holds text; ↑/↓ move, Return or a click calls `on_choose` with the row's id, Escape closes it.
+    pub fn search_suggestions(
+        mut self,
+        sections: Vec<SuggestionSection>,
+        on_choose: impl Into<Callback<String, ()>>,
+    ) -> Self {
+        self.suggestions = sections;
+        self.on_choose = Some(on_choose.into());
         self
     }
 
@@ -620,8 +647,12 @@ impl Component for ToolbarSearch {
             .map(|slot| *slot.room.read())
             .unwrap_or_default();
         let full = room.full.filter(|_| self.collapsed);
-        let open =
-            !self.collapsed || full.is_some() || *opened.read() || !self.value.read().is_empty();
+        let tokens_held = self.tokens.is_some_and(|tokens| !tokens.read().is_empty());
+        let open = !self.collapsed
+            || full.is_some()
+            || *opened.read()
+            || !self.value.read().is_empty()
+            || tokens_held;
         let on_glass = toolbar_glass();
         let (duration_ms, bounce) = if open {
             (TOOLBAR_SEARCH_EXPAND_MS, TOOLBAR_SEARCH_EXPAND_BOUNCE)
@@ -683,6 +714,8 @@ impl Component for ToolbarSearch {
                 }
             }
         }
+        let (on_navigate, mut field_area, dismissed_at) =
+            self.use_suggestions(!closed && *focused.read());
         let mode = use_environment::<ToolbarDisplayMode>();
         if closed && mode == ToolbarDisplayMode::LabelOnly {
             let pill = ToolbarPill {
@@ -709,6 +742,10 @@ impl Component for ToolbarSearch {
         let height = GLASS_CONTROL.height;
         // SwiftUI's toolbar search field is its own glass capsule: the field draws only its ink over it.
         let field = crate::controls::SearchField::new(self.value, self.placeholder.clone())
+            .map(self.tokens, |field, tokens| field.tokens(tokens))
+            .maybe(self.on_choose.is_some(), |field| {
+                field.on_navigate(on_navigate)
+            })
             .auto_focus(self.collapsed && full.is_none())
             .on_focus_change(move |now: bool| {
                 focused.set(now);
@@ -745,11 +782,19 @@ impl Component for ToolbarSearch {
             ));
         // As the toolbar's ToolGroup, the glass sits inside its HAIRLINE rim, so the morph starts from the same circle.
         let rim = ctdesign::HAIRLINE;
+        let value = self.value;
         let capsule = rect()
             .width(Size::px(shown))
             .height(Size::px(circle))
             .corner_radius(circle / 2.0)
             .overflow(Overflow::Clip)
+            .on_sized(move |event: Event<SizedEventData>| field_area.set_if_modified(event.area))
+            .on_global_key_down(move |event: Event<KeyboardEventData>| {
+                if event.key == Key::Named(NamedKey::Escape) && *focused.peek() {
+                    let mut dismissed_at = dismissed_at;
+                    dismissed_at.set(Some(value.peek().clone()));
+                }
+            })
             .maybe_child(on_glass.then(|| {
                 crate::platform::backdrop::Declared::glass(
                     circle / 2.0 - rim,
@@ -779,6 +824,97 @@ impl Component for ToolbarSearch {
             )
         });
         self.overrides.apply(capsule)
+    }
+}
+
+impl ToolbarSearch {
+    // Hooks of `search_suggestions`, run on every render so the field's states keep the same hooks.
+    fn use_suggestions(
+        &self,
+        focused: bool,
+    ) -> (
+        impl Fn(NamedKey) + 'static,
+        State<Area>,
+        State<Option<String>>,
+    ) {
+        let field_area = use_state(Area::default);
+        let cursor = use_state(|| None::<(String, usize)>);
+        let mut dismissed_at = use_state(|| None::<String>);
+        let value = self.value;
+        let text = value.read().clone();
+        let choose = |id: &String| {
+            let (id, typed) = (id.clone(), text.clone());
+            let on_choose = self.on_choose.clone();
+            Callback::new(move |()| {
+                if let Some(on_choose) = &on_choose {
+                    on_choose.call(id.clone());
+                }
+                dismissed_at.set(Some(typed.clone()));
+            })
+        };
+        let entries: Vec<Entry> = self
+            .suggestions
+            .iter()
+            .filter(|(_, rows)| !rows.is_empty())
+            .enumerate()
+            .flat_map(|(index, (header, rows))| {
+                (index > 0)
+                    .then_some(Entry::Separator)
+                    .into_iter()
+                    .chain([Entry::Header(header.clone())])
+                    .chain(rows.iter().map(|(id, title)| Entry::Result {
+                        tile: None,
+                        title: title.clone(),
+                        subtitle: None,
+                        on_select: choose(id),
+                    }))
+            })
+            .collect();
+        let choices: Vec<Callback<(), ()>> = entries
+            .iter()
+            .filter_map(|entry| match entry {
+                Entry::Result { on_select, .. } => Some(on_select.clone()),
+                _ => None,
+            })
+            .collect();
+        let shown = focused
+            && !text.is_empty()
+            && !choices.is_empty()
+            && dismissed_at.read().as_deref() != Some(text.as_str());
+        let active = cursor
+            .read()
+            .as_ref()
+            .filter(|(at, _)| *at == text)
+            .map(|(_, index)| *index);
+        let typed = text.clone();
+        let on_navigate = move |key: NamedKey| {
+            if !shown {
+                return;
+            }
+            if key == NamedKey::Enter {
+                if let Some(choice) = active.and_then(|index| choices.get(index)) {
+                    choice.call(());
+                }
+                return;
+            }
+            let moved = moved_cursor(active, choices.len(), key);
+            let mut cursor = cursor;
+            cursor.set(moved.map(|index| (typed.clone(), index)));
+        };
+        use_search_popover(
+            shown.then_some(SearchResults {
+                entries,
+                accent_highlight: false,
+                active,
+            }),
+            *field_area.read(),
+            &self.style,
+            move || {
+                let mut dismissed_at = dismissed_at;
+                dismissed_at.set(Some(value.peek().clone()));
+            },
+        );
+        (on_navigate, field_area, dismissed_at)
     }
 }
 
@@ -942,6 +1078,42 @@ mod tests {
         IconButton::new(Symbol::ChevronLeft, "Back")
             .disabled(!*enabled.read())
             .menu(vec![MenuItem::action("page", "Page")], |_: String| {})
+    }
+
+    // Finder's search: a press opens the circle, typing shows the suggestions, a token then fills the field.
+    fn search_with_suggestions() -> impl IntoElement {
+        let (mut presented, mut value) = (use_state(|| false), use_state(String::new));
+        let mut tokens = use_state(Vec::<String>::new);
+        use_side_effect(move || {
+            if !*presented.read() {
+                presented.set(true);
+            } else if value.read().is_empty() {
+                value.set("fxq".into());
+            } else if tokens.read().is_empty() {
+                tokens.set(vec!["Kind".into()]);
+            }
+        });
+        super::ToolbarSearch::new(value, "Search")
+            .collapsed(true)
+            .is_presented(presented)
+            .tokens(tokens)
+            .search_suggestions(
+                vec![("Filenames".into(), vec![("name".into(), "Name".into())])],
+                |_: String| {},
+            )
+    }
+
+    #[test]
+    fn the_toolbar_search_opens_and_types_without_changing_its_hooks() {
+        let (mut window, _) = TestingRunner::new(
+            search_with_suggestions,
+            Size2D::new(400.0, 100.0),
+            |_| {},
+            1.0,
+        );
+        for _ in 0..6 {
+            window.sync_and_update();
+        }
     }
 
     #[test]
