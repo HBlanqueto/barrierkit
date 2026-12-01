@@ -557,7 +557,12 @@ impl Runtime {
         let shortcut_action = if name == KeyboardEventName::KeyDown {
             index.and_then(|idx| {
                 let surface = &self.surfaces[idx];
-                if surface.app.text_field_focused() && crate::main_menu::edits_text(modifiers, &key)
+                // A focused field deletes by character, word or line with Backspace and Delete under any modifier
+                // (GTK, AppKit), so no menu shortcut may take them there.
+                let deletes_text =
+                    matches!(key, Key::Named(NamedKey::Backspace | NamedKey::Delete));
+                if surface.app.text_field_focused()
+                    && (deletes_text || crate::main_menu::edits_text(modifiers, &key))
                 {
                     return None;
                 }
