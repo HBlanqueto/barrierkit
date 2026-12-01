@@ -913,6 +913,13 @@ impl Component for SidebarSection {
                     .on_press(toggle)
                     .child(
                         label()
+                            // Finder's title sits further in and lower than the row centers it.
+                            .margin(Gaps::new(
+                                SIDEBAR.section_title_drop,
+                                0.0,
+                                -SIDEBAR.section_title_drop,
+                                SIDEBAR.section_title_inset,
+                            ))
                             .text(self.title.clone())
                             .with(|el| text_style(el, style.font))
                             .color(theme::color(paints.color(style.title.resolve(state))))

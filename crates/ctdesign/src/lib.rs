@@ -1518,6 +1518,8 @@ pub struct SidebarMetrics {
     pub section_height: u32,
     pub section_margin_bottom: u32,
     pub section_padding_x: u32,
+    pub section_title_inset: f32,
+    pub section_title_drop: f32,
     pub section_size: u32,
     pub section_weight: u16,
     pub chevron: u32,

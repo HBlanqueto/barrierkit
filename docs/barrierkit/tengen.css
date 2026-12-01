@@ -3235,6 +3235,8 @@
   --bk-window-sidebar-section-height: 19;
   --bk-window-sidebar-section-margin-bottom: 13;
   --bk-window-sidebar-section-padding-x: 4;
+  --bk-window-sidebar-section-title-inset: 2;
+  --bk-window-sidebar-section-title-drop: 1;
   --bk-window-sidebar-section-size: 11;
   --bk-window-sidebar-section-weight: 600;
   --bk-window-sidebar-section-ink: var(--bk-sidebar-section-ink);

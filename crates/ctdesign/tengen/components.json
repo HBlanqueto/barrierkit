@@ -1619,6 +1619,8 @@
           "height": 19,
           "margin-bottom": 13,
           "padding-x": 4,
+          "title-inset": 2,
+          "title-drop": 1,
           "size": 11,
           "weight": 600,
           "ink": "sidebar-section-ink",
