@@ -406,7 +406,7 @@ pub(crate) fn rename_after_pause(
 ) {
     let pause = Duration::from_millis(TITLEBAR_DOUBLE_CLICK.interval_ms as u64);
     Timers::get().after(pause, move || {
-        if *clock.peek() == serial && still() {
+        if clock.try_peek().is_some_and(|now| *now == serial) && still() {
             rename();
         }
     });
