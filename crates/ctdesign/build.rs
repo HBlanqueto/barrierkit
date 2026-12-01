@@ -156,9 +156,9 @@ GLASS_TOOLGROUP_PRESSED_OFFSET f32 components.glass.toolgroup.pressed-offset
 GLASS_TOOLGROUP_RETURN_GLYPH_MS u32 components.glass.toolgroup.return-glyph-ms
 GLASS_TOOLGROUP_CONTAINER_SPACING f32 components.glass.toolgroup.container-spacing
 GLASS_TOOLGROUP_TONE_DARK [f32;2] components.glass.toolgroup.tone-dark
-GLASS_TOOLGROUP_OUTLINE_DARK [f32;2] components.glass.toolgroup.outline-dark
+GLASS_TOOLGROUP_OUTLINE_DARK [f32;4] components.glass.toolgroup.outline-dark
 GLASS_TOOLGROUP_INACTIVE_DARK [f32;2] components.glass.toolgroup.inactive-dark
-GLASS_TOOLGROUP_INACTIVE_OUTLINE_DARK [f32;2] components.glass.toolgroup.inactive-outline-dark
+GLASS_TOOLGROUP_INACTIVE_OUTLINE_DARK [f32;4] components.glass.toolgroup.inactive-outline-dark
 GLASS_TOOLGROUP_RIM_DARK [f32;3] components.glass.toolgroup.rim-dark
 GLASS_TOOLGROUP_RIM_ANGLE_POWER f32 components.glass.toolgroup.rim-angle-power
 GLASS_INTERACTION_HOVERED_DARK [f32;2] components.glass.interaction.hovered-dark

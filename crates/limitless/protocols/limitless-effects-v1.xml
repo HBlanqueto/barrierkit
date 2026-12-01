@@ -135,8 +135,10 @@
         bottom, weighted by sin(angle)^GLASS_TOOLGROUP_RIM_ANGLE_POWER (angle
         from the side), in place of the generic table. On the first point
         outside, GLASS_TOOLGROUP_OUTLINE_DARK (key) or _INACTIVE_OUTLINE_DARK
-        replaces the table's outside part: [top and bottom, ends],
-        interpolated by the edge's angle.
+        replaces the table's outside part: out = gain * c + offset on what
+        lies there, [gain, offset] at the top and bottom then at the ends,
+        interpolated by the edge's angle. Every figure is in the sRGB
+        encoding of a capture.
       </description>
       <arg name="place" type="uint" enum="place"/>
     </request>
