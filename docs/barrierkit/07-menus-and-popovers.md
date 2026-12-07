@@ -339,13 +339,15 @@ material under the popup; `theme::over_glass`, tooltips and popovers read it.
    surface, `menu`, `popover`, `tool_tip` or `sheet` by kind, shaped to its
    rectangle inside the margin with the corner of step 2, and the kit leaves the
    fill out: `over_glass` turns the menu palette clear, a tooltip keeps its
-   translucent colour. The compositor also draws the solid of Reduce
-   Transparency. Without the protocol the fill is solid: `over_glass` keeps the
-   menu palette (`bg-raised`), a tooltip takes its colour made opaque, a popover
-   its `popover_style()` fill.
+   translucent colour. The effect goes too when the compositor frames the
+   popup; it then covers the whole surface, which has no margin, and its
+   material tells the compositor the popup's kind. The compositor also draws
+   the solid of Reduce Transparency. Without the protocol the fill is solid:
+   `over_glass` keeps the menu palette (`bg-raised`), a tooltip takes its
+   colour made opaque, a popover its `popover_style()` fill.
 2. The content is clipped to the corner of its kind: `CORNER_MENU` for menus,
    `POPOVER.radius` for popovers, `CORNER_TOOLTIP` for tooltips. A sheet popup
-   paints its own panel.
+   paints its own panel, unless the compositor frames it.
 3. The window's frame lines (`FRAME_LINES_*`) draw the outline, as on a window
    the kit frames.
 4. The shadow is AppKit's for a panel that is not main:

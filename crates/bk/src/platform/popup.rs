@@ -272,6 +272,15 @@ impl PopupSurface {
             None => Self::Menu,
         }
     }
+
+    pub(crate) fn corner(self) -> f32 {
+        match self {
+            Self::Sheet => ctdesign::CORNER_SHEET.fitted,
+            Self::Popover => ctdesign::POPOVER.radius,
+            Self::Tooltip => ctdesign::CORNER_TOOLTIP.fitted,
+            Self::Menu => ctdesign::CORNER_MENU.fitted,
+        }
+    }
 }
 
 /// Whether the system draws each popup's surface: AppKit on macOS, Malaysia on Linux (it frames the popups of
@@ -304,15 +313,6 @@ pub struct PopupFrame(pub(crate) PopupSurface);
 impl PopupFrame {
     pub(crate) fn new(system_frames: bool, surface: PopupSurface) -> Option<Self> {
         (!system_frames).then_some(Self(surface))
-    }
-
-    pub(crate) fn corner(self) -> f32 {
-        match self.0 {
-            PopupSurface::Sheet => ctdesign::CORNER_SHEET.fitted,
-            PopupSurface::Popover => ctdesign::POPOVER.radius,
-            PopupSurface::Tooltip => ctdesign::CORNER_TOOLTIP.fitted,
-            PopupSurface::Menu => ctdesign::CORNER_MENU.fitted,
-        }
     }
 
     /// The clear band around the surface, in logical pixels, that holds its shadow in either scheme.
@@ -370,7 +370,7 @@ mod tests {
         assert_eq!(PopupFrame::new(true, PopupSurface::Menu), None);
         let frame = PopupFrame::new(false, PopupSurface::of(&menu, None)).unwrap();
         assert_eq!(frame, PopupFrame(PopupSurface::Menu));
-        assert_eq!(frame.corner(), ctdesign::CORNER_MENU.fitted);
+        assert_eq!(frame.0.corner(), ctdesign::CORNER_MENU.fitted);
         let tooltip = PopupSurface::of(&PopupSpec::default(), None);
         let sheet = PopupSurface::of(
             &PopupSpec {

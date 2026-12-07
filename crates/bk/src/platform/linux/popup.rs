@@ -89,6 +89,28 @@ fn within_geometry(spec: PopupSpec, parent_margin: u32) -> PopupSpec {
     }
 }
 
+fn material_of(kind: PopupSurface) -> Material {
+    match kind {
+        PopupSurface::Menu => Material::Menu,
+        PopupSurface::Popover => Material::Popover,
+        PopupSurface::Tooltip => Material::ToolTip,
+        PopupSurface::Sheet => Material::Sheet,
+    }
+}
+
+// The material's corner and panel in surface coordinates: inside the kit's shadow margin, or the whole surface.
+fn panel_shape(
+    kind: PopupSurface,
+    margin: u32,
+    (width, height): (u32, u32),
+) -> (u32, (i32, i32, i32, i32)) {
+    let inset = margin as i32;
+    (
+        kind.corner().round() as u32,
+        (inset, inset, width as i32, height as i32),
+    )
+}
+
 fn positioner(xdg_shell: &XdgShell, spec: &PopupSpec) -> Option<XdgPositioner> {
     let positioner = XdgPositioner::new(xdg_shell)
         .inspect_err(|error| tracing::error!(%error, "BarrierKit: could not create xdg_positioner"))
@@ -226,10 +248,8 @@ impl Runtime {
         if grabbed && let Some(seat) = self.seat_handle.as_ref() {
             popup.xdg_popup().grab(seat, serial);
         }
-        let frame = PopupFrame::new(
-            self.popup_frames_supported(),
-            PopupSurface::of(&spec, popover),
-        );
+        let kind = PopupSurface::of(&spec, popover);
+        let frame = PopupFrame::new(self.popup_frames_supported(), kind);
         let margin = frame.map_or(0, PopupFrame::margin);
         let size = (spec.size.0 + 2 * margin, spec.size.1 + 2 * margin);
         if margin > 0 {
@@ -263,23 +283,14 @@ impl Runtime {
             |runner| self.provide_extension_contexts(runner),
         );
 
-        // The compositor draws the panel's material under the kit's frame, as AppKit's NSVisualEffectView.
-        let material = frame.zip(self.effects.as_ref()).map(|(frame, effects)| {
+        // The compositor draws every popup's material, under the kit's frame or its own, as AppKit's
+        // NSVisualEffectView (chapter 7).
+        let material = self.effects.as_ref().map(|effects| {
             let material = effects.visual(&wl_surface);
-            material.set_material(match frame.0 {
-                PopupSurface::Menu => Material::Menu,
-                PopupSurface::Popover => Material::Popover,
-                PopupSurface::Tooltip => Material::ToolTip,
-                PopupSurface::Sheet => Material::Sheet,
-            });
+            material.set_material(material_of(kind));
             material.set_blending_mode(BlendingMode::BehindWindow);
-            let panel = (
-                margin as i32,
-                margin as i32,
-                spec.size.0 as i32,
-                spec.size.1 as i32,
-            );
-            material.set_shape(frame.corner().round() as u32, packed(&[panel]));
+            let (corner, panel) = panel_shape(kind, margin, spec.size);
+            material.set_shape(corner, packed(&[panel]));
             material
         });
         let output = self.surfaces[owner_index].output.clone();
@@ -448,3 +459,22 @@ impl PopupHandler for Runtime {
     }
 }
 delegate_xdg_popup!(Runtime);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_popup_takes_its_material_inside_the_kits_margin_or_over_the_whole_system_framed_surface() {
+        let popover = ctdesign::POPOVER.radius.round() as u32;
+        assert_eq!(
+            panel_shape(PopupSurface::Popover, 0, (226, 225)),
+            (popover, (0, 0, 226, 225))
+        );
+        let margin = PopupFrame(PopupSurface::Menu).margin();
+        assert_eq!(
+            panel_shape(PopupSurface::Menu, margin, (200, 100)).1,
+            (31, 31, 200, 100)
+        );
+    }
+}

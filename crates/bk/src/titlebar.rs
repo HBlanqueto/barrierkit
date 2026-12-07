@@ -1592,9 +1592,10 @@ impl Component for PalettePopup {
             width: TOOLBAR_PALETTE_SHEET_WIDTH - 2.0 * sheet.padding,
             origin,
         };
-        // Where the platform draws the sheet's material (`PopupSpec::sheet`), the palette lies on it.
+        // Where the platform draws the sheet's material (`PopupSpec::sheet`) or frames the popup, the palette lies on it.
         let native = try_consume_root_context::<crate::platform::backdrop::NativeSheets>()
-            .is_some_and(|sheets| sheets.0);
+            .is_some_and(|sheets| sheets.0)
+            || crate::platform::SystemPopupFrames::get();
         let surface = if native {
             rect()
                 .padding(Gaps::new_all(sheet.padding))

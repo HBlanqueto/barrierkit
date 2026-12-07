@@ -154,7 +154,7 @@ fn popup_surface(frame: PopupFrame, app: impl IntoElement) -> Rect {
     if frame.0 == PopupSurface::Sheet {
         return root.child(app);
     }
-    let corner = continuous_corner(frame.corner());
+    let corner = continuous_corner(frame.0.corner());
     let shadow = crate::theme::resolved()
         .scheme
         .pick([
