@@ -195,6 +195,8 @@ impl App for MenuView {
         let m = palette_source.current();
         let root_size = *Platform::get().current_window().root_size.read();
         let size = (root_size.width.max(1.0), root_size.height.max(1.0));
+        let margin = try_consume_root_context::<crate::platform::PopupFrame>()
+            .map_or(0.0, |frame| frame.margin() as f32);
         let popup: Option<PopupHandle> = try_consume_root_context();
         let popups: Option<Popups> = try_consume_root_context();
         let opens_left = popup.as_ref().is_some_and(PopupHandle::opens_left);
@@ -244,6 +246,7 @@ impl App for MenuView {
             popups,
             m,
             size,
+            margin,
             palette_source,
             on_activate: on_activate.clone(),
             on_dismiss_all: on_dismiss_all.clone(),
@@ -381,9 +384,9 @@ impl App for MenuView {
                     && child_index != index
                     && let Some(MenuItem::Submenu { items: sub, .. }) = items.get(child_index)
                 {
-                    let child_top = item_top(child_index, &items, m) - shift;
+                    let child_top = margin + item_top(child_index, &items, m) - shift;
                     let child_height = MenuView::preferred_size(sub, m).1;
-                    let near_x = if opens_left { 0.0 } else { size.0 };
+                    let near_x = if opens_left { margin } else { size.0 - margin };
                     let to_top = CursorPoint::new(near_x as f64, child_top as f64);
                     let to_bottom =
                         CursorPoint::new(near_x as f64, (child_top + child_height) as f64);

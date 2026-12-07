@@ -12,17 +12,20 @@ pub(super) fn submenu_positioner(opens_left: bool) -> (PopupAnchor, PopupGravity
     }
 }
 
+// In the parent's surface coordinates, as a child popup's anchor comes: `parent_width` and the row both sit inside the
+// shadow margin the kit draws around a popup the system does not frame.
 pub(super) fn submenu_anchor_rect(
     index: usize,
     items: &[MenuItem],
     m: MenuPalette,
     parent_width: f32,
     shift: f32,
+    margin: f32,
 ) -> (i32, i32, u32, u32) {
     (
-        0,
-        (item_top(index, items, m) + m.padding - shift) as i32,
-        parent_width.max(1.0) as u32,
+        margin as i32,
+        (margin + item_top(index, items, m) + m.padding - shift) as i32,
+        (parent_width - 2.0 * margin).max(1.0) as u32,
         m.item_height as u32,
     )
 }
@@ -33,6 +36,7 @@ pub(super) struct SubmenuCtx {
     pub(super) popups: Option<Popups>,
     pub(super) m: MenuPalette,
     pub(super) size: (f32, f32),
+    pub(super) margin: f32,
     pub(super) palette_source: PaletteSource,
     pub(super) on_activate: Rc<dyn Fn(String)>,
     pub(super) on_dismiss_all: Rc<dyn Fn()>,
@@ -95,7 +99,14 @@ pub(super) fn open_child_popup(
     let inset = m.padding;
     let (anchor, gravity) = submenu_positioner(ctx.opens_left);
     let spec = PopupSpec {
-        anchor_rect: submenu_anchor_rect(index, parent_items, m, ctx.size.0, popup.scroll_shift()),
+        anchor_rect: submenu_anchor_rect(
+            index,
+            parent_items,
+            m,
+            ctx.size.0,
+            popup.scroll_shift(),
+            ctx.margin,
+        ),
         anchor,
         gravity,
         offset: (0, -(inset as i32)),
@@ -118,4 +129,19 @@ pub(super) fn open_child_popup(
     open_child_id.set(Some(id));
     open_child_index.set(Some(index));
     Some(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_submenu_anchors_on_its_row_inside_the_kits_shadow_margin() {
+        let m = crate::theme::menu_palette(&crate::theme::resolved(), SurfaceKind::Toplevel);
+        assert_eq!(
+            submenu_anchor_rect(0, &[], m, 200.0 + 62.0, 0.0, 31.0),
+            (31, (31.0 + m.padding) as i32, 200, m.item_height as u32)
+        );
+        assert_eq!(submenu_anchor_rect(0, &[], m, 200.0, 0.0, 0.0).2, 200);
+    }
 }
