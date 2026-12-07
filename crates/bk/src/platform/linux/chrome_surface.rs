@@ -152,6 +152,7 @@ impl SurfaceWindow {
         let declared = &self.app.chromes;
         self.chromes
             .retain(|open| declared.iter().any(|chrome| chrome.root == open.root));
+        let mut opened = false;
         for chrome in declared {
             let index = match self
                 .chromes
@@ -172,6 +173,7 @@ impl SurfaceWindow {
                         chrome,
                         scaled_by_viewport,
                     ));
+                    opened = true;
                     self.chromes.len() - 1
                 }
             };
@@ -179,7 +181,25 @@ impl SurfaceWindow {
                 self.chromes.remove(index);
             }
         }
+        // A new subsurface goes on top of its siblings: restack every chrome in the declared order, the pane's first.
+        if opened {
+            let order: Vec<NodeId> = declared.iter().map(|chrome| chrome.root).collect();
+            self.chromes
+                .sort_by_key(|open| stack_position(&order, open.root));
+            let mut below = self.surface.clone();
+            for open in &self.chromes {
+                open.subsurface.place_above(&below);
+                below = open.surface.clone();
+            }
+        }
     }
+}
+
+fn stack_position(order: &[NodeId], root: NodeId) -> usize {
+    order
+        .iter()
+        .position(|declared| *declared == root)
+        .unwrap_or(order.len())
 }
 
 impl Runtime {
@@ -191,5 +211,20 @@ impl Runtime {
             viewporter: self.viewporter.clone(),
             no_input: Rc::new(Region::new(&self.compositor).ok()?),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chrome_opened_late_is_stacked_where_it_was_declared() {
+        let id = |n| NodeId(std::num::NonZeroU64::new(n).unwrap());
+        let (pane, toolbar, path_bar) = (id(1), id(2), id(3));
+        let order = [pane, toolbar, path_bar];
+        let mut open = vec![toolbar, path_bar, pane];
+        open.sort_by_key(|root| stack_position(&order, *root));
+        assert_eq!(open, order);
     }
 }
