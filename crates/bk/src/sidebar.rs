@@ -890,10 +890,11 @@ impl Component for SidebarSection {
                 ))
         });
 
+        // Padding, not margin: a drop takes only the element under it, and the gap under the last row must be the section's.
         let root = rect()
             .width(Size::fill())
             .direction(Direction::Vertical)
-            .margin(Gaps::new(0.0, 0.0, style.margin_bottom, 0.0))
+            .padding(Gaps::new(0.0, 0.0, style.margin_bottom, 0.0))
             .child(
                 interaction
                     .attach(rect(), true)
@@ -1167,6 +1168,19 @@ mod drop_tests {
         let inserted = INSERTED.with(|kept| kept.borrow().clone());
         assert_eq!(inserted, vec![(1, vec![PathBuf::from("/tmp/Fotos")])]);
         assert!(dropped().is_empty());
+    }
+
+    #[test]
+    fn files_dropped_under_the_last_favorite_join_the_end() {
+        let (mut window, _) = TestingRunner::new(section, Size2D::new(240.0, 200.0), |_| {}, 1.0);
+        window.sync_and_update();
+        let (top, height) = rows(&mut window);
+        let under = top + 2.2 * height;
+        file(&mut window, FileEventName::FileHover, under, &[]);
+        file(&mut window, FileEventName::FileDrop, under, &["/tmp/Fotos"]);
+        file(&mut window, FileEventName::FileHoverCancelled, under, &[]);
+        let inserted = INSERTED.with(|kept| kept.borrow().clone());
+        assert_eq!(inserted, vec![(2, vec![PathBuf::from("/tmp/Fotos")])]);
     }
 
     #[test]
