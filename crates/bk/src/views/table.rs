@@ -2584,9 +2584,12 @@ mod tests {
     fn sprung_view() -> impl IntoElement {
         Table::new("Files", ["Name"])
             .rows((0..6).map(|index| vec![format!("{index}")]).collect())
-            .drop_destination(|_| true, |(_, target): (Vec<PathBuf>, Option<usize>)| {
-                SPRUNG_DROPS.with(|drops| drops.borrow_mut().push(target))
-            })
+            .drop_destination(
+                |_| true,
+                |(_, target): (Vec<PathBuf>, Option<usize>)| {
+                    SPRUNG_DROPS.with(|drops| drops.borrow_mut().push(target))
+                },
+            )
             .primary_action(|_: Vec<usize>| {})
     }
 

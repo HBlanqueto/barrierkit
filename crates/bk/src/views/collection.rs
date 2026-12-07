@@ -2359,9 +2359,12 @@ mod tests {
             .fold(CollectionView::new("x"), |view, index| {
                 view.item(Image::system(Symbol::Folder), format!("{index}"))
             })
-            .drop_destination(|_| true, |(_, target): (Vec<PathBuf>, Option<usize>)| {
-                SPRUNG_DROPS.with(|drops| drops.borrow_mut().push(target))
-            })
+            .drop_destination(
+                |_| true,
+                |(_, target): (Vec<PathBuf>, Option<usize>)| {
+                    SPRUNG_DROPS.with(|drops| drops.borrow_mut().push(target))
+                },
+            )
             .primary_action(|_: Vec<usize>| {})
     }
 

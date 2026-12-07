@@ -3811,11 +3811,13 @@
   --bk-dialog-solid-scrim-light: #99999999;
   --bk-menu-popover-item-height: 24;
   --bk-menu-popover-item-radius: var(--bk-radius-sm);
-  --bk-menu-popover-padding: 4;
+  --bk-menu-popover-padding: 5;
   --bk-menu-popover-min-width: 180;
-  --bk-menu-popover-item-padding-start: 6;
+  --bk-menu-popover-item-padding-start: 12;
   --bk-menu-popover-check: 12;
-  --bk-menu-popover-leading-column: 18;
+  --bk-menu-popover-leading-column: 17;
+  --bk-menu-popover-separator-inset: 11;
+  --bk-menu-popover-palette-inset: 9;
   --bk-menu-popover-swatch-grid-size: 16;
   --bk-menu-popover-swatch-grid-dot: 12;
   --bk-menu-popover-swatch-grid-gap: 4;
@@ -3988,6 +3990,7 @@
   --bk-shell-dock-tile-active: var(--bk-accent);
   --bk-shell-dock-tile-text-active: var(--bk-on-accent);
   --bk-shell-menu-dark-ink-above: 0.4;
+  --bk-shell-menu-palette-inset: 12;
   --bk-shell-menu-panel-padding: 5;
   --bk-shell-menu-panel-min-width: 0;
   --bk-shell-menu-panel-max-width: 640;
@@ -4009,6 +4012,7 @@
   --bk-shell-menu-glass-disabled-fg: var(--bk-glass-ink-faint);
   --bk-shell-menu-separator-height: 1;
   --bk-shell-menu-separator-margin-y: 5;
+  --bk-shell-menu-separator-inset: 12;
   --bk-shell-menu-separator-color: var(--bk-separator);
   --bk-shell-menu-separator-tint-ink-mix: 0.14;
   --bk-shell-menu-mark-inset: 4.8;
