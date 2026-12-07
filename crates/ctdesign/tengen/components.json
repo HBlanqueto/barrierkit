@@ -1948,6 +1948,7 @@
       "menubar": {
         "height": 30,
         "item-padding-x": 10,
+        "menu-gap": 1,
         "bg": "{shell-bar}",
         "text": "{ink-strong}",
         "hover-bg": "{bg-hover}",

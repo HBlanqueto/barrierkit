@@ -3980,6 +3980,7 @@
   --bk-focus-ring-width: 3;
   --bk-shell-menubar-height: 30;
   --bk-shell-menubar-item-padding-x: 10;
+  --bk-shell-menubar-menu-gap: 1;
   --bk-shell-menubar-bg: var(--bk-shell-bar);
   --bk-shell-menubar-text: var(--bk-ink-strong);
   --bk-shell-menubar-hover-bg: var(--bk-bg-hover);
