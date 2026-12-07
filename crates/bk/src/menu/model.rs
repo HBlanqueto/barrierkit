@@ -127,7 +127,8 @@ impl MenuItem {
         self
     }
 
-    /// `NSMenuItem.isAlternate`: on macOS the item replaces the one above it while its extra modifier is held; dbusmenu has no alternates, so Linux leaves it out.
+    /// `NSMenuItem.isAlternate`: the item takes the row of the one above it while Option is held and is hidden otherwise,
+    /// in the macOS menu bar and in the kit's own menus.
     pub fn with_alternate(mut self, value: bool) -> Self {
         if let Self::Action { alternate, .. } = &mut self {
             *alternate = value;
@@ -247,5 +248,48 @@ pub(super) fn with_empty_hint(items: &[MenuItem]) -> Cow<'_, [MenuItem]> {
         Cow::Owned(vec![MenuItem::placeholder(text!("no-items"))])
     } else {
         Cow::Borrowed(items)
+    }
+}
+
+/// The rows a menu shows: each alternate stands in for the item above it while Option is held, and is hidden otherwise.
+pub(super) fn with_alternates(items: &[MenuItem], option: bool) -> Vec<MenuItem> {
+    items
+        .iter()
+        .fold(Vec::with_capacity(items.len()), |mut shown, item| {
+            match item {
+                MenuItem::Action {
+                    alternate: true, ..
+                } => {
+                    if option && let Some(primary) = shown.last_mut() {
+                        *primary = item.clone();
+                    }
+                }
+                _ => shown.push(item.clone()),
+            }
+            shown
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_alternate_takes_its_primarys_row_only_while_option_is_held() {
+        let items = vec![
+            MenuItem::action("close", "Close Window"),
+            MenuItem::action("close-all", "Close All").with_alternate(true),
+            MenuItem::Separator,
+            MenuItem::action("info", "Get Info"),
+            MenuItem::action("inspector", "Show Inspector").with_alternate(true),
+        ];
+        assert_eq!(
+            with_alternates(&items, false),
+            [items[0].clone(), items[2].clone(), items[3].clone()]
+        );
+        assert_eq!(
+            with_alternates(&items, true),
+            [items[1].clone(), items[2].clone(), items[4].clone()]
+        );
     }
 }

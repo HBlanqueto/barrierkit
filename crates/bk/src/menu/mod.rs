@@ -185,10 +185,12 @@ impl ProbeExt for MenuView {
 
 impl App for MenuView {
     fn render(&self) -> impl IntoElement {
-        let items = match &self.items_source {
+        let mut alt_held = use_state(|| false);
+        let all = match &self.items_source {
             Some(source) => Rc::new(source()),
             None => self.items.clone(),
         };
+        let items = Rc::new(with_alternates(&all, *alt_held.read()));
         let on_activate = self.on_activate.clone();
         let on_dismiss_all = self.on_dismiss_all.clone();
         let palette_source = self.palette_source.clone();
@@ -220,8 +222,11 @@ impl App for MenuView {
                 popup_spec.as_ref().map(|spec| spec.size).unwrap_or((0, 0)),
             ))
         });
-        let wanted = MenuView::preferred_size(&visible, m);
-        let wanted = (wanted.0 as u32, wanted.1 as u32);
+        // AppKit sizes a menu to its alternates too, so holding Option never changes its width.
+        let wanted = (
+            MenuView::preferred_size(&with_empty_hint(&all), m).0 as u32,
+            MenuView::preferred_size(&visible, m).1 as u32,
+        );
         if wanted != last_size.get() {
             last_size.set(wanted);
             if let (Some(popup), Some(spec)) = (&popup, &popup_spec) {
@@ -254,7 +259,6 @@ impl App for MenuView {
             open_child_index: open_child_index.clone(),
             opens_left,
         };
-        let mut alt_held = use_state(|| false);
         let show_mnemonic = *alt_held.read();
 
         let inset = m.padding;
