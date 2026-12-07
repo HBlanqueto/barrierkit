@@ -2723,12 +2723,14 @@ impl TrafficLights {
             .fullscreen(fullscreen)
             .zoom_supported(green != TitlebarAction::None)
             .fixed_width(fixed)
-            .on_action(move |(kind, zoom_instead)| {
+            .on_action(move |(kind, option_held)| {
                 let controls = WindowControls::get();
                 match kind {
+                    ButtonKind::Close if option_held => controls.close_all(),
                     ButtonKind::Close => controls.close(),
+                    ButtonKind::Minimize if option_held => controls.minimize_all(),
                     ButtonKind::Minimize => controls.minimize(),
-                    ButtonKind::Maximize if zoom_instead && green == TitlebarAction::Focus => {
+                    ButtonKind::Maximize if option_held && green == TitlebarAction::Focus => {
                         run_action(&controls, TitlebarAction::Maximize)
                     }
                     ButtonKind::Maximize => run_action(&controls, green),

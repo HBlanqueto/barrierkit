@@ -543,6 +543,22 @@ impl Runtime {
                     | WindowCommand::ToggleTabBar
                     | WindowCommand::MoveTabToNewWindow
                     | WindowCommand::MergeAllWindows) => self.tab_command(id, command),
+                    WindowCommand::CloseAll => self
+                        .surfaces
+                        .iter()
+                        .filter(|surface| main_window(surface))
+                        .flat_map(|surface| {
+                            let parked =
+                                surface.parked.iter().filter_map(|tab| tab.context.as_ref());
+                            surface.context.iter().chain(parked)
+                        })
+                        .for_each(|context| context.controls.close()),
+                    WindowCommand::MinimizeAll => self
+                        .surfaces
+                        .iter()
+                        .filter(|surface| main_window(surface))
+                        .filter_map(|surface| surface.context.as_ref())
+                        .for_each(|context| context.controls.minimize()),
                     WindowCommand::Close => {
                         if !crate::document::intercept_close(id) {
                             self.close_window(id.clone());
@@ -620,6 +636,8 @@ impl Runtime {
                                 }
                             }
                             WindowCommand::Close
+                            | WindowCommand::CloseAll
+                            | WindowCommand::MinimizeAll
                             | WindowCommand::BackgroundAlpha(_)
                             | WindowCommand::Open(_)
                             | WindowCommand::Sheet(_)

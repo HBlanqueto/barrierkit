@@ -436,6 +436,10 @@ impl WindowControls {
         self.send(WindowCommand::Close);
     }
 
+    pub(crate) fn close_all(&self) {
+        self.send(WindowCommand::CloseAll);
+    }
+
     pub fn set_bar(&self, bar: Bar) {
         self.send(WindowCommand::Bar(bar, None));
     }
@@ -528,6 +532,10 @@ impl WindowControls {
         self.send(WindowCommand::Minimize);
     }
 
+    pub(crate) fn minimize_all(&self) {
+        self.send(WindowCommand::MinimizeAll);
+    }
+
     pub fn toggle_maximize(&self) {
         self.send(WindowCommand::ToggleMaximize);
     }
@@ -551,7 +559,10 @@ impl WindowControls {
 
 pub(crate) enum WindowCommand {
     Close,
+    // Option-click on the kit's own close and minimize lights; AppKit's lights take it themselves on macOS.
+    CloseAll,
     Minimize,
+    MinimizeAll,
     ToggleMaximize,
     ToggleFullscreen,
     #[allow(dead_code, reason = "a Wayland input serial; macOS ignores it")]

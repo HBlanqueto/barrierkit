@@ -508,8 +508,10 @@ measurement.
 `TrafficLights::for_window(focused, fixed)`, which wires them to
 `WindowControls` and the user's settings. In a fixed-width window
 (`WindowControls::fixed_width`) the green light is a plus and zooms to the full
-height. Use it when a view covers the title bar and needs its own lights. A
-`HiddenTitleBar` window shows AppKit's own lights instead.
+height. With Option held, the close light closes every window of the app and the
+minimize light minimizes them, as AppKit's lights do. Use it when a view covers
+the title bar and needs its own lights. A `HiddenTitleBar` window shows AppKit's
+own lights instead.
 
 In a bar the kit draws (Linux, `Plain`) the lights sit `TITLEBAR.buttons.inset_compact` (12) from the left when
 it is `TITLEBAR_CLIENT_HEIGHT` (40) tall and `TITLEBAR.buttons.inset` (9) when it
