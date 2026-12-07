@@ -85,12 +85,16 @@ fn icon_properties(icon: Option<&MenuIcon>, properties: &mut HashMap<String, Own
         Some(MenuIcon::System(symbol)) => ("x-bk-symbol", owned(symbol.name())),
         Some(MenuIcon::Svg(svg)) => ("x-bk-svg", owned(svg.to_string())),
         Some(MenuIcon::Swatch(color)) => {
-            ("x-bk-swatch", owned(u32::from_be_bytes(color.to_rgba8())))
+            let [r, g, b, a] = color.to_rgba8();
+            (
+                "x-bk-color",
+                owned(format!("#{r:02x}{g:02x}{b:02x}{a:02x}")),
+            )
         }
-        // shortcut: an image that is not a PNG travels nowhere; send x-bk-image if a menu ever holds one.
         Some(MenuIcon::Image(bytes)) if bytes.starts_with(PNG) => {
             ("icon-data", owned(bytes.to_vec()))
         }
+        Some(MenuIcon::Image(bytes)) => ("x-bk-image", owned(bytes.to_vec())),
         _ => return,
     };
     properties.insert(key.to_string(), value);
@@ -162,7 +166,7 @@ fn layout_item(
                 properties.insert("visible".to_string(), owned(false));
             }
             if *check == CheckState::Minimized {
-                properties.insert("x-bk-check".to_string(), owned("diamond"));
+                properties.insert("x-bk-minimized".to_string(), owned(true));
             }
             let keys = shortcut.as_deref().map(shortcut_keys).unwrap_or_default();
             if !keys.is_empty() {
@@ -205,7 +209,7 @@ fn layout_item(
             let mut properties = HashMap::from([
                 ("label".to_string(), owned(dbusmenu_label(label))),
                 ("enabled".to_string(), owned(false)),
-                ("x-bk-role".to_string(), owned("header")),
+                ("x-bk-kind".to_string(), owned("header")),
             ]);
             icon_properties(icon.as_ref(), &mut properties);
             if let Some(detail) = detail {
@@ -226,7 +230,7 @@ fn layout_item(
             let children = layout_items(items, &key, id_map, snapshot);
             let mut node = submenu_node("", true, children);
             node.properties
-                .insert("x-bk-role".to_string(), owned("palette"));
+                .insert("x-bk-kind".to_string(), owned("palette"));
             (id_map.get(key), node)
         }
     };
@@ -410,7 +414,7 @@ mod export_tests {
                 .unwrap_or_else(|| panic!("no item {label}"))
         };
         let property = |label: &str, key: &str| node(label).properties.get(key).cloned();
-        assert_eq!(property("Share", "x-bk-role"), Some(owned("header")));
+        assert_eq!(property("Share", "x-bk-kind"), Some(owned("header")));
         assert_eq!(property("Share", "x-bk-detail"), Some(owned("2 items")));
         assert_eq!(property("Share", "x-bk-symbol"), Some(owned("Clock")));
         assert_eq!(property("Share", "enabled"), Some(owned(false)));
@@ -421,14 +425,14 @@ mod export_tests {
         assert_eq!(property("Home Alone", "visible"), Some(owned(false)));
         assert_eq!(property("Custom", "x-bk-svg"), Some(owned("<svg/>")));
         assert_eq!(property("Photo", "icon-data"), Some(owned(png)));
-        assert_eq!(property("Window", "x-bk-check"), Some(owned("diamond")));
+        assert_eq!(property("Window", "x-bk-minimized"), Some(owned(true)));
         let palette = snapshot
             .nodes
             .values()
-            .find(|node| node.properties.get("x-bk-role") == Some(&owned("palette")))
+            .find(|node| node.properties.get("x-bk-kind") == Some(&owned("palette")))
             .expect("a palette node");
         assert_eq!(palette.children.len(), 1);
-        assert_eq!(property("Red", "x-bk-swatch"), Some(owned(0xff3b30ffu32)));
+        assert_eq!(property("Red", "x-bk-color"), Some(owned("#ff3b30ff")));
         assert_eq!(node("Red").action_id.as_deref(), Some("tag-red"));
         assert_eq!(Symbol::from_name(Symbol::Clock.name()), Some(Symbol::Clock));
     }

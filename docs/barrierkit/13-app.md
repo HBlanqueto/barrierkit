@@ -288,13 +288,13 @@ own menu bar reads; KDE and GNOME ignore them and show the plain menu:
 |---|---|
 | `MenuIcon::System(symbol)` | `x-bk-symbol` (`s`, `Symbol::name`); the bar draws the same vector glyph |
 | `MenuIcon::Svg(text)` | `x-bk-svg` (`s`) |
-| `MenuIcon::Swatch(color)` | `x-bk-swatch` (`u`, RGBA) |
-| `MenuIcon::Image(png)` | `icon-data` (`ay`, PNG), the standard one |
-| `CheckState::Minimized` | `x-bk-check` "diamond" |
+| `MenuIcon::Swatch(color)` | `x-bk-color` (`s`, "#rrggbbaa") |
+| `MenuIcon::Image(bytes)` | `icon-data` (`ay`) when PNG, the standard one; any other format `x-bk-image` (`ay`) |
+| `CheckState::Minimized` | `x-bk-minimized` (`b`) |
 | badge | `x-bk-badge` (`s`) |
 | alternate | the sibling right after its primary, `x-bk-alternate` true and `visible` false |
-| `Header { label, icon, detail }` | a disabled item, `x-bk-role` "header", its icon as above, `x-bk-detail` (`s`) |
-| `Palette { items }` | `x-bk-role` "palette" with `children-display` "submenu"; each swatch is a child that keeps its own id |
+| `Header { label, icon, detail }` | a disabled item, `x-bk-kind` "header", its icon as above, `x-bk-detail` (`s`) |
+| `Palette { items }` | `x-bk-kind` "palette" with `children-display` "submenu"; each swatch is a child that keeps its own id |
 
 `LayoutItem` and `DbusMenuLayout` are the dbusmenu types of `GetLayout`:
 `(id, properties, children)` and `(revision, root)`. They live in
