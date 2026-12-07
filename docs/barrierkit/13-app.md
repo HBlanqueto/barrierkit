@@ -250,7 +250,12 @@ menu bar there is nothing left to reach it. An app that calls `launch` and
 `.should_terminate_after_last_window_closed(false)` keeps running instead, as
 the Finder does: a start by hand opens its first window as an `Activate`
 would, the process has no idle expiry, and each later `Activate` or `Open` (a
-second run, `gapplication launch`) opens a window again. Quit or SIGTERM ends it. On macOS it keeps running, as a
+second run, `gapplication launch`) opens a window again. Quit or SIGTERM ends it.
+With no window, its menu bar stays on the bus as `com.canonical.dbusmenu` at
+`/MenuBar/app`, on the app's own bus name, for the shell to show when none of
+its windows has the focus. `.windowless_menu_items(ids)` lists the items that
+stay on (Finder's New Finder Window and Go menu); the others show greyed.
+Choosing New Window opens a window; any other item opens one that runs it. On macOS it keeps running, as a
 SwiftUI `WindowGroup` app and the Finder do. Its menu bar then serves only New
 Window, which opens the first window again, as the Dock icon does; AppKit's own
 items (About, Hide, Quit) keep working. An app started with `run_window`, without

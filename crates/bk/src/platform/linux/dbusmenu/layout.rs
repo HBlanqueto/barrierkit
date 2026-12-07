@@ -249,3 +249,70 @@ pub(crate) fn action_id_for_numeric(
         .and_then(|snapshot| snapshot.nodes.get(&numeric_id))
         .and_then(|node| node.action_id.clone())
 }
+
+/// The menu bar an app shows with no window open, as Finder's: the actions in `enabled` are on, every other action
+/// is greyed; nothing is removed.
+pub(crate) fn windowless(mut menu: MainMenu, enabled: &[String]) -> MainMenu {
+    fn grey(items: &mut [MenuItem], enabled: &[String]) {
+        for item in items {
+            match item {
+                MenuItem::Action {
+                    id, enabled: on, ..
+                } => *on = enabled.contains(id),
+                MenuItem::Submenu { items, .. } | MenuItem::Palette { items } => {
+                    grey(items, enabled)
+                }
+                _ => {}
+            }
+        }
+    }
+    for menu in &mut menu.menus {
+        grey(&mut menu.items, enabled);
+    }
+    menu
+}
+
+#[cfg(test)]
+mod windowless_tests {
+    use super::*;
+    use crate::main_menu::{MainMenu, Menu};
+
+    #[test]
+    fn a_windowless_menu_turns_on_the_listed_actions_greys_the_rest_and_keeps_them_all() {
+        let menu = MainMenu::new(vec![
+            Menu::new(
+                "File",
+                vec![
+                    MenuItem::action("new-window", "New Window"),
+                    MenuItem::action("close", "Close"),
+                ],
+            ),
+            Menu::new(
+                "Go",
+                vec![MenuItem::submenu(
+                    "Places",
+                    vec![
+                        MenuItem::action("home", "Home"),
+                        MenuItem::action("back", "Back").with_enabled(false),
+                    ],
+                )],
+            ),
+        ]);
+        fn enabled(items: &[MenuItem], id: &str) -> Option<bool> {
+            items.iter().find_map(|item| match item {
+                MenuItem::Action {
+                    id: own, enabled, ..
+                } if own == id => Some(*enabled),
+                MenuItem::Submenu { items, .. } => enabled(items, id),
+                _ => None,
+            })
+        }
+        let enabled =
+            |menu: &MainMenu, id: &str| menu.menus.iter().find_map(|menu| enabled(&menu.items, id));
+        let shown = windowless(menu, &["new-window".into(), "back".into()]);
+        assert_eq!(enabled(&shown, "new-window"), Some(true));
+        assert_eq!(enabled(&shown, "close"), Some(false));
+        assert_eq!(enabled(&shown, "home"), Some(false));
+        assert_eq!(enabled(&shown, "back"), Some(true));
+    }
+}

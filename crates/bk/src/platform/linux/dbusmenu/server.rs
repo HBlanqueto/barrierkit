@@ -67,6 +67,18 @@ pub fn register(handle: MenuHandle, on_address: Option<AddressCallback>) {
     });
 }
 
+/// The app's own menu bar, for a shell to read when none of its windows has the focus: always `/MenuBar/app`, on
+/// the connection that owns the app's name.
+pub(crate) fn register_app(handle: MenuHandle) {
+    let path = format!("{PATH_PREFIX}app");
+    handle.set_path(&path);
+    send(Command::Register {
+        path,
+        registered: RegisteredMenu::new(handle),
+        on_address: None,
+    });
+}
+
 pub(crate) fn register_status_item(handle: MenuHandle, item: crate::status_item::StatusItem) {
     let index = NEXT_PATH_INDEX.fetch_add(1, Ordering::Relaxed);
     let path = format!("{PATH_PREFIX}{index}");

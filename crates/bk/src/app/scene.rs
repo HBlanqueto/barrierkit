@@ -15,6 +15,7 @@ pub struct Application {
     scenes: Vec<Scene>,
     commands: Commands,
     terminates_after_last_window_closed: bool,
+    windowless_menu_items: Vec<String>,
 }
 
 impl Application {
@@ -26,6 +27,7 @@ impl Application {
             scenes: Vec::new(),
             commands: Commands::new(),
             terminates_after_last_window_closed: true,
+            windowless_menu_items: Vec::new(),
         }
     }
 
@@ -74,18 +76,30 @@ impl Application {
         self
     }
 
+    /// The menu bar items that stay on while an app that keeps running has no window, as Finder's New Finder Window
+    /// and Go menu; every other item shows greyed. On Linux the shell reads that menu at `/MenuBar/app` on the app's
+    /// bus name; choosing New Window opens a window, and any other item opens one that then runs it.
+    pub fn windowless_menu_items<S: Into<String>>(
+        mut self,
+        ids: impl IntoIterator<Item = S>,
+    ) -> Self {
+        self.windowless_menu_items = ids.into_iter().map(Into::into).collect();
+        self
+    }
+
     pub fn run(self) -> Result<(), RunError> {
         let id = self.id.clone();
         let stays_open = !self.terminates_after_last_window_closed;
+        let items = self.windowless_menu_items.clone();
         let (scenes, launch) = self.launch()?;
         let window = move || scenes.window(launch, None);
         match crate::app::service_requests() {
-            Some(requests) => run_service(&id, window, requests, stays_open),
+            Some(requests) => run_service(&id, window, requests, stays_open, items),
             None => match crate::app::primary_requests().filter(|_| stays_open) {
                 // A start by hand opens its first window as an activation would.
                 Some(requests) => {
                     crate::app::present(&requests, None);
-                    run_service(&id, window, requests, true)
+                    run_service(&id, window, requests, true, items)
                 }
                 None => run_application(&id, window),
             },

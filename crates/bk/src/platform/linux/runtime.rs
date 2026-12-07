@@ -387,6 +387,7 @@ fn insert_ping(event_loop: &mut EventLoop<Runtime>, shell: &mut Runtime) -> Resu
             shell.open_requested_window();
             shell.process_pending_menu_addresses();
             shell.process_menu_actions();
+            shell.process_windowless_menu();
             shell.poll_all();
             shell.redraw_all();
         })

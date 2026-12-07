@@ -2172,6 +2172,7 @@ pub(super) fn run_service(
     window: WindowFactory,
     _requests: std::sync::Arc<std::sync::Mutex<crate::app::Requests>>,
     _stays_open: bool,
+    _windowless_items: Vec<String>,
 ) -> Result<(), RunError> {
     run_application(window)
 }

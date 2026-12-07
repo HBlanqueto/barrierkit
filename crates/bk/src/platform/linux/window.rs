@@ -135,6 +135,8 @@ pub(crate) struct Service {
     requests: Arc<Mutex<Requests>>,
     // An app that stays open with no windows, as Finder: no idle expiry; Quit or SIGTERM ends it.
     stays_open: bool,
+    // Its menu bar with no window, at /MenuBar/app.
+    menu: Option<crate::main_menu::MenuHandle>,
     idle_since: Option<Instant>,
     opened: Option<ObjectId>,
 }
@@ -151,6 +153,7 @@ pub(crate) fn run_service(
     window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
     requests: Arc<Mutex<Requests>>,
     stays_open: bool,
+    windowless_items: Vec<String>,
 ) -> Result<(), RunError> {
     let Connected {
         conn,
@@ -165,9 +168,13 @@ pub(crate) fn run_service(
         window,
         requests,
         stays_open,
+        menu: None,
         idle_since: None,
         opened: None,
     });
+    if stays_open {
+        shell.export_windowless_menu(&windowless_items);
+    }
     shell.start_service_idle();
     shell.wake.ping.ping();
     shell.run(conn, event_queue, |_, _| {})
@@ -204,6 +211,45 @@ fn main_window(surface: &SurfaceWindow) -> bool {
 }
 
 impl Runtime {
+    fn export_windowless_menu(&mut self, enabled: &[String]) {
+        let wake = WakeHandle::from_ping(self.wake.ping.clone());
+        let Some(service) = &mut self.service else {
+            return;
+        };
+        let Some(menu) = (service.window)().0.menu else {
+            return;
+        };
+        let handle = crate::main_menu::MenuHandle::new(
+            crate::platform::linux::dbusmenu::layout::windowless(menu, enabled),
+            Some(wake),
+        );
+        crate::platform::linux::dbusmenu::server::register_app(handle.clone());
+        service.menu = Some(handle);
+    }
+
+    // A choice in the windowless menu: New Window activates, any other action opens a window that then runs it.
+    pub(crate) fn process_windowless_menu(&mut self) {
+        let Some(service) = &self.service else {
+            return;
+        };
+        let Some(menu) = &service.menu else {
+            return;
+        };
+        let chosen = menu.drain_actions();
+        if chosen.is_empty() {
+            return;
+        }
+        if let Ok(mut pending) = service.requests.lock() {
+            for id in chosen {
+                match id == crate::app::NEW_WINDOW.id {
+                    true => pending.tokens.push(None),
+                    false => pending.actions.push(id),
+                }
+            }
+            pending.notify();
+        }
+    }
+
     fn start_service_idle(&mut self) {
         if let Some(service) = self.service.as_mut().filter(|service| !service.stays_open) {
             service.idle_since = Some(Instant::now());
