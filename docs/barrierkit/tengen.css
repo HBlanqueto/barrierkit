@@ -4718,7 +4718,7 @@
     --bk-titlebar-bg: #232323;
     --bk-titlebar-bg-inactive: #232323;
     --bk-titlebar-title: #eaeaea;
-    --bk-titlebar-title-inactive: #9b9b9b;
+    --bk-titlebar-title-inactive: #ffffff3f;
     --bk-titlebar-row-title: #a5a5a6;
     --bk-titlebar-row-title-inactive: #6a6a6b;
     --bk-titlebar-line: var(--bk-separator);
@@ -4993,7 +4993,7 @@
   --bk-titlebar-bg: #232323;
   --bk-titlebar-bg-inactive: #232323;
   --bk-titlebar-title: #eaeaea;
-  --bk-titlebar-title-inactive: #9b9b9b;
+  --bk-titlebar-title-inactive: #ffffff3f;
   --bk-titlebar-row-title: #a5a5a6;
   --bk-titlebar-row-title-inactive: #6a6a6b;
   --bk-titlebar-line: var(--bk-separator);

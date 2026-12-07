@@ -54,7 +54,7 @@ pub struct TitlebarStyle {
     /// Tengen: `Clear`.
     pub close_only_background: StateValue<ShapeStyle>,
     /// Tengen: `Color` of the unfocused title, focused `Color` of the focused one; over a
-    /// `Backdrop` `Role(SecondaryLabel)`, focused `Role(Label)`.
+    /// `Backdrop` `Role(TertiaryLabel)`, focused `Role(Label)`.
     pub title: StateValue<ShapeStyle>,
     /// Tengen: `Color` of the unfocused and focused `row_title`, dimmer than `title`, for the
     /// title row of `WindowToolbarStyle::Expanded`; over a `Backdrop` `Role(TertiaryLabel)`,
@@ -104,7 +104,7 @@ impl ControlStyle for TitlebarStyle {
         let ink = palette(resolved.scheme);
         let (title, row_title) = if tinted {
             (
-                StateValue::new(ShapeStyle::Role(Role::SecondaryLabel))
+                StateValue::new(ShapeStyle::Role(Role::TertiaryLabel))
                     .focused(ShapeStyle::Role(Role::Label)),
                 StateValue::new(ShapeStyle::Role(Role::TertiaryLabel))
                     .focused(ShapeStyle::Role(Role::SecondaryLabel)),
