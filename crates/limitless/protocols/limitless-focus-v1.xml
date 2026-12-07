@@ -142,7 +142,7 @@
     </event>
     <event name="menu" since="6">
       <description summary="the global menu of the focused window">
-        Sent only to a trusted client (the compositor's own shell) when the toplevel that holds the keyboard focus changes, or when that toplevel's menu address changes, and once right after the client binds. service and path are the D-Bus well-known or unique bus name and object path that the focused toplevel gave with org_kde_kwin_appmenu.set_address; the client reads the menu from there with com.canonical.dbusmenu. Both are empty strings when no toplevel has the focus, or when the focused toplevel set no address. The compositor sends no event when neither value has changed since the last one it sent.
+        Sent only to a trusted client (the compositor's own shell) when the toplevel that holds the keyboard focus changes, or when that toplevel's menu address changes, and once right after the object is created. service and path are the D-Bus well-known or unique bus name and object path that the focused toplevel gave with org_kde_kwin_appmenu.set_address; the client reads the menu from there with com.canonical.dbusmenu. Both are empty strings when no toplevel has the focus, or when the focused toplevel set no address. The compositor sends no event when neither value has changed since the last one it sent.
       </description>
       <arg name="service" type="string" summary="D-Bus bus name, empty for none"/>
       <arg name="path" type="string" summary="D-Bus object path, empty for none"/>
