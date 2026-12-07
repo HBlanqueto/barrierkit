@@ -493,7 +493,7 @@ impl Runtime {
             tracing::info!("org_kde_kwin_appmenu_manager unavailable; continuing without it");
         }
         let focus_manager = globals
-            .bind::<super::focus::LimitlessFocusManagerV1, _, _>(&qh, 1..=5, ())
+            .bind::<super::focus::LimitlessFocusManagerV1, _, _>(&qh, 1..=6, ())
             .ok();
         let dialog_manager = globals.bind(&qh, 1..=1, ()).ok();
         let window_style = crate::platform::linux::window_style::bind(&globals, &qh);
