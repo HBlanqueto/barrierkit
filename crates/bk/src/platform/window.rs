@@ -378,7 +378,10 @@ impl WindowControls {
 
     pub(crate) fn draws_frame(&self) -> bool {
         let status = *self.status.read();
-        self.kit_framed && !status.maximized && !status.fullscreen
+        self.kit_framed
+            && status.decoration == DecorationResponse::Client
+            && !status.maximized
+            && !status.fullscreen
     }
 
     pub(crate) fn draws_traffic_lights(&self) -> bool {

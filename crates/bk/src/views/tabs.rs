@@ -146,9 +146,10 @@ impl TabView {
             .padding(Gaps::new_all(style.padding))
             .spacing(style.spacing)
             .children(tabs);
-        let system_bar = try_consume_root_context::<WindowControls>().is_some_and(|controls| {
-            controls.status.peek().decoration == DecorationResponse::Server
-        });
+        let system_bar = crate::platform::NATIVE_LIGHTS
+            && try_consume_root_context::<WindowControls>().is_some_and(|controls| {
+                controls.status.peek().decoration == DecorationResponse::Server
+            });
         // NSTabViewController's `.toolbar` tabs are the window's `.preference` toolbar. It lies over the page, out of the
         // size a fitted window takes, so the window follows each page's width (torin sizes a filling child to the window).
         let bar_height = if system_bar { 0.0 } else { preference_height() };

@@ -355,7 +355,11 @@ impl Component for Titlebar {
         let bar_down = controls
             .as_ref()
             .is_some_and(|controls| *controls.focus_bar.read());
-        if status.decoration == DecorationResponse::Server && !self.toolbar.is_empty() {
+        // AppKit's own title bar holds no kit toolbar; a Wayland compositor's server-side frame (a tiled window) leaves
+        // the bar to the kit, without lights, as a tiled Finder window keeps its toolbar.
+        let appkit_bar =
+            status.decoration == DecorationResponse::Server && crate::platform::NATIVE_LIGHTS;
+        if appkit_bar && !self.toolbar.is_empty() {
             static WARNED: std::sync::Once = std::sync::Once::new();
             WARNED.call_once(|| {
                 tracing::warn!(
@@ -363,7 +367,7 @@ impl Component for Titlebar {
                 )
             });
         }
-        if status.decoration == DecorationResponse::Server || (on_hover && !bar_down) {
+        if appkit_bar || (on_hover && !bar_down) {
             return rect()
                 .width(Size::fill())
                 .height(Size::px(0.0))
