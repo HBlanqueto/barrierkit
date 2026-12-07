@@ -146,6 +146,7 @@ menu-file = File
 menu-edit = Edit
 menu-view = View
 enter-full-screen = Enter Full Screen
+exit-full-screen = Exit Full Screen
 menu-window = Window
 new-window = New Window
 new-tab = New Tab

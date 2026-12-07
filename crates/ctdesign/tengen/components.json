@@ -1551,7 +1551,10 @@
         },
         "fullscreen-bar": {
           "content-top": 44,
-          "band-line": 1
+          "band-line": 1,
+          "reveal-edge": 4,
+          "reveal-delay-ms": 180,
+          "hide-below": 36
         }
       },
       "sidebar": {

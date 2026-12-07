@@ -25,6 +25,61 @@ fn use_focus_bar_reveal() {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum EdgeReveal {
+    Hidden,
+    Arming,
+    Shown,
+}
+
+// Where no compositor brings the bar down in full screen: the pointer held at the window's top shows it after the
+// delay, as Malaysia's menu bar, and it goes once the pointer is `hide_below` past the bar.
+fn edge_reveal(state: EdgeReveal, y: f32, bar_bottom: f32) -> EdgeReveal {
+    let bar = ctdesign::FULLSCREEN_BAR;
+    match state {
+        EdgeReveal::Shown if y > bar_bottom + bar.hide_below => EdgeReveal::Hidden,
+        EdgeReveal::Shown => EdgeReveal::Shown,
+        _ if y <= bar.reveal_edge => EdgeReveal::Arming,
+        _ => EdgeReveal::Hidden,
+    }
+}
+
+fn use_edge_reveal() -> impl FnOnce(Rect) -> Rect {
+    let controls = try_consume_root_context::<WindowControls>()
+        .filter(|controls| controls.edge_reveal && controls.status.read().fullscreen);
+    let state = use_hook(|| Rc::new(Cell::new(EdgeReveal::Hidden)));
+    let arms = use_hook(|| Rc::new(Cell::new(0u64)));
+    move |root: Rect| {
+        let Some(controls) = controls else {
+            return root;
+        };
+        root.on_global_pointer_move(move |event: Event<PointerEventData>| {
+            let bar_bottom = *controls.titlebar_height.peek();
+            let was = state.get();
+            let next = edge_reveal(was, event.global_location().y as f32, bar_bottom);
+            state.set(next);
+            let mut shown = controls.focus_bar;
+            if next == EdgeReveal::Hidden {
+                shown.set_if_modified(false);
+            }
+            if next == EdgeReveal::Arming && was != EdgeReveal::Arming {
+                arms.set(arms.get() + 1);
+                let (arm, arms, state) = (arms.get(), arms.clone(), state.clone());
+                Timers::get().after(
+                    Duration::from_millis(ctdesign::FULLSCREEN_BAR.reveal_delay_ms as u64),
+                    move || {
+                        if arms.get() == arm && state.get() == EdgeReveal::Arming {
+                            let mut shown = shown;
+                            state.set(EdgeReveal::Shown);
+                            shown.set_if_modified(true);
+                        }
+                    },
+                );
+            }
+        })
+    }
+}
+
 // A file drag held over a window that is not the active one brings it to the front after the spring delay, as Finder's
 // windows spring to the front.
 fn use_spring_to_front() -> impl FnOnce(Rect) -> Rect {
@@ -65,6 +120,7 @@ fn use_spring_to_front() -> impl FnOnce(Rect) -> Rect {
 pub(crate) fn window_root(theme: Theme, app: impl IntoElement) -> Rect {
     use_provide_theme(theme);
     use_focus_bar_reveal();
+    let edge_reveal = use_edge_reveal();
     let spring_to_front = use_spring_to_front();
     if try_consume_root_context::<WindowControls>().is_some_and(|controls| controls.hud) {
         crate::theme::use_appearance(|config| {
@@ -75,7 +131,7 @@ pub(crate) fn window_root(theme: Theme, app: impl IntoElement) -> Rect {
         return popup_surface(frame, app);
     }
     let lines = frame_lines();
-    spring_to_front(rect())
+    edge_reveal(spring_to_front(rect()))
         .expanded()
         .child(app)
         .maybe(lines.is_some(), |root| {
@@ -179,4 +235,37 @@ fn lines(corner: CornerRadius, activated: bool) -> Rect {
                 .corner_radius(concentric(corner, width))
                 .border(line(inner)),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pointer_at_the_top_arms_the_bar_which_stays_until_the_pointer_is_well_below_it() {
+        let (edge, below) = (
+            ctdesign::FULLSCREEN_BAR.reveal_edge,
+            ctdesign::FULLSCREEN_BAR.hide_below,
+        );
+        assert_eq!(
+            edge_reveal(EdgeReveal::Hidden, 300.0, 52.0),
+            EdgeReveal::Hidden
+        );
+        assert_eq!(
+            edge_reveal(EdgeReveal::Hidden, edge, 52.0),
+            EdgeReveal::Arming
+        );
+        assert_eq!(
+            edge_reveal(EdgeReveal::Arming, 20.0, 52.0),
+            EdgeReveal::Hidden
+        );
+        assert_eq!(
+            edge_reveal(EdgeReveal::Shown, 52.0 + below, 52.0),
+            EdgeReveal::Shown
+        );
+        assert_eq!(
+            edge_reveal(EdgeReveal::Shown, 53.0 + below, 52.0),
+            EdgeReveal::Hidden
+        );
+    }
 }

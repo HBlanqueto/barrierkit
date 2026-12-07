@@ -383,11 +383,13 @@ impl Runtime {
             crate::platform::linux::dbusmenu::server::register(handle.clone(), on_address);
             handle
         });
+        let edge_reveal = self.focus_manager.is_none();
         let controls = WindowControls {
             focus_overlay: self
                 .focus_manager
                 .as_ref()
-                .is_some_and(|manager| manager.version() >= 2),
+                .is_none_or(|manager| manager.version() >= 2),
+            edge_reveal,
             kit_framed: self.window_style.is_none()
                 && options.window_style != WindowStyle::Borderless
                 && !options.hud,
@@ -400,6 +402,10 @@ impl Runtime {
                 self.primary.clone(),
             )
         };
+        if edge_reveal {
+            let mut height = controls.focus_bar_height;
+            height.set(0.0);
+        }
         let resolved = State::create_global(*self.resolved.peek());
         let app_instance = AppInstance::new(
             &self.host(),

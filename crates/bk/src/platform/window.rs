@@ -249,6 +249,8 @@ pub struct WindowControls {
     pub focus_bar: State<bool>,
     pub focus_bar_progress: State<f32>,
     pub focus_overlay: bool,
+    // No compositor brings the bar down in full screen, so the kit does from the pointer at the window's top.
+    pub(crate) edge_reveal: bool,
     pub(crate) kit_framed: bool,
     pub focus_bar_height: State<f32>,
     pub(crate) titlebar_height: State<f32>,
@@ -306,6 +308,7 @@ impl WindowControls {
             focus_bar: State::create_global(false),
             focus_bar_progress: State::create_global(0.0),
             focus_overlay: false,
+            edge_reveal: false,
             kit_framed: false,
             focus_bar_height: State::create_global(ctdesign::MENUBAR_HEIGHT as f32),
             titlebar_height: State::create_global(0.0),

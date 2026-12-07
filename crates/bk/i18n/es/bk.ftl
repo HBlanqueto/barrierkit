@@ -146,6 +146,7 @@ menu-file = Archivo
 menu-edit = Edición
 menu-view = Visualización
 enter-full-screen = Ver en pantalla completa
+exit-full-screen = Salir de pantalla completa
 menu-window = Ventana
 new-window = Nueva ventana
 new-tab = Nueva pestaña

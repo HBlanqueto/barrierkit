@@ -469,6 +469,10 @@ fn scene_root(scenes: &Scenes, index: usize, value: Option<Rc<dyn Any>>) -> Elem
     });
     scenes.publish_window_menu(number, !controls.fixed);
     scenes.enable_tab_items(&controls);
+    use_menu_label(
+        TOGGLE_FULL_SCREEN.id,
+        full_screen_title(controls.status.read().fullscreen),
+    );
 
     let scene = &scenes.0.scenes[index];
     let content = (scene.build)(value.as_deref());
@@ -608,9 +612,23 @@ pub fn use_dismiss_window() -> DismissWindowAction {
     }
 }
 
+fn full_screen_title(full_screen: bool) -> &'static str {
+    if full_screen {
+        text!("exit-full-screen")
+    } else {
+        text!("enter-full-screen")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_full_screen_item_names_what_it_does_next() {
+        assert_ne!(full_screen_title(true), full_screen_title(false));
+        assert!(!full_screen_title(true).contains("exit-full-screen"));
+    }
 
     #[test]
     fn a_titled_window_starts_below_the_bar_the_kit_draws_whoever_frames_it() {

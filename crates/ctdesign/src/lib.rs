@@ -704,6 +704,9 @@ pub struct TitlebarToolbarStart {
 pub struct FullscreenBarMetrics {
     pub content_top: f32,
     pub band_line: f32,
+    pub reveal_edge: f32,
+    pub reveal_delay_ms: u32,
+    pub hide_below: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
