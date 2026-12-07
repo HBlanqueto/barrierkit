@@ -514,20 +514,30 @@ fn window_root(options: &WindowOptions, content: AppComponent) -> Element {
         .into_element()
 }
 
-// Under a hidden title bar with no toolbar and no sidebar, SwiftUI keeps the title bar's height free above the content.
 fn safe_area_top(options: &WindowOptions) -> f32 {
     let controls = WindowControls::get();
-    let bare = options.window_style == WindowStyle::HiddenTitleBar
-        && *controls.titlebar_height.read() == 0.0
-        && controls.sidebar_span.read().1 == 0.0;
-    // Where the kit draws a titled window's bar (Linux without server decorations), it lies over the content.
-    let kit_bar = options.window_style == WindowStyle::TitleBar && controls.kit_framed;
-    if bare {
-        ctdesign::TITLEBAR.thickness as f32
-    } else if kit_bar {
-        *controls.titlebar_height.read()
-    } else {
-        0.0
+    content_top(
+        options.window_style,
+        *controls.titlebar_height.read(),
+        controls.sidebar_span.read().1,
+        controls.draws_traffic_lights(),
+    )
+}
+
+// Under a hidden title bar with no toolbar and no sidebar, SwiftUI keeps the title bar's height free above the content;
+// a titled window's bar that the kit draws (its traffic lights too, framed by the kit or the compositor) lies over it.
+fn content_top(
+    style: WindowStyle,
+    bar_height: f32,
+    sidebar_width: f32,
+    kit_draws_bar: bool,
+) -> f32 {
+    match style {
+        WindowStyle::HiddenTitleBar if bar_height == 0.0 && sidebar_width == 0.0 => {
+            ctdesign::TITLEBAR.thickness as f32
+        }
+        WindowStyle::TitleBar if kit_draws_bar => bar_height,
+        _ => 0.0,
     }
 }
 
@@ -595,5 +605,24 @@ pub fn use_dismiss_window() -> DismissWindowAction {
     DismissWindowAction {
         scenes: use_consume::<Scenes>(),
         controls: WindowControls::get(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_titled_window_starts_below_the_bar_the_kit_draws_whoever_frames_it() {
+        assert_eq!(content_top(WindowStyle::TitleBar, 28.0, 0.0, true), 28.0);
+        assert_eq!(content_top(WindowStyle::TitleBar, 28.0, 0.0, false), 0.0);
+        assert_eq!(
+            content_top(WindowStyle::HiddenTitleBar, 0.0, 0.0, true),
+            ctdesign::TITLEBAR.thickness as f32
+        );
+        assert_eq!(
+            content_top(WindowStyle::HiddenTitleBar, 52.0, 0.0, true),
+            0.0
+        );
     }
 }
