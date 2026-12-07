@@ -11,6 +11,7 @@ pub struct Interaction {
     hovered: State<bool>,
     pressed: State<bool>,
     focus: Memo<Focus>,
+    focus_on_press: bool,
 }
 
 pub fn use_interaction() -> Interaction {
@@ -21,6 +22,8 @@ pub fn use_interaction() -> Interaction {
         hovered: use_state(|| false),
         pressed: use_state(|| false),
         focus: use_focus(a11y_id),
+        // AppKit's toolbar items never take first responder on a click, so the view keeps its accented selection.
+        focus_on_press: crate::compact::toolbar_style().is_none(),
     }
 }
 
@@ -49,6 +52,7 @@ impl Interaction {
         let mut hovered = self.hovered;
         let mut pressed = self.pressed;
         let a11y_id = self.a11y_id;
+        let focus_on_press = self.focus_on_press;
         element
             .a11y_id(self.a11y_id)
             .a11y_focusable(enabled)
@@ -58,7 +62,9 @@ impl Interaction {
             .maybe(enabled, |el| {
                 el.on_pointer_down(move |_| {
                     pressed.set(true);
-                    a11y_id.request_focus();
+                    if focus_on_press {
+                        a11y_id.request_focus();
+                    }
                 })
             })
             .on_global_pointer_up(move |_| pressed.set_if_modified(false))
