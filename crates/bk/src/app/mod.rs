@@ -12,7 +12,7 @@ pub use crate::tab_bar::use_tab_drop;
 pub(crate) use action::MenuActions;
 pub use action::{Action, Shortcut, ShortcutKey, use_menu_action};
 pub use application::{Instance, Launch, launch};
-pub(crate) use application::{Requests, present, request_quit, service_requests};
+pub(crate) use application::{Requests, present, primary_requests, request_quit, service_requests};
 pub use commands::{
     ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, COPY, CUT, CYCLE_THROUGH_WINDOWS, CommandGroup,
     CommandGroupPlacement, Commands, DELETE, FIND, FIND_AND_REPLACE, FIND_NEXT, FIND_PREVIOUS,

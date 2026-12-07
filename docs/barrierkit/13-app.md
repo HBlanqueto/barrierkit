@@ -246,7 +246,11 @@ quits again after answering ([8](08-windows.md#documents-and-file-dialogs)).
 The kit has no function that quits.
 
 When the last main window closes, an `Application` on Linux ends: without a
-menu bar there is nothing left to reach it. On macOS it keeps running, as a
+menu bar there is nothing left to reach it. An app that calls `launch` and
+`.should_terminate_after_last_window_closed(false)` keeps running instead, as
+the Finder does: a start by hand opens its first window as an `Activate`
+would, the process has no idle expiry, and each later `Activate` or `Open` (a
+second run, `gapplication launch`) opens a window again. Quit or SIGTERM ends it. On macOS it keeps running, as a
 SwiftUI `WindowGroup` app and the Finder do. Its menu bar then serves only New
 Window, which opens the first window again, as the Dock icon does; AppKit's own
 items (About, Hide, Quit) keep working. An app started with `run_window`, without
@@ -444,8 +448,8 @@ By GLib's convention that line ends in `--gapplication-service`.
 `launch` reports it with `instance.service()`, and `run()` then opens no
 window. The first `Activate`, `Open` or `ActivateAction` opens the first
 window, whose `listen()` takes the request. The process quits 10 s after its
-last window closes unless another one opens, as GLib's service does; Quit ends
-it at once.
+last window closes unless another one opens, as GLib's service does, or never
+for an app that keeps running ([Quit](#quit)); Quit ends it at once.
 
 An app that serves a D-Bus interface of its own (a file manager's
 `org.freedesktop.FileManager1`) starts it in `main`, before `run()`, so the bus

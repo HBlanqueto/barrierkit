@@ -14,6 +14,7 @@ pub struct Application {
     theme: Theme,
     scenes: Vec<Scene>,
     commands: Commands,
+    terminates_after_last_window_closed: bool,
 }
 
 impl Application {
@@ -24,6 +25,7 @@ impl Application {
             theme: Theme::tengen(),
             scenes: Vec::new(),
             commands: Commands::new(),
+            terminates_after_last_window_closed: true,
         }
     }
 
@@ -65,12 +67,28 @@ impl Application {
         self
     }
 
+    /// AppKit's `applicationShouldTerminateAfterLastWindowClosed`: false keeps a Linux app running with no windows
+    /// after a `launch`, as Finder; Activate or Open opens a window again. Scene apps on macOS stay open already.
+    pub fn should_terminate_after_last_window_closed(mut self, terminates: bool) -> Self {
+        self.terminates_after_last_window_closed = terminates;
+        self
+    }
+
     pub fn run(self) -> Result<(), RunError> {
         let id = self.id.clone();
+        let stays_open = !self.terminates_after_last_window_closed;
         let (scenes, launch) = self.launch()?;
+        let window = move || scenes.window(launch, None);
         match crate::app::service_requests() {
-            Some(requests) => run_service(&id, move || scenes.window(launch, None), requests),
-            None => run_application(&id, move || scenes.window(launch, None)),
+            Some(requests) => run_service(&id, window, requests, stays_open),
+            None => match crate::app::primary_requests().filter(|_| stays_open) {
+                // A start by hand opens its first window as an activation would.
+                Some(requests) => {
+                    crate::app::present(&requests, None);
+                    run_service(&id, window, requests, true)
+                }
+                None => run_application(&id, window),
+            },
         }
     }
 

@@ -502,6 +502,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 | `menu::MenuView::with_items_source` | method | — | `NSMenuDelegate.menuNeedsUpdate(_:)` | — | Reads the items from a closure on every render | [7](07-menus-and-popovers.md#helpers) |
 | `menu::MenuView::preferred_size` | fn | — | `NSMenu.size` | — | The width and height the items take | [7](07-menus-and-popovers.md#menu-view) |
 | `app::Application::theme` | method | ≈ `.environment(_:_:)` on the scene | ≈ `NSApp.appearance` | ≈ `UIWindow.overrideUserInterfaceStyle` | Gives the app its `Theme` | [Styles](../../.claude/skills/barrierkit-app/styles.md#levels) |
+| `app::Application::should_terminate_after_last_window_closed` | method | — | `NSApplicationDelegate.applicationShouldTerminateAfterLastWindowClosed(_:)` | — | `false` keeps a Linux app running with no windows after `launch`, as Finder; Activate or Open opens a window again | [13](13-app.md#quit) |
 
 ## Symbols and fonts
 

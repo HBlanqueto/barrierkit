@@ -43,9 +43,15 @@ pub struct Instance {
 }
 
 static SERVICE: OnceLock<Arc<Mutex<Requests>>> = OnceLock::new();
+static PRIMARY: OnceLock<Arc<Mutex<Requests>>> = OnceLock::new();
 
 pub(crate) fn service_requests() -> Option<Arc<Mutex<Requests>>> {
     SERVICE.get().cloned()
+}
+
+/// The primary instance's requests, whatever started it; None when the app never called `launch`.
+pub(crate) fn primary_requests() -> Option<Arc<Mutex<Requests>>> {
+    PRIMARY.get().cloned()
 }
 
 pub(crate) fn request_quit() {
@@ -131,6 +137,7 @@ pub fn launch(app_id: &str) -> Result<Launch, instance::Error> {
     if !instance::claim(app_id, requests.clone())? {
         return Ok(Launch::Forwarded);
     }
+    let _ = PRIMARY.set(requests.clone());
     if service {
         let _ = SERVICE.set(requests.clone());
     }

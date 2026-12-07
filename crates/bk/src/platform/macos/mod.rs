@@ -2171,6 +2171,7 @@ fn serve_loop(event_loop: EventLoop<'static, ()>) -> Result<(), RunError> {
 pub(super) fn run_service(
     window: WindowFactory,
     _requests: std::sync::Arc<std::sync::Mutex<crate::app::Requests>>,
+    _stays_open: bool,
 ) -> Result<(), RunError> {
     run_application(window)
 }

@@ -133,6 +133,8 @@ const SERVICE_IDLE: Duration = Duration::from_secs(10);
 pub(crate) struct Service {
     window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
     requests: Arc<Mutex<Requests>>,
+    // An app that stays open with no windows, as Finder: no idle expiry; Quit or SIGTERM ends it.
+    stays_open: bool,
     idle_since: Option<Instant>,
     opened: Option<ObjectId>,
 }
@@ -148,6 +150,7 @@ pub(crate) fn run_application(
 pub(crate) fn run_service(
     window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
     requests: Arc<Mutex<Requests>>,
+    stays_open: bool,
 ) -> Result<(), RunError> {
     let Connected {
         conn,
@@ -161,12 +164,35 @@ pub(crate) fn run_service(
     shell.service = Some(Service {
         window,
         requests,
+        stays_open,
         idle_since: None,
         opened: None,
     });
     shell.start_service_idle();
     shell.wake.ping.ping();
     shell.run(conn, event_queue, |_, _| {})
+}
+
+// What the runtime does once the last main window closes: `stays_open` is None without a service.
+#[derive(Debug, PartialEq)]
+enum LastWindowClosed {
+    Exit,
+    WaitIdle,
+    StayOpen,
+}
+
+fn last_window_closed(stays_open: Option<bool>) -> LastWindowClosed {
+    match stays_open {
+        None => LastWindowClosed::Exit,
+        Some(true) => LastWindowClosed::StayOpen,
+        Some(false) => LastWindowClosed::WaitIdle,
+    }
+}
+
+// An Activate, Open or action that no live window's `listen` will take wants a window of its own.
+fn wants_window(pending: &Requests) -> bool {
+    !(pending.tokens.is_empty() && pending.uris.is_empty() && pending.actions.is_empty())
+        && !pending.listeners.iter().any(WakeHandle::is_live)
 }
 
 fn main_window(surface: &SurfaceWindow) -> bool {
@@ -179,7 +205,7 @@ fn main_window(surface: &SurfaceWindow) -> bool {
 
 impl Runtime {
     fn start_service_idle(&mut self) {
-        if let Some(service) = &mut self.service {
+        if let Some(service) = self.service.as_mut().filter(|service| !service.stays_open) {
             service.idle_since = Some(Instant::now());
             self.timers
                 .borrow_mut()
@@ -204,10 +230,10 @@ impl Runtime {
         let Some(service) = &self.service else {
             return;
         };
-        let unheard = service.requests.lock().is_ok_and(|pending| {
-            !(pending.tokens.is_empty() && pending.uris.is_empty() && pending.actions.is_empty())
-                && !pending.listeners.iter().any(WakeHandle::is_live)
-        });
+        let unheard = service
+            .requests
+            .lock()
+            .is_ok_and(|pending| wants_window(&pending));
         let opening = service
             .opened
             .as_ref()
@@ -747,10 +773,10 @@ impl Runtime {
         if main_window(&self.surfaces[index])
             && self.surfaces.iter().filter(|s| main_window(s)).count() <= 1
         {
-            if self.service.is_some() {
-                self.start_service_idle();
-            } else {
-                self.needs_exit = true;
+            match last_window_closed(self.service.as_ref().map(|service| service.stays_open)) {
+                LastWindowClosed::Exit => self.needs_exit = true,
+                LastWindowClosed::WaitIdle => self.start_service_idle(),
+                LastWindowClosed::StayOpen => {}
             }
         }
         if let Some(context) = &self.surfaces[index].context
@@ -1173,5 +1199,21 @@ impl Runtime {
         }
         window.parked.extend(joined);
         self.publish_tabs(index);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_that_stays_open_survives_its_last_window_and_an_activation_opens_one() {
+        assert_eq!(last_window_closed(None), LastWindowClosed::Exit);
+        assert_eq!(last_window_closed(Some(false)), LastWindowClosed::WaitIdle);
+        assert_eq!(last_window_closed(Some(true)), LastWindowClosed::StayOpen);
+        let requests = Mutex::new(Requests::default());
+        assert!(!wants_window(&requests.lock().unwrap()));
+        crate::app::present(&requests, None);
+        assert!(wants_window(&requests.lock().unwrap()));
     }
 }

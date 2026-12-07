@@ -606,9 +606,10 @@ pub(crate) fn run_service(
     app_id: &str,
     window: impl Fn() -> (WindowOptions, AppComponent) + 'static,
     requests: Arc<Mutex<Requests>>,
+    stays_open: bool,
 ) -> Result<(), RunError> {
     crate::app::record_app_id(app_id);
-    super::sys::run_service(Box::new(window), requests)
+    super::sys::run_service(Box::new(window), requests, stays_open)
 }
 
 #[cfg(test)]
