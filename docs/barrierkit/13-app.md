@@ -572,6 +572,7 @@ zeroed.
 | `open_uri(uri, ask)` | `OpenURI`; `ask` lets the user pick the app | — |
 | `open_file(path, ask)` | `OpenURI.OpenFile` with the file's descriptor, which a sandbox lets through where `OpenURI` refuses `file://`; `ask` shows the desktop's app chooser. On macOS the file opens in its default app | — |
 | `print_file(path, title)` | `Print.PreparePrint`, the desktop's print dialog, then `Print` with the file's descriptor; Cancel prints nothing. On macOS LaunchServices opens the file in its default app with the print event, and the app shows its print dialog | — |
+| `set_desktop_image(path)` | `Wallpaper.SetWallpaperFile` with the file's descriptor, `set-on` `background` and no preview, as Finder's Set Desktop Picture service. On macOS `NSWorkspace` sets it on every screen | — |
 | `notify(id, title, body)` | `Notification.AddNotification`; on macOS a banner with `id` as its identifier (see [Notifications](#notifications)) | — |
 | `compose_email(paths)` | `Email.ComposeEmail` with the files as `attachment_fds`; on macOS `NSSharingService` `composeEmail`. A file that cannot be opened cancels the message | — |
 

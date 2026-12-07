@@ -108,6 +108,32 @@ pub async fn print_file(path: PathBuf, title: String) {
     }
 }
 
+/// `org.freedesktop.portal.Wallpaper.SetWallpaperFile` with the file's descriptor: the desktop only, with no
+/// preview, as Finder's Set Desktop Picture.
+pub async fn set_desktop_image(path: PathBuf) {
+    let result = async {
+        let file =
+            std::fs::File::open(&path).map_err(|error| zbus::Error::Failure(error.to_string()))?;
+        let connection = crate::platform::linux::session_bus::connection().await?;
+        let wallpaper = portal(&connection, "org.freedesktop.portal.Wallpaper").await?;
+        let (token, responses) = subscribe(&connection).await?;
+        let options = HashMap::from([
+            ("handle_token", Value::from(token.as_str())),
+            ("show-preview", Value::from(false)),
+            ("set-on", Value::from("background")),
+        ]);
+        let fd = zbus::zvariant::Fd::from(&file);
+        let _: OwnedObjectPath = wallpaper
+            .call("SetWallpaperFile", &("", fd, options))
+            .await?;
+        answer(responses).await.map(|_| ())
+    }
+    .await;
+    if let Err(error) = result {
+        tracing::warn!(%error, "BarrierKit: the wallpaper portal failed");
+    }
+}
+
 /// `org.freedesktop.portal.Email.ComposeEmail`: a new message in the user's mail app with `paths` attached.
 pub async fn compose_email(paths: Vec<PathBuf>) {
     let result = async {

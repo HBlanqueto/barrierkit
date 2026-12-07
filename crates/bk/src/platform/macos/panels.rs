@@ -8,10 +8,10 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
     NSAlert, NSAlertFirstButtonReturn, NSAlertThirdButtonReturn, NSModalResponse,
-    NSModalResponseOK, NSOpenPanel, NSSavePanel, NSSharingService,
+    NSModalResponseOK, NSOpenPanel, NSSavePanel, NSScreen, NSSharingService,
     NSSharingServiceNameComposeEmail, NSWorkspace,
 };
-use objc2_foundation::{NSArray, NSString, NSURL};
+use objc2_foundation::{NSArray, NSDictionary, NSString, NSURL};
 
 use super::with_runtime;
 use crate::document::SaveChoice;
@@ -226,6 +226,29 @@ pub async fn open_uri(uri: &str, _ask: bool) {
             .is_some_and(|url| NSWorkspace::sharedWorkspace().openURL(&url));
         if !opened {
             tracing::warn!(uri, "BarrierKit: the system could not open the address");
+        }
+    });
+}
+
+pub async fn set_desktop_image(path: PathBuf) {
+    DispatchQueue::main().exec_async(move || {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+        let workspace = NSWorkspace::sharedWorkspace();
+        for screen in NSScreen::screens(mtm) {
+            // SAFETY: an empty dictionary has the option dictionary's type; the URL and the screen outlive the call.
+            let set = unsafe {
+                workspace.setDesktopImageURL_forScreen_options_error(
+                    &url,
+                    &screen,
+                    &NSDictionary::new(),
+                )
+            };
+            if let Err(error) = set {
+                tracing::warn!(%error, "BarrierKit: the desktop picture was not set");
+            }
         }
     });
 }
