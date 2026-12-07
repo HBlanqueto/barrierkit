@@ -281,6 +281,21 @@ The kit publishes the menu on the session bus:
 3. Without that protocol the menu still exists on the bus, and its shortcuts
    still work.
 
+What dbusmenu cannot say goes in `x-bk-*` properties, which only the kit's
+own menu bar reads; KDE and GNOME ignore them and show the plain menu:
+
+| `MenuItem` | Property |
+|---|---|
+| `MenuIcon::System(symbol)` | `x-bk-symbol` (`s`, `Symbol::name`); the bar draws the same vector glyph |
+| `MenuIcon::Svg(text)` | `x-bk-svg` (`s`) |
+| `MenuIcon::Swatch(color)` | `x-bk-swatch` (`u`, RGBA) |
+| `MenuIcon::Image(png)` | `icon-data` (`ay`, PNG), the standard one |
+| `CheckState::Minimized` | `x-bk-check` "diamond" |
+| badge | `x-bk-badge` (`s`) |
+| alternate | the sibling right after its primary, `x-bk-alternate` true and `visible` false |
+| `Header { label, icon, detail }` | a disabled item, `x-bk-role` "header", its icon as above, `x-bk-detail` (`s`) |
+| `Palette { items }` | `x-bk-role` "palette" with `children-display` "submenu"; each swatch is a child that keeps its own id |
+
 `LayoutItem` and `DbusMenuLayout` are the dbusmenu types of `GetLayout`:
 `(id, properties, children)` and `(revision, root)`. They live in
 `platform/linux/dbusmenu/layout.rs` and the shell reaches them through

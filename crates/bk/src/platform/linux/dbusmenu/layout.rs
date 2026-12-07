@@ -5,7 +5,7 @@ use zbus::zvariant::OwnedValue;
 
 use crate::lock;
 use crate::main_menu::{MainMenu, MenuHandle};
-use crate::menu::{MenuItem, shortcut_keys};
+use crate::menu::{CheckState, MenuIcon, MenuItem, shortcut_keys};
 use crate::platform::linux::dbusmenu::{IdMap, check_state, dbusmenu_label, owned};
 
 pub type LayoutItem = (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>);
@@ -77,6 +77,25 @@ pub(crate) fn build_layout(menu: &MainMenu, id_map: &mut IdMap, revision: u32) -
     snapshot
 }
 
+// What dbusmenu cannot say travels in `x-bk-*` properties for the kit's own menu bar; KDE and GNOME ignore them
+// (docs/barrierkit/13-app.md, "Menu bar on Linux").
+fn icon_properties(icon: Option<&MenuIcon>, properties: &mut HashMap<String, OwnedValue>) {
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+    let (key, value) = match icon {
+        Some(MenuIcon::System(symbol)) => ("x-bk-symbol", owned(symbol.name())),
+        Some(MenuIcon::Svg(svg)) => ("x-bk-svg", owned(svg.to_string())),
+        Some(MenuIcon::Swatch(color)) => {
+            ("x-bk-swatch", owned(u32::from_be_bytes(color.to_rgba8())))
+        }
+        // shortcut: an image that is not a PNG travels nowhere; send x-bk-image if a menu ever holds one.
+        Some(MenuIcon::Image(bytes)) if bytes.starts_with(PNG) => {
+            ("icon-data", owned(bytes.to_vec()))
+        }
+        _ => return,
+    };
+    properties.insert(key.to_string(), value);
+}
+
 fn submenu_node(label: &str, enabled: bool, children: Vec<i32>) -> LayoutNode {
     let properties = HashMap::from([
         ("label".to_string(), owned(dbusmenu_label(label))),
@@ -98,16 +117,7 @@ fn layout_items(
 ) -> Vec<i32> {
     let mut ids = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        match item {
-            MenuItem::Action {
-                alternate: true, ..
-            } => {}
-            MenuItem::Palette { items } => {
-                let key = format!("{parent_key}:palette{index}");
-                ids.extend(layout_items(items, &key, id_map, snapshot));
-            }
-            item => ids.extend(layout_item(item, parent_key, index, id_map, snapshot)),
-        }
+        ids.extend(layout_item(item, parent_key, index, id_map, snapshot));
     }
     ids
 }
@@ -134,12 +144,26 @@ fn layout_item(
             shortcut,
             enabled,
             check,
-            ..
+            icon,
+            badge,
+            alternate,
         } => {
             let mut properties = HashMap::from([
                 ("label".to_string(), owned(dbusmenu_label(label))),
                 ("enabled".to_string(), owned(*enabled)),
             ]);
+            icon_properties(icon.as_ref(), &mut properties);
+            if let Some(badge) = badge {
+                properties.insert("x-bk-badge".to_string(), owned(badge.to_string()));
+            }
+            // An Option alternate follows its primary, hidden; the kit's bar swaps them while the modifier is held.
+            if *alternate {
+                properties.insert("x-bk-alternate".to_string(), owned(true));
+                properties.insert("visible".to_string(), owned(false));
+            }
+            if *check == CheckState::Minimized {
+                properties.insert("x-bk-check".to_string(), owned("diamond"));
+            }
             let keys = shortcut.as_deref().map(shortcut_keys).unwrap_or_default();
             if !keys.is_empty() {
                 properties.insert("shortcut".to_string(), owned(vec![keys]));
@@ -163,19 +187,47 @@ fn layout_item(
             label,
             enabled,
             items,
-            ..
+            icon,
         } => {
             let key = id
                 .clone()
                 .unwrap_or_else(|| format!("submenu:{parent_key}/{label}"));
             let children = layout_items(items, &key, id_map, snapshot);
+            let mut node = submenu_node(label, *enabled, children);
+            icon_properties(icon.as_ref(), &mut node.properties);
+            (unique_id(id_map, snapshot, &key), node)
+        }
+        MenuItem::Header {
+            label,
+            icon,
+            detail,
+        } => {
+            let mut properties = HashMap::from([
+                ("label".to_string(), owned(dbusmenu_label(label))),
+                ("enabled".to_string(), owned(false)),
+                ("x-bk-role".to_string(), owned("header")),
+            ]);
+            icon_properties(icon.as_ref(), &mut properties);
+            if let Some(detail) = detail {
+                properties.insert("x-bk-detail".to_string(), owned(detail.to_string()));
+            }
             (
-                unique_id(id_map, snapshot, &key),
-                submenu_node(label, *enabled, children),
+                id_map.get(format!("header:{parent_key}:{index}")),
+                LayoutNode {
+                    properties,
+                    children: Vec::new(),
+                    action_id: None,
+                },
             )
         }
-        MenuItem::Header { .. } | MenuItem::Palette { .. } => {
-            return None;
+        // The swatches keep their own ids, so a click on one is the same Event as before.
+        MenuItem::Palette { items } => {
+            let key = format!("{parent_key}:palette{index}");
+            let children = layout_items(items, &key, id_map, snapshot);
+            let mut node = submenu_node("", true, children);
+            node.properties
+                .insert("x-bk-role".to_string(), owned("palette"));
+            (id_map.get(key), node)
         }
     };
     snapshot.nodes.insert(id, node);
@@ -314,5 +366,70 @@ mod windowless_tests {
         assert_eq!(enabled(&shown, "close"), Some(false));
         assert_eq!(enabled(&shown, "home"), Some(false));
         assert_eq!(enabled(&shown, "back"), Some(true));
+    }
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::*;
+    use crate::main_menu::Menu;
+    use crate::symbol::Symbol;
+    use ctdesign::Rgba;
+
+    #[test]
+    fn the_layout_carries_icons_headers_palettes_badges_and_alternates_for_the_kits_bar() {
+        let png = b"\x89PNG\r\n\x1a\nrest".to_vec();
+        let red = Rgba::rgb8(255, 59, 48);
+        let menu = MainMenu::new(vec![Menu::new(
+            "File",
+            vec![
+                MenuItem::Header {
+                    label: "Share".into(),
+                    icon: Some(MenuIcon::System(Symbol::Clock)),
+                    detail: Some("2 items".into()),
+                },
+                MenuItem::action("home", "Home")
+                    .with_icon(MenuIcon::System(Symbol::Clock))
+                    .with_shortcut("Shift+Ctrl+H")
+                    .with_badge("3"),
+                MenuItem::action("home-alone", "Home Alone").with_alternate(true),
+                MenuItem::action("custom", "Custom").with_icon(MenuIcon::svg("<svg/>")),
+                MenuItem::action("photo", "Photo").with_icon(MenuIcon::Image(png.clone().into())),
+                MenuItem::action("window", "Window").with_check(CheckState::Minimized),
+                MenuItem::palette(vec![
+                    MenuItem::action("tag-red", "Red").with_icon(MenuIcon::Swatch(red)),
+                ]),
+            ],
+        )]);
+        let snapshot = build_layout(&menu, &mut IdMap::default(), 1);
+        let node = |label: &str| {
+            snapshot
+                .nodes
+                .values()
+                .find(|node| node.properties.get("label") == Some(&owned(label.to_string())))
+                .unwrap_or_else(|| panic!("no item {label}"))
+        };
+        let property = |label: &str, key: &str| node(label).properties.get(key).cloned();
+        assert_eq!(property("Share", "x-bk-role"), Some(owned("header")));
+        assert_eq!(property("Share", "x-bk-detail"), Some(owned("2 items")));
+        assert_eq!(property("Share", "x-bk-symbol"), Some(owned("Clock")));
+        assert_eq!(property("Share", "enabled"), Some(owned(false)));
+        assert_eq!(property("Home", "x-bk-symbol"), Some(owned("Clock")));
+        assert_eq!(property("Home", "x-bk-badge"), Some(owned("3")));
+        assert!(property("Home", "shortcut").is_some());
+        assert_eq!(property("Home Alone", "x-bk-alternate"), Some(owned(true)));
+        assert_eq!(property("Home Alone", "visible"), Some(owned(false)));
+        assert_eq!(property("Custom", "x-bk-svg"), Some(owned("<svg/>")));
+        assert_eq!(property("Photo", "icon-data"), Some(owned(png)));
+        assert_eq!(property("Window", "x-bk-check"), Some(owned("diamond")));
+        let palette = snapshot
+            .nodes
+            .values()
+            .find(|node| node.properties.get("x-bk-role") == Some(&owned("palette")))
+            .expect("a palette node");
+        assert_eq!(palette.children.len(), 1);
+        assert_eq!(property("Red", "x-bk-swatch"), Some(owned(0xff3b30ffu32)));
+        assert_eq!(node("Red").action_id.as_deref(), Some("tag-red"));
+        assert_eq!(Symbol::from_name(Symbol::Clock.name()), Some(Symbol::Clock));
     }
 }

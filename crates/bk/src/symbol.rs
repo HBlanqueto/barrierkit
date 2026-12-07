@@ -66,8 +66,33 @@ pub enum SymbolRenderingMode {
     Hierarchical,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Symbol {
+// The variants are listed once; `name` and `from_name` come from the same list, so they cannot drift from the enum.
+macro_rules! symbols {
+    ($($variant:ident),* $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum Symbol {
+            $($variant),*
+        }
+
+        impl Symbol {
+            /// The variant's name, as the menu bar's `x-bk-symbol` sends it.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => stringify!($variant)),*
+                }
+            }
+
+            pub fn from_name(name: &str) -> Option<Self> {
+                match name {
+                    $(stringify!($variant) => Some(Self::$variant),)*
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
+symbols! {
     MagnifyingGlass,
     XMark,
     SpeakerWave,
