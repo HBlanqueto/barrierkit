@@ -2658,7 +2658,10 @@ fn place_overlaid(
             rect()
                 .position(global)
                 .width(Size::window_percent(100.0))
+                .height(Size::px(height))
                 .layer(TITLEBAR_OVERLAY_LAYER)
+                // A layer of its own: where chromes are surfaces, the content's would cover a band on the window's.
+                .child(crate::platform::backdrop::Declared::filled_layer())
                 .child(crate::glass::fullscreen_backdrop(height, opacity)),
         )
         .child(bar)
@@ -3146,5 +3149,58 @@ mod sheet_shield_tests {
             window.sync_and_update();
         }
         assert_eq!(MOUNTS.with(Cell::get), 1);
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod overlaid_bar_tests {
+    use std::any::Any;
+
+    use freya_testing::TestingRunner;
+    use torin::prelude::Size2D;
+
+    use super::*;
+    use crate::platform::backdrop::{Declared, Effect};
+    use crate::platform::{WindowOptions, WindowStatus};
+
+    #[test]
+    fn the_revealed_full_screen_bar_paints_its_band_on_a_layer_of_its_own() {
+        let (mut controls, timers) =
+            WindowControls::detached(&WindowOptions::new("Fotos", "fotos"));
+        controls.focus_overlay = true;
+        let mut status = controls.status;
+        let shown = *status.peek();
+        status.set(WindowStatus {
+            fullscreen: true,
+            ..shown
+        });
+        let mut progress = controls.focus_bar_progress;
+        progress.set(1.0);
+        let overlaid = controls.clone();
+        let (mut window, ()) = TestingRunner::new(
+            move || {
+                place_overlaid(
+                    rect().height(Size::px(52.0)).into_element(),
+                    52.0,
+                    Some(&overlaid),
+                    true,
+                )
+            },
+            Size2D::new(600.0, 400.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+                runner.provide_root_context(move || controls.clone());
+            },
+            1.0,
+        );
+        window.sync_and_update();
+        let band = window.find(|node, element| {
+            (element as &dyn Any)
+                .downcast_ref::<Declared>()
+                .filter(|declared| matches!(declared.effect, Effect::Layer))
+                .map(|_| node.layout().area)
+        });
+        let band = band.expect("the band declares a layer");
+        assert_eq!((band.width(), band.height()), (600.0, 52.0));
     }
 }
