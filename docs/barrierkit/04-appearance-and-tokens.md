@@ -1262,6 +1262,7 @@ shell's own tokens are not part of the kit.
 | Constants | What they size |
 |---|---|
 | `MENUBAR_HEIGHT` | The menu bar's slim height, which the focus-mode bar takes |
+| `MENUBAR_ITEM_PADDING_X` | The space on each side of a menu-bar title: 10 pt, Malaysia's old shell value; macOS's was not measured |
 | `MENU_DARK_INK_ABOVE` | The luma above which a menu panel takes dark ink ([Glass over a backdrop](#glass-over-a-backdrop)) |
 | `DOCK_LABEL_RADIUS` | The corner of the name label over a Dock icon |
 | `DOCK_LABEL_ARROW_WIDTH`, `DOCK_LABEL_ARROW_HEIGHT`, `DOCK_LABEL_ARROW_TIP_RADIUS`, `DOCK_LABEL_ARROW_FILLET` | The arrow of that label, a popover with the `Label` shape |

@@ -546,6 +546,7 @@ WINDOW_CASCADE_STEP i32 components.window.cascade-step
 WINDOW_CENTER_TOP f32 components.window.center-top
 WINDOW_TILE_MARGIN i32 components.window.tile-margin
 MENUBAR_HEIGHT i32 components.shell.menubar.height
+MENUBAR_ITEM_PADDING_X f32 components.shell.menubar.item-padding-x
 DOCK_LABEL_RADIUS f32 components.shell.dock.label-radius
 DOCK_LABEL_ARROW_WIDTH f32 components.shell.dock.label-arrow-width
 DOCK_LABEL_ARROW_HEIGHT f32 components.shell.dock.label-arrow-height

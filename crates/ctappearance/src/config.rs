@@ -380,6 +380,15 @@ pub fn local_date() -> Option<(i32, u32, u32)> {
     ))
 }
 
+/// The local wall-clock time as hours (0–23) and minutes.
+pub fn local_clock() -> Option<(u32, u32)> {
+    let time = local_time()?;
+    Some((
+        u32::try_from(time.tm_hour).ok()?,
+        u32::try_from(time.tm_min).ok()?,
+    ))
+}
+
 pub fn config_dir() -> PathBuf {
     std::env::var_os("MALAYSIA_CONFIG_DIR").map_or_else(
         || {
@@ -578,4 +587,13 @@ pub fn load_dominant() -> Option<Rgba> {
         b: b.clamp(0.0, 1.0),
         a: 1.0,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn local_clock_is_a_wall_clock_time() {
+        let (hours, minutes) = super::local_clock().unwrap();
+        assert!(hours < 24 && minutes < 60);
+    }
 }
