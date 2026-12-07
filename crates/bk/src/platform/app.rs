@@ -635,6 +635,8 @@ impl AppInstance {
                 .navigation_mode
                 .set_if_modified(NavigationMode::NotKeyboard);
         }
+        // ragnarok emits only to nodes with a layout result; a resize clears them, and a key or click then is lost.
+        self.layout();
         let mut adapter = EventsMeasurerAdapter {
             scale_factor: self.scale_factor,
             tree: &mut self.tree,
@@ -685,5 +687,38 @@ mod snap_tests {
         );
         let hairline = snapped(Area::new((0.0, 52.5).into(), (100.0, 0.5).into()));
         assert_eq!(hairline.height(), 1.0);
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
+    use freya_core::prelude::*;
+    use freya_testing::TestingRunner;
+    use torin::prelude::Size2D;
+
+    use crate::controls::SearchField;
+
+    #[test]
+    fn a_key_after_a_resize_reaches_the_field_once_the_window_is_laid_out_again() {
+        let shown = Rc::new(RefCell::new(String::new()));
+        let mirror = shown.clone();
+        let field = move || {
+            let value = use_state(String::new);
+            mirror.replace(value.read().clone());
+            SearchField::new(value, "").auto_focus(true)
+        };
+        let (mut window, ()) = TestingRunner::new(field, Size2D::new(300.0, 60.0), |_| {}, 1.0);
+        window.sync_and_update();
+        window.write_text("a");
+        assert_eq!(*shown.borrow(), "a");
+        window.set_fonts(HashMap::new());
+        window.write_text("b");
+        assert_eq!(*shown.borrow(), "a");
+        window.set_fonts(HashMap::new());
+        window.process_events_and_layout();
+        window.write_text("c");
+        assert_eq!(*shown.borrow(), "ac");
     }
 }
