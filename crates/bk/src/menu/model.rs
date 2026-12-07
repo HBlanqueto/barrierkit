@@ -291,5 +291,14 @@ mod tests {
             with_alternates(&items, true),
             [items[1].clone(), items[2].clone(), items[4].clone()]
         );
+        let m = ctdesign::MENU_LIGHT;
+        let rows: f32 = with_alternates(&items, false)
+            .iter()
+            .map(|item| item.height(m))
+            .sum();
+        assert_eq!(
+            crate::menu::MenuView::preferred_size(&items, m).1,
+            (rows + 2.0 * m.padding).ceil()
+        );
     }
 }

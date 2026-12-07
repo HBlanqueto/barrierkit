@@ -145,7 +145,11 @@ impl MenuView {
     pub fn preferred_size(items: &[MenuItem], m: MenuPalette) -> (f32, f32) {
         let items = &with_empty_hint(items);
         let inset = m.padding;
-        let content_height: f32 = items.iter().map(|item| item.height(m)).sum();
+        // An alternate takes its primary's row, so the menu is as tall as the rows it shows and as wide as all of them.
+        let content_height: f32 = with_alternates(items, false)
+            .iter()
+            .map(|item| item.height(m))
+            .sum();
         let min_width = m.min_width.max(1.0);
         let max_width = m.max_width.max(min_width);
         let max_content_width = (max_width - inset * 2.0).max(0.0);
@@ -222,11 +226,8 @@ impl App for MenuView {
                 popup_spec.as_ref().map(|spec| spec.size).unwrap_or((0, 0)),
             ))
         });
-        // AppKit sizes a menu to its alternates too, so holding Option never changes its width.
-        let wanted = (
-            MenuView::preferred_size(&with_empty_hint(&all), m).0 as u32,
-            MenuView::preferred_size(&visible, m).1 as u32,
-        );
+        let wanted = MenuView::preferred_size(&all, m);
+        let wanted = (wanted.0 as u32, wanted.1 as u32);
         if wanted != last_size.get() {
             last_size.set(wanted);
             if let (Some(popup), Some(spec)) = (&popup, &popup_spec) {
