@@ -444,17 +444,20 @@ impl Component for Titlebar {
             ..ControlState::default()
         };
         let paints = Paints::current(state);
-        let background = if overlaid || on_hover {
-            paints.fill(&StateValue::new(ShapeStyle::Clear))
-        } else if close_only {
-            paints.fill(&style.close_only_background)
-        } else if bar_over_still {
-            paints.fill(&style.sidebar_background)
-        } else if sidebar && !status.fullscreen {
-            paints.fill(&StateValue::new(ShapeStyle::Clear))
-        } else {
-            paints.fill(&style.background)
-        };
+        let glass_under = crate::glass::native_glass()
+            && *style.background.resolve(state) == ShapeStyle::WindowBackground;
+        let background = paints.fill(&match bar_fill(
+            overlaid || on_hover,
+            close_only,
+            bar_over_still,
+            sidebar && !status.fullscreen,
+            glass_under,
+        ) {
+            BarFill::Clear => StateValue::new(ShapeStyle::Clear),
+            BarFill::CloseOnly => style.close_only_background.clone(),
+            BarFill::Sidebar => style.sidebar_background.clone(),
+            BarFill::Window => style.background.clone(),
+        });
 
         let title_ink = if expanded {
             &style.row_title
@@ -848,6 +851,52 @@ impl ScrollFrames {
         if let Some(mut frames) = self.0.try_write() {
             frames.retain(|(other, _)| *other != key);
         }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum BarFill {
+    Clear,
+    CloseOnly,
+    Sidebar,
+    Window,
+}
+
+// What the bar row paints. Where the platform draws the toolbar's glass under the bar, the window's own background
+// would cover it, so the row stays clear as beside a sidebar (AppKit's window background is clear already).
+fn bar_fill(
+    overlaid: bool,
+    close_only: bool,
+    bar_over_still: bool,
+    beside_sidebar: bool,
+    glass_under: bool,
+) -> BarFill {
+    if overlaid {
+        BarFill::Clear
+    } else if close_only {
+        BarFill::CloseOnly
+    } else if bar_over_still {
+        BarFill::Sidebar
+    } else if beside_sidebar || glass_under {
+        BarFill::Clear
+    } else {
+        BarFill::Window
+    }
+}
+
+#[cfg(test)]
+mod bar_fill_tests {
+    use super::*;
+
+    #[test]
+    fn over_the_platforms_glass_the_bar_stays_clear_with_or_without_a_sidebar() {
+        let fill = |beside_sidebar, glass_under| {
+            bar_fill(false, false, false, beside_sidebar, glass_under)
+        };
+        assert_eq!(fill(true, true), BarFill::Clear);
+        assert_eq!(fill(false, true), BarFill::Clear);
+        assert_eq!(fill(true, false), BarFill::Clear);
+        assert_eq!(fill(false, false), BarFill::Window);
     }
 }
 
