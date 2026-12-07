@@ -46,6 +46,7 @@ impl Popover {
             anchor_rect: crate::platform::anchor_rect(anchor),
             anchor: PopupAnchor::Bottom,
             gravity: PopupGravity::Bottom,
+            offset: (0, (POPOVER.gap - arrow).round() as i32),
             size: (size.0.ceil() as u32, (size.1 + arrow).ceil() as u32),
             // As NSPopover: above when there is no room below, else slid onto the screen.
             constraint_adjustment: PopupConstraintAdjustment {

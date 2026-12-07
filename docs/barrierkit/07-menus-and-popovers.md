@@ -305,7 +305,9 @@ area for you:
 | `anchor` | The area the arrow points at |
 
 It opens with a grab: a click outside closes it, and on macOS Escape too. It
-slides sideways to stay on screen.
+slides sideways to stay on screen. On Linux the card sits `POPOVER.gap` (18)
+below the anchor, arrow band included, where Finder's tags popover sits 17 pt
+under its toolbar capsule's rim.
 
 On macOS it is a real `NSPopover`, transient as SwiftUI's `.popover`, whose
 content view is the kit's Metal layer drawn clear: AppKit draws the Liquid

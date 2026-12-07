@@ -1082,6 +1082,8 @@ pub struct PopoverMetrics {
     pub arrow_height: f32,
     pub arrow_tip_radius: f32,
     pub arrow_fillet: f32,
+    /// From the anchor's edge to the card, arrow included: Finder's tags popover, 17 pt under its capsule's rim.
+    pub gap: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

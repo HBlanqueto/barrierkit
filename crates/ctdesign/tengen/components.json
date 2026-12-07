@@ -328,7 +328,8 @@
       "arrow-width": 26.17,
       "arrow-height": 12.41,
       "arrow-tip-radius": 4.46,
-      "arrow-fillet": 4.83
+      "arrow-fillet": 4.83,
+      "gap": 18
     },
     "combo-box": {
       "button-width": 24,
