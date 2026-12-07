@@ -11,6 +11,7 @@ use sctk::{
     compositor::Region,
     reexports::{
         client::{Connection, Proxy, QueueHandle, protocol::wl_surface::WlSurface},
+        csd_frame::WindowState,
         protocols::xdg::shell::client::xdg_toplevel,
     },
     shell::{
@@ -720,6 +721,7 @@ impl Runtime {
                 self.surfaces[index].logical_size
             };
             let size_changed = size != self.surfaces[index].logical_size;
+            self.surfaces[index].sized_by_compositor = sized_by_compositor(configure.state);
             self.surfaces[index].configure(size, scale);
             let decoration = match configure.decoration_mode {
                 DecorationMode::Server => DecorationResponse::Server,
@@ -742,6 +744,18 @@ impl Runtime {
             let _ = self.surfaces[index].draw(&self.compositor);
         }
     }
+}
+
+// xdg-shell: a fullscreen, maximized or tiled toplevel is the size its configure gives, whatever its content asks.
+fn sized_by_compositor(state: WindowState) -> bool {
+    state.intersects(
+        WindowState::FULLSCREEN
+            | WindowState::MAXIMIZED
+            | WindowState::TILED_LEFT
+            | WindowState::TILED_RIGHT
+            | WindowState::TILED_TOP
+            | WindowState::TILED_BOTTOM,
+    )
 }
 
 impl Runtime {
@@ -767,6 +781,11 @@ impl Runtime {
                     ..shown
                 });
             }
+        }
+        // shortcut: a fit asked while the compositor sizes the window is dropped, and the window comes back at its
+        // size from before; keep the fitted size if a panel must come back fitted to content that changed meanwhile.
+        if self.surfaces[index].sized_by_compositor {
+            return;
         }
         let scale = self.surfaces[index].scale;
         self.surfaces[index].configure(size, scale);
@@ -1261,5 +1280,13 @@ mod tests {
         assert!(!wants_window(&requests.lock().unwrap()));
         crate::app::present(&requests, None);
         assert!(wants_window(&requests.lock().unwrap()));
+    }
+
+    #[test]
+    fn a_fullscreen_maximized_or_tiled_window_keeps_the_size_its_configure_gives() {
+        assert!(sized_by_compositor(WindowState::FULLSCREEN));
+        assert!(sized_by_compositor(WindowState::MAXIMIZED));
+        assert!(sized_by_compositor(WindowState::TILED_LEFT));
+        assert!(!sized_by_compositor(WindowState::ACTIVATED));
     }
 }
