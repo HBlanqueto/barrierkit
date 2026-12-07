@@ -69,6 +69,14 @@ pub(crate) fn open_menu_under(
     );
 }
 
+// NSPopUpButton opens its menu with the checked item over the button; a pull-down, or a menu with nothing checked,
+// opens below it.
+fn popped_over(items: &[MenuItem], pulls_down: bool) -> Option<usize> {
+    (!pulls_down)
+        .then(|| items.iter().position(MenuItem::checked))
+        .flatten()
+}
+
 // The menu a press opens: the alternate one while Option is held.
 fn shown_items(
     items: &[MenuItem],
@@ -191,6 +199,7 @@ impl Component for MenuButton {
         let alternate = self.alternate.clone();
         let on_activate = self.on_activate.clone();
         let centered = self.centered;
+        let pulls_down = self.pulls_down;
         let icon_only = self.image.is_some() && self.label_style == LabelStyle::IconOnly;
         let indicator = icon_only && self.menu_indicator == Visibility::Visible;
         let radius = style
@@ -237,7 +246,23 @@ impl Component for MenuButton {
                     alternate.as_ref(),
                     crate::platform::modifier_flags(),
                 );
-                open_menu_under(shown, *area.peek(), on_activate.clone(), centered);
+                match popped_over(&shown, pulls_down) {
+                    Some(checked) => {
+                        let on_activate = on_activate.clone();
+                        open_popover_menu(
+                            shown,
+                            PopupAnchor::TopLeft,
+                            crate::platform::anchor_rect(*area.peek()),
+                            Some(checked),
+                            move |id| {
+                                if let Some(on_activate) = &on_activate {
+                                    on_activate.call(id);
+                                }
+                            },
+                        );
+                    }
+                    None => open_menu_under(shown, *area.peek(), on_activate.clone(), centered),
+                }
             })
             .map(self.image.filter(|_| icon_only), |button, image| {
                 button.child(item_symbol(
@@ -647,6 +672,18 @@ impl Component for ShareLink {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::menu::CheckState;
+
+    #[test]
+    fn a_pop_up_opens_over_its_checked_item_and_a_pull_down_below() {
+        let items = vec![
+            MenuItem::action("icons", "Icons"),
+            MenuItem::action("list", "List").with_check(CheckState::Checkbox(true)),
+        ];
+        assert_eq!(popped_over(&items, false), Some(1));
+        assert_eq!(popped_over(&items, true), None);
+        assert_eq!(popped_over(&items[..1], false), None);
+    }
 
     #[test]
     fn option_opens_the_alternate_menu_and_nothing_else_does() {

@@ -175,6 +175,16 @@ impl MenuItem {
         ) && self.enabled()
     }
 
+    pub(crate) fn checked(&self) -> bool {
+        matches!(
+            self,
+            MenuItem::Action {
+                check: CheckState::Checkbox(true) | CheckState::Radio(true),
+                ..
+            }
+        )
+    }
+
     pub fn label(&self) -> Option<&str> {
         match self {
             MenuItem::Action { label, .. }

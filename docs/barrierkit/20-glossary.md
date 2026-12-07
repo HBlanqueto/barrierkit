@@ -1088,7 +1088,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `buttons::MenuButton::alternate_items` | method | — | — | — | The menu a press opens while Option is held, as Finder's Group button opens Sort By | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::disabled` | method | `.disabled(_:)` | `NSButton.isEnabled` | `UIButton.isEnabled` | Draws the button off and opens no menu; it keeps its place in a toolbar's shared glass | [5](05-controls.md#menu-buttons) |
 | `buttons::MenuButton::centered` | method | — | — | — | Opens the menu centred under the button instead of from its leading edge | [5](05-controls.md#menu-buttons) |
-| `buttons::MenuButton::pulls_down` | method | — | `NSPopUpButton.pullsDown` | — | `false` turns the indicator into the up-and-down chevron of a pop-up | [5](05-controls.md#menu-buttons) |
+| `buttons::MenuButton::pulls_down` | method | — | `NSPopUpButton.pullsDown` | — | `false` turns the indicator into the up-and-down chevron of a pop-up, and the menu opens with its checked item over the button | [5](05-controls.md#menu-buttons) |
 | `buttons::LabelStyle` | enum | `LabelStyle` (`.iconOnly`, `.titleAndIcon`) | — | — | How a menu button with a symbol shows it | [5](05-controls.md#menu-buttons) |
 | `buttons::ComboButton` | struct | `≈ Menu` | `NSComboButton` | ≈ `UIButton` | Main action plus a chevron that opens a menu | [5](05-controls.md#menu-buttons) |
 | `buttons::HelpLink` | struct | `HelpLink` | `≈ NSButton.BezelStyle.helpButton` | — | Round "?" help button | [5](05-controls.md#menu-buttons) |
