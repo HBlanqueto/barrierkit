@@ -678,7 +678,9 @@ The state comes from [`WindowStatus`](08-windows.md#window-state).
   move: `titlebar_overlaid()` is true and the `Titlebar` comes down over the
   content, right below the compositor bar, on an opaque band of
   `FullscreenBarStyle::tint`. The sidebar's traffic lights move down by the same
-  amount. Bar and band slide and fade over `DURATION_BASE`.
+  amount. Bar and band slide and fade with the spring of `FULLSCREEN_BAR.omega`
+  and `damping`, which Malaysia's menu bar shares: nine tenths down in about
+  100 ms, as measured on macOS.
 
 ## What the app does
 

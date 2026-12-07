@@ -1555,7 +1555,9 @@
           "band-line": 1,
           "reveal-edge": 4,
           "reveal-delay-ms": 180,
-          "hide-below": 36
+          "hide-below": 36,
+          "omega": 39,
+          "damping": 1
         }
       },
       "sidebar": {

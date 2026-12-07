@@ -3197,6 +3197,8 @@
   --bk-window-titlebar-fullscreen-bar-reveal-edge: 4;
   --bk-window-titlebar-fullscreen-bar-reveal-delay-ms: 180;
   --bk-window-titlebar-fullscreen-bar-hide-below: 36;
+  --bk-window-titlebar-fullscreen-bar-omega: 39;
+  --bk-window-titlebar-fullscreen-bar-damping: 1;
   --bk-window-sidebar-padding-x: 10;
   --bk-window-sidebar-insertion-line: 2;
   --bk-window-sidebar-rim-width: 1;

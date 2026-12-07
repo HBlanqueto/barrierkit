@@ -707,6 +707,8 @@ pub struct FullscreenBarMetrics {
     pub reveal_edge: f32,
     pub reveal_delay_ms: u32,
     pub hide_below: f32,
+    pub omega: f32,
+    pub damping: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
