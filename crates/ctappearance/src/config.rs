@@ -144,10 +144,6 @@ fn hour<'de, D: Deserializer<'de>, const FALLBACK: u8>(deserializer: D) -> Resul
     Ok(lenient::<D, Option<u8>>(deserializer)?.map_or(FALLBACK, |hour| hour.min(23)))
 }
 
-fn lenient_true<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
-    Ok(lenient::<D, Option<bool>>(deserializer)?.unwrap_or(true))
-}
-
 const DARK_FROM: u8 = 19;
 const DARK_UNTIL: u8 = 7;
 
@@ -191,10 +187,10 @@ where
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TrafficLightStyle {
+    #[default]
     #[serde(alias = "macos")]
     Standard,
     Accent,
-    #[default]
     Wallpaper,
 }
 
@@ -263,7 +259,7 @@ pub struct AppearanceConfig {
         serialize_with = "serialize_tint_parts"
     )]
     pub tint_parts: TintParts,
-    #[serde(deserialize_with = "lenient_true")]
+    #[serde(deserialize_with = "lenient")]
     pub wallpaper_tinting: bool,
     #[serde(deserialize_with = "lenient")]
     pub wallpaper_tinting_in_light: bool,
@@ -302,7 +298,7 @@ impl Default for AppearanceConfig {
             traffic_lights: TrafficLightStyle::default(),
             tint_strength: TintStrength::default(),
             tint_parts: TintParts::default(),
-            wallpaper_tinting: true,
+            wallpaper_tinting: false,
             wallpaper_tinting_in_light: false,
             show_borders: false,
             differentiate_without_color: false,

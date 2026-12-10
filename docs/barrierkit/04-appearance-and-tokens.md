@@ -542,8 +542,8 @@ tint_parts = ["sidebars", "window", "groups", "controls", "menus"]
 | `window_color` | `WindowColorMode` | `neutral`, `accent` (an old `wallpaper` reads as `neutral`) | `neutral` |
 | `tint_strength` | `TintStrength` | `subtle`, `normal`, `strong`, `intense` | `normal` |
 | `tint_parts` | `TintParts` | list of `sidebars`, `window`, `groups`, `controls`, `menus`, `bars` (the menu bar and the Dock) | all but `bars` |
-| `traffic_lights` | `TrafficLightStyle` | `standard`, `accent`, `wallpaper` | `wallpaper` |
-| `wallpaper_tinting` | `bool` | | `true` |
+| `traffic_lights` | `TrafficLightStyle` | `standard`, `accent`, `wallpaper` | `standard` |
+| `wallpaper_tinting` | `bool` | | `false` |
 | `wallpaper_tinting_in_light` | `bool` | | `false` |
 | `show_borders` | `bool` | | `false` |
 | `differentiate_without_color` | `bool` | | `false` |
