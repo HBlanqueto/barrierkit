@@ -1508,14 +1508,19 @@ impl From<Image> for Element {
                 });
                 ContentTransitioned::new(glyph, image.content_transition).into_element()
             }
-            (Source::Data(bytes), TemplateRenderingMode::Original) if plain && is_svg(&bytes) => {
+            // Freya's viewer draws an SVG without a view box in its own pixels; `rasterize_svg` scales it.
+            (Source::Data(bytes), TemplateRenderingMode::Original)
+                if plain
+                    && is_svg(&bytes)
+                    && bytes.windows(7).any(|window| window == b"viewBox") =>
+            {
                 SvgViewer::new(bytes)
                     .width(width)
                     .height(height)
                     .show_loader(false)
                     .into_element()
             }
-            (Source::Data(bytes), TemplateRenderingMode::Original) if plain => {
+            (Source::Data(bytes), TemplateRenderingMode::Original) if plain && !is_svg(&bytes) => {
                 ImageViewer::new(bytes)
                     .width(width)
                     .height(height)

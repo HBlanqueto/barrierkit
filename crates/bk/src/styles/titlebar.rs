@@ -127,11 +127,14 @@ impl ControlStyle for TitlebarStyle {
             lights_spacing: SETTINGS.toolbar_lights_gap as f32,
             sidebar_spacing: SETTINGS.toolbar_gap as f32,
             background: StateValue::new(active),
-            sidebar_background: StateValue::new(if crate::theme::window_material_here() {
-                surface(TITLEBAR_SYSTEM_VEIL)
-            } else {
-                surface(resolved.surfaces.toolbar)
-            }),
+            // The compositor's glass lies under the bar's ink, as AppKit's: an opaque fill would hide the toolbar's capsules.
+            sidebar_background: StateValue::new(
+                if crate::theme::window_material_here() || crate::glass::native_glass() {
+                    surface(TITLEBAR_SYSTEM_VEIL)
+                } else {
+                    surface(resolved.surfaces.toolbar)
+                },
+            ),
             close_only_background: StateValue::new(ShapeStyle::Clear),
             title,
             row_title,
