@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="limitless_arrange_v1">
+  <copyright>
+    Copyright © 2026 Malaysia contributors
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the "Software"),
+    to deal in the Software without restriction, including without limitation
+    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+    and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice (including the next
+    paragraph) shall be included in all copies or substantial portions of the
+    Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+    THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+    DEALINGS IN THE SOFTWARE.
+  </copyright>
+
+  <interface name="limitless_arrange_v1" version="1">
+    <description summary="arrange the front window">
+      The menu bar's Window menu moves and resizes the front window of the
+      current Desktop, as Move and Resize, Fill, Center and Full Screen
+      Tile do on macOS. Only Malaysia's shell may bind it.
+    </description>
+
+    <enum name="layout">
+      <entry name="fill" value="0" summary="fills the free area, as Control+Super+F does"/>
+      <entry name="center" value="1" summary="centers it and keeps its size"/>
+      <entry name="left" value="2" summary="the left half"/>
+      <entry name="right" value="3" summary="the right half"/>
+      <entry name="top" value="4" summary="the top half"/>
+      <entry name="bottom" value="5" summary="the bottom half"/>
+      <entry name="top_left" value="6" summary="the top left quarter"/>
+      <entry name="top_right" value="7" summary="the top right quarter"/>
+      <entry name="bottom_left" value="8" summary="the bottom left quarter"/>
+      <entry name="bottom_right" value="9" summary="the bottom right quarter"/>
+      <entry name="left_right" value="10" summary="the left half, and the window below it the right half"/>
+      <entry name="right_left" value="11" summary="the right half, and the window below it the left half"/>
+      <entry name="top_bottom" value="12" summary="the top half, and the window below it the bottom half"/>
+      <entry name="bottom_top" value="13" summary="the bottom half, and the window below it the top half"/>
+      <entry name="quarters" value="14" summary="the four front windows, one quarter each"/>
+      <entry name="restore" value="15" summary="back to the frame it had before it was arranged"/>
+      <entry name="zoom" value="16" summary="fills the free area, or returns from it"/>
+      <entry name="full_screen_left" value="17" summary="a full screen Desktop of its own, on the left, beside the window below it"/>
+      <entry name="full_screen_right" value="18" summary="a full screen Desktop of its own, on the right, beside the window below it"/>
+    </enum>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the global object">
+        Windows stay where they are.
+      </description>
+    </request>
+
+    <request name="arrange">
+      <description summary="arrange the front window">
+        Gives the front window of the current Desktop the layout; an arrangement also takes the windows below it, at least two and at most as many as it has places. A layout
+        that the window's size limits refuse leaves it as it is.
+      </description>
+      <arg name="layout" type="uint" enum="layout"/>
+    </request>
+  </interface>
+</protocol>

@@ -20,6 +20,15 @@ macro_rules! protocol {
 #[cfg(any(feature = "client", feature = "server"))]
 macro_rules! side {
     ($wayland:ident, $generate:ident) => {
+        pub mod arrange {
+            protocol!(
+                limitless_arrange_v1,
+                $wayland,
+                $generate,
+                "protocols/limitless-arrange-v1.xml"
+            );
+        }
+
         pub mod effects {
             protocol!(
                 limitless_effects_v1,
