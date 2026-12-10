@@ -536,7 +536,7 @@ tint_parts = ["sidebars", "window", "groups", "controls", "menus"]
 | `wallpaper_accent` | `bool` | Derives the accent from the wallpaper's dominant color; a monochrome wallpaper has none and falls back to graphite | `false` |
 | `contrast` | `bool` | | `false` |
 | `reduced_motion` | `bool` | | `false` |
-| `reduce_transparency` | `bool` | | `false` |
+| `reduce_transparency` | `bool` | | `true` |
 | `scroll_bars` | `ScrollBars` | `automatic`, `when_scrolling`, `always` | `automatic` |
 | `scroll_bar_click` | `ScrollBarClick` | `next_page`, `clicked_spot` | `next_page` |
 | `window_color` | `WindowColorMode` | `neutral`, `accent` (an old `wallpaper` reads as `neutral`) | `neutral` |
@@ -941,7 +941,7 @@ A color, size or duration never goes into `bk`. It goes into Tengen:
 | `FocusPair` | A color for the focused window and one for the unfocused. |
 | `PanelLine` | Inner line of a focused panel, menu or dialog: `sides`, `edges` (top and bottom) and the `glow` under the edges. |
 | `TrafficLooks` | The traffic lights of a scheme: `close`, `minimize`, `zoom`, `inactive` (`TrafficLook`: `base`, `fill`, `ring`, `glyph`), the `halo` (`TrafficHalo`: `color`, `blur`, `dy`) and the `backdrop` that a pressed light brightens against. `TRAFFIC_LIGHTS_*` and `TRAFFIC_LIGHTS_CONTRAST_*`. |
-| `ShellPalette` | Menu bar and Dock tiles: `bar`, `text`, `tile`, `tile_active`, `tile_text_active`. |
+| `ShellPalette` | Menu bar and Dock: `bar`, `dock`, `text`, `tile`, `tile_active`, `tile_text_active`. Its `_OPAQUE` twin is what macOS 27.2.1 shows under Reduce Transparency: a solid menu bar (`#dadada` light, `#202020` dark), a near-black Dock in dark and a white veil at 53 % in light; dark tint borrows the dark values, not measured. |
 | `MenuPalette` | Colors and metrics of a menu: background, padding, item size, inks, inks over glass, hover, separator, check mark, header and search field. |
 | `SidebarPalette` | Sidebar inks: item, icon, selection, inactive selection, section, count, line. |
 | `ToolgroupPalette` | Toolbar group: `separator`, `rim`. |
@@ -1108,8 +1108,8 @@ joins two shapes: the CPU reference a shader is checked against.
 | `TOOLGROUP_PALETTE_LIGHT`, `TOOLGROUP_PALETTE_DARK`, `TOOLGROUP_PALETTE_DARK_TINT` | `ToolgroupPalette` | Toolbar group lines per theme. |
 | `RING_TRACK_*`, `BAR_TRACK_*`, `LEVEL_TRACK_*`, `LEVEL_BORDER_*`, `SEARCH_CLEAR_*`, `TOKEN_FILL_*`, `DISCLOSURE_TRIANGLE_*`, `DATE_FIELD_*`, `DATE_FIELD_BORDER_*`, `STEPPER_DIVIDER_*` | `Rgba` | One control's color per theme, read by its style; the last five have `_CONTRAST_*` twins. |
 
-`SHELL_*_OPAQUE` and `MENU_*_OPAQUE` are their translucent twins painted over
-the theme's window background; `SIDEBAR_*_OPAQUE` and `TOOLGROUP_BG_*_OPAQUE`
+`MENU_*_OPAQUE` are their translucent twins painted over the theme's window
+background; `SHELL_*_OPAQUE`, `SIDEBAR_*_OPAQUE` and `TOOLGROUP_BG_*_OPAQUE`
 are the colors measured with Reduce Transparency. `resolve` picks them for
 `reduce_transparency` or `contrast`.
 

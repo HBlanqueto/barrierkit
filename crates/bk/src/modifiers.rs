@@ -421,6 +421,7 @@ mod tests {
 
     fn window() -> impl IntoElement {
         use_hook(|| provide_root_context(BackdropSupport(true)));
+        crate::theme::use_appearance(|config| config.reduce_transparency = false);
         let scrolled = rect()
             .expanded()
             .child(

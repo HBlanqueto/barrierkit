@@ -293,7 +293,7 @@ impl Default for AppearanceConfig {
             reduced_motion: false,
             scroll_bars: ScrollBars::default(),
             scroll_bar_click: ScrollBarClick::default(),
-            reduce_transparency: false,
+            reduce_transparency: true,
             window_color: WindowColorMode::default(),
             traffic_lights: TrafficLightStyle::default(),
             tint_strength: TintStrength::default(),

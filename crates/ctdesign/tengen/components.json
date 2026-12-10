@@ -1944,6 +1944,10 @@
     "focus-ring": {
       "width": 3
     },
+    "shell-reduced": {
+      "menubar": {"bg": "{shell-bar-reduced}", "text": "{ink-strong}"},
+      "dock": {"bg": "{shell-dock-reduced}", "tile": "{bg-control}", "tile-active": "{accent}", "tile-text-active": "{on-accent}"}
+    },
     "shell": {
       "menubar": {
         "height": 30,
@@ -1966,6 +1970,7 @@
         "label-arrow-fillet": 5,
         "menu-arrow-tip-radius": 6,
         "menu-arrow-fillet": 8,
+        "bg": "{shell-bar}",
         "tile": "{bg-control}",
         "tile-active": "{accent}",
         "tile-text-active": "{on-accent}"

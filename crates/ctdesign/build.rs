@@ -637,7 +637,7 @@ BEZEL_CONTRAST BezelPalette themes.{theme}.bezel-contrast
 TRAFFIC_LIGHTS TrafficLooks themes.{theme}.traffic-lights
 TRAFFIC_LIGHTS_CONTRAST TrafficLooks themes.{theme}.traffic-lights-contrast
 CONTRAST ContrastPalette themes.{theme}.contrast
-SHELL ShellPalette components.shell bar=menubar.bg text=menubar.text tile=dock.tile tile_active=dock.tile-active tile_text_active=dock.tile-text-active
+SHELL ShellPalette components.shell bar=menubar.bg dock=dock.bg text=menubar.text tile=dock.tile tile_active=dock.tile-active tile_text_active=dock.tile-text-active
 GLASS_INK Rgba themes.{theme}.glass-ink
 GLASS_INK_MUTED Rgba themes.{theme}.glass-ink-muted
 GLASS_INK_FAINT Rgba themes.{theme}.glass-ink-faint
@@ -686,12 +686,17 @@ fn main() {
                     name.clone()
                 };
                 // Reduce Transparency changes these two to their own colors, not to the flattened translucent ones.
-                let path = if opaque && entry[0] != "SHELL" {
+                let path = if opaque {
                     format!("{path}-reduced")
                 } else {
                     path.clone()
                 };
-                let look = Look { theme, opaque };
+                // macOS gives the menu bar and the Dock colours of their own under Reduce Transparency, and the light
+                // Dock stays translucent, so their reduced values are not painted over the window colour.
+                let look = Look {
+                    theme,
+                    opaque: opaque && entry[0] != "SHELL",
+                };
                 out.push_str(&tengen.constant(&name, entry[1], &path, &entry[3..], look));
             }
         }
