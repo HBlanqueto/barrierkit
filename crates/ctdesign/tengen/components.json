@@ -1945,7 +1945,7 @@
       "width": 3
     },
     "shell-reduced": {
-      "menubar": {"bg": "{shell-bar-reduced}", "text": "{ink-strong}"},
+      "menubar": {"bg": "{shell-bar-reduced}", "text": "{ink-strong}", "full-screen-bg": "#000000", "full-screen-text": "#ffffff"},
       "dock": {"bg": "{shell-dock-reduced}", "tile": "{bg-control}", "tile-active": "{accent}", "tile-text-active": "{on-accent}"}
     },
     "shell": {
@@ -1955,6 +1955,8 @@
         "menu-gap": 1,
         "bg": "{shell-bar}",
         "text": "{ink-strong}",
+        "full-screen-bg": "#000000",
+        "full-screen-text": "#ffffff",
         "hover-bg": "{bg-hover}",
         "title-open": {
           "bg": "{menubar-title-open}",

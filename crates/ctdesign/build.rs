@@ -637,7 +637,7 @@ BEZEL_CONTRAST BezelPalette themes.{theme}.bezel-contrast
 TRAFFIC_LIGHTS TrafficLooks themes.{theme}.traffic-lights
 TRAFFIC_LIGHTS_CONTRAST TrafficLooks themes.{theme}.traffic-lights-contrast
 CONTRAST ContrastPalette themes.{theme}.contrast
-SHELL ShellPalette components.shell bar=menubar.bg dock=dock.bg text=menubar.text tile=dock.tile tile_active=dock.tile-active tile_text_active=dock.tile-text-active
+SHELL ShellPalette components.shell bar=menubar.bg full_screen_bar=menubar.full-screen-bg dock=dock.bg text=menubar.text full_screen_text=menubar.full-screen-text tile=dock.tile tile_active=dock.tile-active tile_text_active=dock.tile-text-active
 GLASS_INK Rgba themes.{theme}.glass-ink
 GLASS_INK_MUTED Rgba themes.{theme}.glass-ink-muted
 GLASS_INK_FAINT Rgba themes.{theme}.glass-ink-faint

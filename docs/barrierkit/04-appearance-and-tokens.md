@@ -941,7 +941,7 @@ A color, size or duration never goes into `bk`. It goes into Tengen:
 | `FocusPair` | A color for the focused window and one for the unfocused. |
 | `PanelLine` | Inner line of a focused panel, menu or dialog: `sides`, `edges` (top and bottom) and the `glow` under the edges. |
 | `TrafficLooks` | The traffic lights of a scheme: `close`, `minimize`, `zoom`, `inactive` (`TrafficLook`: `base`, `fill`, `ring`, `glyph`), the `halo` (`TrafficHalo`: `color`, `blur`, `dy`) and the `backdrop` that a pressed light brightens against. `TRAFFIC_LIGHTS_*` and `TRAFFIC_LIGHTS_CONTRAST_*`. |
-| `ShellPalette` | Menu bar and Dock: `bar`, `dock`, `text`, `tile`, `tile_active`, `tile_text_active`. Its `_OPAQUE` twin is what macOS 27.2.1 shows under Reduce Transparency: a solid menu bar (`#dadada` light, `#202020` dark), a near-black Dock in dark and a white veil at 53 % in light; dark tint borrows the dark values, not measured. |
+| `ShellPalette` | Menu bar and Dock: `bar`, `full_screen_bar`, `dock`, `text`, `full_screen_text`, `tile`, `tile_active`, `tile_text_active`. Its `_OPAQUE` twin is what macOS 27.2.1 shows under Reduce Transparency: a solid menu bar (`#dadada` light, `#202020` dark), a near-black Dock in dark and a white veil at 53 % in light; dark tint borrows the dark values, not measured. Over a full screen window the menu bar is black with white text in light and dark alike. |
 | `MenuPalette` | Colors and metrics of a menu: background, padding, item size, inks, inks over glass, hover, separator, check mark, header and search field. |
 | `SidebarPalette` | Sidebar inks: item, icon, selection, inactive selection, section, count, line. |
 | `ToolgroupPalette` | Toolbar group: `separator`, `rim`. |
