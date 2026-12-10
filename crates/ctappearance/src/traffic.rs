@@ -62,6 +62,7 @@ pub struct ButtonVisual {
     pub glyph: Option<Rgba>,
     pub scale: f32,
     pub dodge: f32,
+    pub lit: bool,
 }
 
 pub fn visual(looks: &TrafficLooks, input: TrafficInput) -> [ButtonVisual; 3] {
@@ -82,6 +83,7 @@ pub fn visual(looks: &TrafficLooks, input: TrafficInput) -> [ButtonVisual; 3] {
             glyph: (lit && input.group_hovered).then_some(look.glyph),
             scale: if pressed { TRAFFIC_PRESS.scale } else { 1.0 },
             dodge: if pressed { TRAFFIC_PRESS.dodge } else { 0.0 },
+            lit,
         }
     })
 }

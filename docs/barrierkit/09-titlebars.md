@@ -499,8 +499,8 @@ frame. Windowed it changes nothing.
 ## Traffic lights
 
 Close, minimize and zoom, drawn as macOS 27 draws them: 14 pt discs with a
-vertical gradient, a 0.5 pt ring, a halo in the light appearances and a glyph
-while the pointer is over the group. The measurement is in
+vertical gradient, a 0.5 pt ring, a halo around the lit ones in the light
+appearances and a glyph while the pointer is over the group. The measurement is in
 [macOS control metrics](../research/macos-control-metrics.md#traffic-lights-macos-27).
 They are the most seen control of a window, so the kit draws them from that
 measurement.
@@ -568,7 +568,7 @@ Theme::tengen().style(|s: TrafficLightsStyle| TrafficLightsStyle {
 | Pointer over any light | The three discs with their glyphs: × − and the full-screen arrows (a plus in a fixed-width window) |
 | Pressed | The pressed light grows to 16 pt and brightens; the others keep the hover look |
 | Full screen | Minimize is disabled (the unfocused gray, no glyph); zoom shows its exit glyph, two triangles that meet at the center. Entering or leaving full screen cross-fades the two zoom glyphs in `TRAFFIC_GLYPH_FADE_MS` (150 ms, `Animation::Ease`; none with Reduce Motion) |
-| Unfocused window | Translucent gray discs; the pointer lights them with their glyphs |
+| Unfocused window | Translucent gray discs without a halo, tinted by what is behind them; the pointer lights them with their glyphs |
 | Disabled (zoom without zoom, or `close_only`) | The unfocused gray, no glyph, no press |
 
 With `differentiate_without_color` the glyphs show without the pointer.

@@ -461,8 +461,8 @@ Measured on 2026-11-20 with `~/src/probes/lights.swift`, run by `lights.sh`: an 
 
 - **Fill.** A vertical gradient. In light and in Increase Contrast light it is translucent: the alpha of close runs from 0.98 at the top to 0.81 at the bottom, minimize 0.96 to 0.92, zoom 0.97 to 0.74. In dark it is opaque. The kit holds four stops per light (`fill`).
 - **Ring.** 0.5 wide along the inside of the edge, a vertical gradient too: in light it is dark at the sides (close #c20a03 against a fill of #fb6d63) and as the fill at the poles; in dark it is a light highlight at the poles and darker at the sides. Three stops (`ring`).
-- **Halo.** In the light appearances a black shadow outside the disc, blur 1.0, 1 down, alpha 0.15 (blur 1.6 and alpha 0.20 in Increase Contrast light). None in dark.
-- **Unfocused.** Translucent gray discs with a gray ring (`inactive`), the same for the three lights: alpha 0.28 to 0.40 in light, 0.17 to 0.25 in dark.
+- **Halo.** In the light appearances a black shadow outside the disc, blur 1.0, 1 down, alpha 0.15 (blur 1.6 and alpha 0.20 in Increase Contrast light). None in dark, and none around an unfocused or disabled light.
+- **Unfocused.** Translucent gray discs with a gray ring (`inactive`), the same for the three lights: alpha 0.28 to 0.40 in light, 0.16 to 0.20 in dark. Measured again on 2026-12-10 (macOS 27.2.1, 1x) in windows that were never key, over nine opaque grounds (five grays, red, green, blue, yellow): the blend is plain source-over, and the center keeps 66% of the ground in light and 82% in dark. Against those captures a model of the kit's stops is off by a mean of 2.3 levels in the core and 4.0 on the edge in light, 0.6 and 9.8 in dark. Increase Contrast was not measured again: it takes the same `inactive` stops and no halo.
 - **Disabled.** Zoom in a window that cannot resize, minimize in one that cannot miniaturize and close in one that cannot close look like the unfocused gray and show no glyph on hover.
 - **Increase Contrast.** The fills are darker and more saturated (close #be3f39 against #fb6d63), the rings deeper, and the glyphs white.
 - **Not changed.** The accent (red and purple rasters are identical to the default), Reduce Transparency set per process, and the backdrop behind the window (the raster is the same; its translucent fill mixes with what is behind).
@@ -505,6 +505,8 @@ Glyph colors (what is seen, in sRGB): light #a40000, #cb4400, #008000 for close,
 | Increase Contrast light, rest | 4.5 | 28% | 15% | 11% | 0% |
 | Increase Contrast dark, rest | 2.8 | 21% | 13% | 26% | 5% |
 | Pressed (the four looks) | 13 to 20 | 41% to 57% | 33% to 48% | 62% to 97% | 57% to 87% |
+
+The two unfocused rows are from the 2026-11-20 stops; the bench was not run with those of 2026-12-10.
 
 The goal of under 3% of pixels more than 3 levels apart is not reachable, and the reason is the reference, not the look: AppKit's raster is dithered (the same fill varies by ±3 between neighbors), its edge anti-aliasing is not an exact coverage (the top row of the disc has alpha 60, 138, 196, 250 where a circle of radius 7 gives 26, 136, 212, 249), and a pressed light is that 1x raster resampled to 16 pt, so its edge is soft where the kit's is sharp. What is close is the color: at the sample pixel of a light (11, 8 of its 22 × 22 box) the rest and unfocused fills differ from the capture by at most 2 levels in light and Increase Contrast light, 4 in Increase Contrast dark and 6 in dark, and a hovered light, whose pixel falls on its glyph, by at most 6 in light, 2 in Increase Contrast and 11 in dark. Not modeled: the faint radial glow of the dark fills (zoom is the worst, 74% of its core more than 8) and the plus-darker blend of the glyph.
 
@@ -609,8 +611,8 @@ Measured on 2026-11-20 with `~/src/probes/lights.swift`, run by `lights.sh`: an 
 
 - **Fill.** A vertical gradient. In light and in Increase Contrast light it is translucent: the alpha of close runs from 0.98 at the top to 0.81 at the bottom, minimize 0.96 to 0.92, zoom 0.97 to 0.74. In dark it is opaque. The kit holds four stops per light (`fill`).
 - **Ring.** 0.5 wide along the inside of the edge, a vertical gradient too: in light it is dark at the sides (close #c20a03 against a fill of #fb6d63) and as the fill at the poles; in dark it is a light highlight at the poles and darker at the sides. Three stops (`ring`).
-- **Halo.** In the light appearances a black shadow outside the disc, blur 1.0, 1 down, alpha 0.15 (blur 1.6 and alpha 0.20 in Increase Contrast light). None in dark.
-- **Unfocused.** Translucent gray discs with a gray ring (`inactive`), the same for the three lights: alpha 0.28 to 0.40 in light, 0.17 to 0.25 in dark.
+- **Halo.** In the light appearances a black shadow outside the disc, blur 1.0, 1 down, alpha 0.15 (blur 1.6 and alpha 0.20 in Increase Contrast light). None in dark, and none around an unfocused or disabled light.
+- **Unfocused.** Translucent gray discs with a gray ring (`inactive`), the same for the three lights: alpha 0.28 to 0.40 in light, 0.16 to 0.20 in dark. Measured again on 2026-12-10 (macOS 27.2.1, 1x) in windows that were never key, over nine opaque grounds (five grays, red, green, blue, yellow): the blend is plain source-over, and the center keeps 66% of the ground in light and 82% in dark. Against those captures a model of the kit's stops is off by a mean of 2.3 levels in the core and 4.0 on the edge in light, 0.6 and 9.8 in dark. Increase Contrast was not measured again: it takes the same `inactive` stops and no halo.
 - **Disabled.** Zoom in a window that cannot resize, minimize in one that cannot miniaturize and close in one that cannot close look like the unfocused gray and show no glyph on hover.
 - **Increase Contrast.** The fills are darker and more saturated (close #be3f39 against #fb6d63), the rings deeper, and the glyphs white.
 - **Not changed.** The accent (red and purple rasters are identical to the default), Reduce Transparency set per process, and the backdrop behind the window (the raster is the same; its translucent fill mixes with what is behind).
@@ -649,6 +651,8 @@ Glyph colors (what is seen, in sRGB): light #a40000, #cb4400, #008000 for close,
 | Increase Contrast light, rest | 4.5 | 28% | 15% | 11% | 0% |
 | Increase Contrast dark, rest | 2.8 | 21% | 13% | 26% | 5% |
 | Pressed (the four looks) | 13 to 20 | 41% to 57% | 33% to 48% | 62% to 97% | 57% to 87% |
+
+The two unfocused rows are from the 2026-11-20 stops; the bench was not run with those of 2026-12-10.
 
 The goal of under 3% of pixels more than 3 levels apart is not reachable, and the reason is the reference, not the look: AppKit's raster is dithered (the same fill varies by ±3 between neighbors), its edge anti-aliasing is not an exact coverage (the top row of the disc has alpha 60, 138, 196, 250 where a circle of radius 7 gives 26, 136, 212, 249), and a pressed light is that 1x raster resampled to 16 pt, so its edge is soft where the kit's is sharp. What is close is the color: at the sample pixel of a light (11, 8 of its 22 × 22 box) the rest and unfocused fills differ from the capture by at most 2 levels in light and Increase Contrast light, 4 in Increase Contrast dark and 6 in dark, and a hovered light, whose pixel falls on its glyph, by at most 6 in light, 2 in Increase Contrast and 11 in dark. Not modeled: the faint radial glow of the dark fills (zoom is the worst, 74% of its core more than 8) and the plus-darker blend of the glyph.
 

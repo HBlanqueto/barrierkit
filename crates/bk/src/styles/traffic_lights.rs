@@ -21,7 +21,7 @@ pub struct TrafficLightsStyle {
     /// `traffic_lights`: normal and disabled are the inactive light without a glyph, focused the
     /// lit light, hovered the lit light with its glyph, pressed the enlarged brightened light.
     pub looks: [StateValue<ButtonVisual>; 3],
-    /// Tengen: `Resolved::traffic_lights.halo`.
+    /// Tengen: `Resolved::traffic_lights.halo`; drawn around lit lights only.
     pub halo: TrafficHalo,
     /// Tengen: `Resolved::traffic_lights.backdrop`; what a pressed light brightens against.
     pub backdrop: Rgba,

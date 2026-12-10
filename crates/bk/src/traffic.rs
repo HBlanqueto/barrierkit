@@ -1,5 +1,5 @@
 use ctappearance::traffic::{ButtonVisual, Glyph, TrafficInput, TrafficPointer};
-use ctdesign::{ButtonKind, TITLEBAR, TRAFFIC_MARGIN};
+use ctdesign::{ButtonKind, Rgba, TITLEBAR, TRAFFIC_MARGIN, TrafficHalo};
 use freya_core::elements::image::image;
 use freya_core::prelude::*;
 use torin::prelude::{Direction, Position, Size};
@@ -111,6 +111,7 @@ impl ProbeExt for TrafficLights {
 fn light_images(
     style: &TrafficLightsStyle,
     visual: &ButtonVisual,
+    halo: TrafficHalo,
     (index, fixed_width, fullscreen): (usize, bool, bool),
     exit_mix: f32,
 ) -> Vec<Element> {
@@ -118,7 +119,7 @@ fn light_images(
     let layer = |glyph, layers, opacity: f32| {
         light(
             visual,
-            style.halo,
+            halo,
             style.backdrop,
             style.ring_width,
             style.diameter,
@@ -212,6 +213,14 @@ impl Component for TrafficLights {
                     disabled: !admitted,
                 };
                 let visual = *style.looks[index].resolve(state);
+                let halo = if visual.lit {
+                    style.halo
+                } else {
+                    TrafficHalo {
+                        color: Rgba::TRANSPARENT,
+                        ..style.halo
+                    }
+                };
                 let mut hover = pointer;
                 let mut press = pointer;
                 let mut release = pointer;
@@ -235,6 +244,7 @@ impl Component for TrafficLights {
                     .children(light_images(
                         &style,
                         &visual,
+                        halo,
                         (index, plus, input.fullscreen),
                         exit_mix,
                     ))

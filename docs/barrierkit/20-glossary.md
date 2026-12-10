@@ -811,7 +811,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctappearance::traffic::rounded` | fn | — | — | — | The corners of a zoom triangle, rounded | [4](04-appearance-and-tokens.md#traffic-light-geometry) |
 | `ctappearance::traffic::Corner` | struct | — | — | — | Enter, vertex and exit of one rounded corner | [4](04-appearance-and-tokens.md#traffic-light-geometry) |
 | `ctappearance::traffic::TrafficInput` | struct | — | — | — | Focus, group hover, pressed light and zoom support | [4](04-appearance-and-tokens.md#traffic-light-geometry) |
-| `ctappearance::traffic::ButtonVisual` | struct | — | — | — | Fill and ring stops, optional glyph, scale and dodge of one light | [4](04-appearance-and-tokens.md#traffic-light-geometry) |
+| `ctappearance::traffic::ButtonVisual` | struct | — | — | — | Fill and ring stops, optional glyph, scale, dodge and whether it is lit, of one light | [4](04-appearance-and-tokens.md#traffic-light-geometry) |
 | `ctappearance::traffic::TrafficPointer` | struct | — | — | — | Pointer state machine for hover, arm and click of the lights | [4](04-appearance-and-tokens.md#traffic-light-geometry) |
 | `ctappearance::traffic::TrafficPointer::on_group_enter`, `on_button_enter`, `on_leave_button`, `on_leave`, `on_release`, `pressed_visual` | method | — | — | — | The pointer events of the lights; each returns whether the look changed, `on_release` the light that was clicked, `pressed_visual` the light drawn pressed | [4](04-appearance-and-tokens.md#traffic-light-geometry) |
 
