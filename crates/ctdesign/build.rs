@@ -166,6 +166,11 @@ GLASS_TOOLGROUP_INACTIVE_DARK [f32;2] components.glass.toolgroup.inactive-dark
 GLASS_TOOLGROUP_INACTIVE_OUTLINE_DARK [f32;4] components.glass.toolgroup.inactive-outline-dark
 GLASS_TOOLGROUP_RIM_DARK [f32;3] components.glass.toolgroup.rim-dark
 GLASS_TOOLGROUP_RIM_ANGLE_POWER f32 components.glass.toolgroup.rim-angle-power
+GLASS_TOOLGROUP_REDUCED_DARK Rgba components.glass.toolgroup.reduced-dark
+GLASS_TOOLGROUP_REDUCED_OUTLINE_DARK Rgba components.glass.toolgroup.reduced-outline-dark
+GLASS_TOOLGROUP_REDUCED_RIM_DARK Rgba components.glass.toolgroup.reduced-rim-dark
+GLASS_TOOLGROUP_REDUCED_LIGHT Rgba components.glass.toolgroup.reduced-light
+GLASS_TOOLGROUP_REDUCED_OUTLINE_LIGHT Rgba components.glass.toolgroup.reduced-outline-light
 GLASS_INTERACTION_HOVERED_DARK [f32;2] components.glass.interaction.hovered-dark
 GLASS_INTERACTION_HOVERED_LIGHT [f32;2] components.glass.interaction.hovered-light
 GLASS_INTERACTION_PRESSED_DARK [f32;2] components.glass.interaction.pressed-dark
@@ -188,6 +193,8 @@ GLASS_MENU_SHADOW_ALPHA f32 components.glass.menu.shadow-alpha
 GLASS_MENU_SHADOW_DECAY f32 components.glass.menu.shadow-decay
 GLASS_MENU_RIM_DARK [f32;5] components.glass.menu.rim-dark
 GLASS_MENU_OUTLINE_DARK [f32;4] components.glass.menu.outline-dark
+GLASS_MENU_REDUCED_OUTLINE_DARK Rgba components.glass.menu.reduced-outline-dark
+GLASS_MENU_REDUCED_HIGHLIGHT_DARK Rgba components.glass.menu.reduced-highlight-dark
 GLASS_POPOVER_APPEAR_MS u32 components.glass.popover.appear-ms
 GLASS_POPOVER_APPEAR_BOUNCE f32 components.glass.popover.appear-bounce
 GLASS_POPOVER_DISMISS_MS u32 components.glass.popover.dismiss-ms
@@ -216,6 +223,8 @@ GLASS_TAB_BAR_CLOSE_MS u32 components.glass.tab-bar.close-ms
 GLASS_INSPECTOR_INACTIVE_DARK Rgba components.glass.inspector.inactive-dark
 GLASS_SIDEBAR_TINT_K_DARK [f32;3] components.glass.sidebar.tint-k-dark
 GLASS_SIDEBAR_TINT_NEUTRAL_DARK [f32;3] components.glass.sidebar.tint-neutral-dark
+GLASS_SIDEBAR_REDUCED_LINE_LIGHT Rgba components.glass.sidebar.reduced-line-light
+GLASS_SIDEBAR_REDUCED_LINE_DARK Rgba components.glass.sidebar.reduced-line-dark
 GLASS_STATUS_BAR_HEIGHT f32 components.glass.status-bar.height
 GLASS_STATUS_BAR_RESIZE_MS u32 components.glass.status-bar.resize-ms
 GLASS_STATUS_BAR_RESIZE_CURVE [f32;4] components.glass.status-bar.resize-curve
@@ -555,6 +564,7 @@ DOCK_LABEL_ARROW_TIP_RADIUS f32 components.shell.dock.label-arrow-tip-radius
 DOCK_LABEL_ARROW_FILLET f32 components.shell.dock.label-arrow-fillet
 DOCK_MENU_ARROW_TIP_RADIUS f32 components.shell.dock.menu-arrow-tip-radius
 DOCK_MENU_ARROW_FILLET f32 components.shell.dock.menu-arrow-fillet
+DOCK_REDUCED_MIX_DARK [f32;3] components.shell.dock.reduced-mix-dark
 SETTINGS SettingsMetrics components.settings account_name_font=account.name
     account_detail_font=account.detail card_caption_font=card.caption
 HAIRLINE f32 components.hairline
@@ -630,6 +640,8 @@ DATE_FIELD_BORDER_CONTRAST Rgba themes.{theme}.date-field-border-contrast
 COLUMN_DIVIDER Rgba themes.{theme}.column-divider
 COLUMN_GRIP Rgba themes.{theme}.column-grip
 COLUMN_GRIP_SHADE Rgba themes.{theme}.column-grip-shade
+TABLE_HEADER_SORTED Rgba themes.{theme}.table-header-sorted
+TABLE_HEADER_LINE Rgba themes.{theme}.table-header-line
 STEPPER_DIVIDER Rgba themes.{theme}.stepper-divider
 STEPPER_DIVIDER_CONTRAST Rgba themes.{theme}.stepper-divider-contrast
 BEZEL BezelPalette themes.{theme}.bezel
@@ -648,7 +660,7 @@ SIDEBAR_GLASS_BASE Rgba themes.{theme}.sidebar-glass-base
 SIDEBAR_GLASS_SOLID Rgba themes.{theme}.sidebar-glass-solid
 TOOLGROUP_BG Rgba themes.{theme}.toolbar-glass-bg
 SIDEBAR_PALETTE SidebarPalette components.window.sidebar.item item_ink=ink item_icon=icon-ink
-    section_ink=components.window.sidebar.section.ink section_ink_inactive=components.window.sidebar.section.inactive-ink
+    section_ink=components.window.sidebar.section.ink section_ink_inactive=components.window.sidebar.section.inactive-ink section_chevron=components.window.sidebar.section.chevron-ink
     line=components.window.sidebar.line
 TOOLGROUP_PALETTE ToolgroupPalette components.window.toolgroup
 MENU MenuPalette components.shell.menu bg=panel.bg padding=panel.padding shadow=panel.shadow

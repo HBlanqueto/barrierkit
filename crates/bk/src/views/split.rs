@@ -93,6 +93,8 @@ pub(crate) struct BarOverhang {
     pub(crate) band: State<bool>,
     // Whether a top safe area bar covers the detail: its hard edge is Finder's toolbar band, so the divider starts below it.
     pub(crate) hard_top: State<bool>,
+    // Whether a table pins its header under the bar: the bar shows its hard edge over it, as Finder's toolbar over its list header.
+    pub(crate) pinned_header: State<bool>,
 }
 
 #[derive(PartialEq)]
@@ -275,12 +277,14 @@ impl Component for SplitView {
         let mut content_span = use_state(|| 0.0f32);
         let bar_band = use_state(|| false);
         let hard_top = use_state(|| false);
+        let pinned_header = use_state(|| false);
         use_hook(|| {
             provide_context(BarOverhang {
                 leading: content_span,
                 trailing: inspector_span,
                 band: bar_band,
                 hard_top,
+                pinned_header,
             })
         });
         let bar_height = try_consume_root_context::<WindowControls>()
@@ -702,7 +706,8 @@ impl Component for SplitView {
                         (inspector_width, height - divider_top),
                         Position::default(),
                     ))
-            }));
+            }))
+            .maybe_child(crate::titlebar::system_bar_foot());
         self.overrides.apply(root.content(Content::flex()))
     }
 }

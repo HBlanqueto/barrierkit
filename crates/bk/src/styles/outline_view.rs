@@ -37,8 +37,10 @@ pub struct OutlineViewStyle {
     pub open_chevron_offset: (f32, f32),
     /// Tengen: `DISCLOSURE.column_width`.
     pub column_width: f32,
-    /// Tengen: `SPACE_1` on each side of a row. `Browser` only.
-    pub column_padding_x: f32,
+    /// Tengen: `(SPACE_1, SPACE_1)`, before the icon and after the chevron inside a row's band. `Browser` only.
+    pub column_padding: (f32, f32),
+    /// Tengen: `(DISCLOSURE.inset, DISCLOSURE.inset + DISCLOSURE.column_divider_inset)`, between the column and a row's band on the leading and trailing side, as Finder's 13 pt from each divider. `Browser` only.
+    pub column_margin: (f32, f32),
     /// Tengen: `RoundedRectangle { radius: DISCLOSURE.row_radius, style: Continuous }`.
     pub row_shape: Shape,
     /// Tengen: `Clear`.
@@ -55,7 +57,7 @@ pub struct OutlineViewStyle {
     pub selected_icon: StateValue<ShapeStyle>,
     /// Tengen: `Role(SecondaryLabel)`, the disclosure chevron of `OutlineView`.
     pub disclosure: StateValue<ShapeStyle>,
-    /// Tengen: `Role(TertiaryLabel)`, the chevron of a `Browser` row with children.
+    /// Tengen: `Role(SecondaryLabel)`, the chevron of a `Browser` row with children.
     pub column_chevron: StateValue<ShapeStyle>,
     /// Tengen: `Role(SecondaryLabel)`, `Role(OnSelectedContent)` on a selected row while the view has focus.
     pub selected_chevron: StateValue<ShapeStyle>,
@@ -113,7 +115,11 @@ impl ControlStyle for OutlineViewStyle {
                 DISCLOSURE.list_chevron_open_y,
             ),
             column_width: DISCLOSURE.column_width,
-            column_padding_x: SPACE_1,
+            column_padding: (SPACE_1, SPACE_1),
+            column_margin: (
+                DISCLOSURE.inset,
+                DISCLOSURE.inset + DISCLOSURE.column_divider_inset,
+            ),
             row_shape: Shape::RoundedRectangle {
                 radius: DISCLOSURE.row_radius,
                 style: CornerStyle::Continuous,
@@ -130,7 +136,7 @@ impl ControlStyle for OutlineViewStyle {
             selected_icon: StateValue::new(ShapeStyle::Accent)
                 .focused(ShapeStyle::Role(Role::OnSelectedContent)),
             disclosure: StateValue::new(ShapeStyle::Role(Role::SecondaryLabel)),
-            column_chevron: StateValue::new(ShapeStyle::Role(Role::TertiaryLabel)),
+            column_chevron: StateValue::new(ShapeStyle::Role(Role::SecondaryLabel)),
             selected_chevron: StateValue::new(ShapeStyle::Role(Role::SecondaryLabel))
                 .focused(ShapeStyle::Role(Role::OnSelectedContent)),
             column_divider: (

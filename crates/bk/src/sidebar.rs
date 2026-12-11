@@ -1,7 +1,7 @@
 use crate::elements::{Overrides, forward_container, forward_key, forward_overrides};
 use ctappearance::{ColorScheme, SidebarSurface};
 use ctdesign::{
-    DRAG, Font, GlassSelection, Rgba, SIDEBAR, SIDEBAR_GLASS_SELECTION_DARK,
+    DRAG, Font, GlassSelection, Rgba, SCROLL_BAR, SIDEBAR, SIDEBAR_GLASS_SELECTION_DARK,
     SIDEBAR_GLASS_SELECTION_LIGHT, SIDEBAR_INSERTION_LINE, SYMBOL, SidebarPalette,
 };
 use freya_core::prelude::*;
@@ -24,9 +24,9 @@ use crate::scroll::ScrollView;
 use crate::style::{Palette, text, text_style, with_font};
 use crate::styles::Painted;
 use crate::styles::{
-    Animation, ControlState, LayoutDirection, Paints, Role, ShapeStyle, SidebarAccountStyle,
-    SidebarItemStyle, SidebarSectionStyle, SidebarStyle, StateValue, SymbolTileStyle, Theme,
-    TrafficLightsStyle, resolve,
+    Animation, ControlState, LayoutDirection, Paints, Role, ScrollViewStyle, ShapeStyle,
+    SidebarAccountStyle, SidebarItemStyle, SidebarSectionStyle, SidebarStyle, StateValue,
+    SymbolTileStyle, Theme, TitlebarStyle, TrafficLightsStyle, appearance_index, resolve,
 };
 use crate::symbol::{
     ImageScale, Symbol, SymbolWeight, SystemLook, control_symbol, item_symbol, tile_symbol,
@@ -64,6 +64,7 @@ pub(crate) fn sidebar_palette() -> SidebarPalette {
         inactive_selected_ink: ink.secondary_label,
         section_ink: ink.secondary_label,
         section_ink_inactive: ink.secondary_label,
+        section_chevron: ink.secondary_label,
         count_ink: ink.secondary_label,
         line: ink.separator,
         ..palette
@@ -353,7 +354,7 @@ impl Component for Sidebar {
         let bar_pinned = draws_lights
             && !controls
                 .as_ref()
-                .is_some_and(WindowControls::titlebar_overlaid);
+                .is_some_and(|controls| controls.titlebar_overlaid() && controls.toolbar_on_hover);
         let host = crate::titlebar::toolbar_host();
         // Finder's sidebar starts below the taller Icon and Text bar too.
         let bar_extra = match host.map(crate::titlebar::ToolbarHost::mode) {
@@ -369,12 +370,12 @@ impl Component for Sidebar {
             ) {
                 (false, _) if slides_over => 0.0,
                 (false, _) => resting_top,
-                (true, None) => lights_top,
-                (true, Some(controls)) => {
+                (true, Some(controls)) if !bar_pinned => {
                     let progress = *controls.focus_bar_progress.read();
                     let revealed_top = lights_top + *controls.focus_bar_height.read();
                     resting_top + (revealed_top - resting_top) * progress
                 }
+                (true, _) => lights_top,
             };
         let padding_x = style.padding_x;
 
@@ -430,15 +431,60 @@ impl Component for Sidebar {
             .child(Focused::new(
                 focus,
                 InSidebar,
-                ScrollView::new().children(self.children.iter().cloned()),
+                ScrollView::new()
+                    .style(|style| ScrollViewStyle {
+                        thumb_opacity: SCROLL_BAR.sidebar_opacity[appearance_index()],
+                        track_opacity: SCROLL_BAR.sidebar_track_opacity[appearance_index()],
+                        ..style
+                    })
+                    .children(self.children.iter().cloned()),
             ));
 
         let sidebar_shown = sidebar_control().is_none_or(|control| control.settled());
         let floating_lights = self.traffic_lights && lights_shown && draws_lights && sidebar_shown;
+        // Under Reduce Transparency every AppKit sidebar draws a line below its top bar, as Finder's and System Settings', in every view.
+        let bar_line = self.traffic_lights
+            && (lights_shown || status.fullscreen)
+            && sidebar_shown
+            && crate::glass::transparency_reduced();
+        // Under AppKit's revealed full-screen bar, which is clear, Finder's sidebar is solid down to the bar's foot and its line lies there.
+        let revealed_reach = controls
+            .as_ref()
+            .filter(|controls| crate::titlebar::system_bar_revealed(controls))
+            .map(|controls| *controls.system_bar_reach.read());
         let root = rect()
             .expanded()
             .child(sidebar_body)
             .maybe_child(native_pane.then(crate::platform::backdrop::Declared::pane))
+            .maybe_child(bar_line.then(|| {
+                let (_, thickness) = TitlebarStyle::line();
+                let paint = ShapeStyle::Color(crate::styles::per_scheme([
+                    ctdesign::GLASS_SIDEBAR_REDUCED_LINE_LIGHT,
+                    ctdesign::GLASS_SIDEBAR_REDUCED_LINE_DARK,
+                    ctdesign::GLASS_SIDEBAR_REDUCED_LINE_DARK,
+                ]));
+                let top = revealed_reach.unwrap_or(top_height);
+                rect()
+                    .position(Position::new_absolute().top(0.0).left(0.0))
+                    // Over the bar, which overhangs the sidebar on a layer of its own.
+                    .layer(crate::titlebar::TITLEBAR_OVERLAY_LAYER + 1)
+                    .width(Size::fill())
+                    .height(Size::px(top + thickness))
+                    .maybe(revealed_reach.is_some(), |band| {
+                        band.child(rect().width(Size::fill()).height(Size::px(top)).background(
+                            paints.fill(&StateValue::new(ShapeStyle::Color(
+                                crate::theme::resolved().sidebar.bg,
+                            ))),
+                        ))
+                    })
+                    .child(
+                        rect()
+                            .position(Position::new_absolute().top(top).left(0.0))
+                            .width(Size::fill())
+                            .height(Size::px(thickness))
+                            .background(paints.fill(&StateValue::new(paint))),
+                    )
+            }))
             .maybe_child(floating_lights.then(|| {
                 rect()
                     .position(
@@ -446,9 +492,15 @@ impl Component for Sidebar {
                             .top(traffic_y + overlay_top.unwrap_or_default())
                             .left(traffic_x),
                     )
-                    .maybe(overlay_top.is_some(), |el| {
-                        el.layer(crate::titlebar::TITLEBAR_OVERLAY_LAYER + 1)
-                    })
+                    .map(
+                        controls.as_ref().filter(|_| overlay_top.is_some()),
+                        |el, controls| {
+                            // Above the bar, which overhangs the sidebar on layers of its own.
+                            el.layer(crate::views::feedback::SHEET_TRAFFIC_LIGHTS)
+                                .opacity(*controls.focus_bar_progress.read())
+                                .child(crate::platform::backdrop::Declared::layer())
+                        },
+                    )
                     .width(Size::px(lights.length()))
                     .height(Size::px(lights.diameter))
                     .probe("sidebar-traffic-lights")

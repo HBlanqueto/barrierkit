@@ -246,8 +246,18 @@ menu is solid and the kit draws its surface
 veil, lift and cap for the light scheme and one for the dark ones. The ink follows the
 panel, not the colour scheme ([Glass over a backdrop](04-appearance-and-tokens.md#glass-over-a-backdrop)).
 With Increase Contrast it keeps its solid fill and takes the contrast inks and
-the strong separator of the contrast palette. Reduce Transparency alone leaves
-the glass, as in macOS.
+the strong separator of the contrast palette. Under Reduce Transparency Malaysia
+draws the real menu's solid in dark, `bg-raised` (`#191919`), and the material's
+in light, which is not measured; on macOS, where a panel's menu material is lighter
+than a real menu's, the kit paints the solid `bg` (`bg-raised`), as Finder's
+menu. On macOS the dark menu material of a panel is darker than a real menu's, so
+the panel lays white at `TITLEBAR_SYSTEM_VEIL` over it (37 to 45 over a dark
+window, as Finder's context menu, measured 2026-12-10). Under Reduce
+Transparency a dark menu with no arrow takes no veil: the panel draws Finder's
+rim instead, a 1 px `GLASS_MENU_REDUCED_OUTLINE_DARK` outline and a 1 px
+`GLASS_MENU_REDUCED_HIGHLIGHT_DARK` line along the top inside it
+([Reduce Transparency](../research/reduce-transparency.md)). A light menu keeps
+the material under its `#ffffff` fill until it is measured. The panel's corner is `CORNER_MENU` with AppKit's continuous curve.
 
 ### `.help` (tooltips)
 

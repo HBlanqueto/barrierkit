@@ -880,6 +880,12 @@ impl Component for ScrollView {
             self.on_phase_change.clone(),
         );
         let frames = try_consume_root_context::<crate::titlebar::ScrollFrames>();
+        use_side_effect(move || {
+            let (_, scrolled_y): (i32, i32) = controller.into();
+            if let Some(frames) = frames {
+                frames.report_scrolled(viewport, scrolled_y < 0);
+            }
+        });
         use_drop(move || {
             if let Some(frames) = frames {
                 frames.forget(viewport);

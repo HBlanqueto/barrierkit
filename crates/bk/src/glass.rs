@@ -29,11 +29,11 @@ pub(crate) fn transparency_reduced() -> bool {
 }
 
 // A control whose glass the platform draws declares it; the rest of the time it paints its own fill.
+// The platform's glass keeps its shape under Reduce Transparency and draws its own solid, as Finder's toolbar.
 pub(crate) fn native_glass() -> bool {
     freya_core::current_context::CurrentContext::try_with(|_| {
-        composed_by_compositor()
-            && try_consume_root_context::<crate::platform::backdrop::NativeGlass>()
-                .is_some_and(|support| support.0)
+        try_consume_root_context::<crate::platform::backdrop::NativeGlass>()
+            .is_some_and(|support| support.0)
             && !crate::environment::use_environment::<DrawnGlass>().0
     })
     .unwrap_or(false)

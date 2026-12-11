@@ -196,7 +196,7 @@ keyboard layout.
 | `SHOW_PREVIOUS_TAB`, `SHOW_NEXT_TAB`, `MOVE_TAB_TO_NEW_WINDOW`, `MERGE_ALL_WINDOWS` | Ctrl+Shift+Tab, Ctrl+Tab (⌃⇧⇥, ⌃⇥ on macOS), none, none | AppKit (`selectPreviousTab:`, `selectNextTab:`, `moveTabToNewWindow:`, `mergeAllWindows:`); the kit on Linux ([8](08-windows.md#tabs)) | AppKit's validation on macOS; on Linux with two tabs or more, and Merge with another window of the same identifier; no standard group holds them |
 | `TOGGLE_FULL_SCREEN` | F11 (⌃⌘F on macOS) | the kit: enters or leaves full screen | not for a fixed-size window |
 | `UNDO`, `REDO` | Ctrl+Z, Ctrl+Shift+Z | [`use_undo`](#undo) | while a stack has a value |
-| `CUT`, `COPY`, `PASTE`, `SELECT_ALL` | Ctrl+X, C, V, A | a focused text field, else the app | while a text field is focused, or after `use_menu_enabled` |
+| `CUT`, `COPY`, `PASTE`, `SELECT_ALL` | Ctrl+X, C, V, A | a focused text field, else the app; on macOS these and `UNDO`, `REDO` carry AppKit's `cut:`, `copy:`, `paste:`, `selectAll:`, `undo:`, `redo:`; Copy in the menu bar goes to the first responder (the app delegate ends the chain), so AppKit takes its menu for the Edit menu and appends Writing Tools, AutoFill, Start Dictation and Emoji & Symbols after the kit's items, as in Finder ([Firefox bug 1478347](https://bugzilla.mozilla.org/show_bug.cgi?id=1478347#c62)) | while a text field is focused, or after `use_menu_enabled` |
 | `DELETE` | none | the app | after `use_menu_enabled` |
 | `FIND`, `FIND_AND_REPLACE`, `FIND_NEXT`, `FIND_PREVIOUS`, `USE_SELECTION_FOR_FIND`, `JUMP_TO_SELECTION` | Ctrl+F, Ctrl+Alt+F, Ctrl+G, Ctrl+Shift+G, Ctrl+E, Ctrl+J | the app | after `use_menu_enabled` |
 | `HELP` | F1 (⌘? on macOS until the app serves it) | the app | after `use_menu_enabled` |

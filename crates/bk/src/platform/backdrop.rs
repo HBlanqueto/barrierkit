@@ -412,13 +412,14 @@ impl Requests {
         let mut requests = Self::default();
         for (effect, area) in &chrome.effects {
             match *effect {
-                Effect::ScrollEdge { edge, style } if requests.scroll_edge.is_none() => {
-                    let depth = ceil(area.max_y(), scale) - y;
-                    requests.scroll_edge = Some(ScrollEdge {
-                        edge,
-                        style,
-                        depth: depth.max(0) as u32,
-                    });
+                // Of a chrome's edges on one side the deepest holds, as a full screen bar revealed below the resting one.
+                Effect::ScrollEdge { edge, style }
+                    if requests.scroll_edge.is_none_or(|kept| kept.edge == edge) =>
+                {
+                    let depth = (ceil(area.max_y(), scale) - y).max(0) as u32;
+                    if requests.scroll_edge.is_none_or(|kept| depth > kept.depth) {
+                        requests.scroll_edge = Some(ScrollEdge { edge, style, depth });
+                    }
                 }
                 Effect::Material { material, radius } => {
                     requests.add_backdrop(wire(material), radius, area, (x, y), scale);
@@ -546,4 +547,28 @@ pub(crate) fn render_pass(
         background,
     });
     canvas.restore();
+}
+
+#[cfg(test)]
+mod requests_tests {
+    use super::*;
+
+    #[test]
+    fn a_chrome_with_two_top_edges_sends_the_deepest() {
+        let edge = Effect::ScrollEdge {
+            edge: Edge::Top,
+            style: ScrollEdgeEffectStyle::Hard,
+        };
+        let area = |y: f32, height: f32| Area::new((0.0, y).into(), (100.0, height).into());
+        let chrome = Chrome {
+            root: NodeId(std::num::NonZeroU64::new(1).unwrap()),
+            nodes: Rc::from([]),
+            area: area(0.0, 82.0),
+            effects: vec![(edge, area(0.0, 52.0)), (edge, area(30.0, 52.0))],
+        };
+        let sent = Requests::of(&chrome, 1.0)
+            .scroll_edge
+            .map(|edge| edge.depth);
+        assert_eq!(sent, Some(82));
+    }
 }

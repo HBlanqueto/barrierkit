@@ -450,7 +450,10 @@ type ContextMenu = (
 /// A browser row's width beside its name: padding, icon, chevron and tag dots.
 fn row_chrome(style: &OutlineViewStyle, node: &TreeNode) -> f32 {
     let dotted = !node.tag_dots.is_empty();
-    2.0 * style.column_padding_x
+    let ((lead, trail), (before, after)) = (style.column_padding, style.column_margin);
+    lead + trail
+        + before
+        + after
         + node
             .icon
             .as_ref()
@@ -643,6 +646,7 @@ impl Component for Browser {
                 .last()
                 .is_some_and(|lead| chosen_rows.contains(lead));
         let last_column = current[..current.len().saturating_sub(1)].to_vec();
+        let inside = focus_inside(&self.nodes, &current, &chosen_rows);
         let mut shown = use_state(|| ScrollPosition::edge(Edge::Trailing));
         let mut columns: Vec<(Vec<usize>, &[TreeNode])> = vec![(Vec::new(), &self.nodes)];
         for depth in 0..current.len() - usize::from(several) {
@@ -769,7 +773,7 @@ impl Component for Browser {
                     || current.get(prefix.len()) == Some(&index) && current.starts_with(&prefix);
                 // Only the last chosen rows take the focus's accent; the folders above them stay grey, as Finder's.
                 let row_state = ControlState {
-                    focused: state.focused && (target == current || among),
+                    focused: state.focused && (target == current && !inside || among),
                     ..state
                 };
                 let dimmed = (row_state != state).then(|| Paints::current(row_state));
@@ -826,7 +830,7 @@ impl Component for Browser {
                         .into_element()
                     }
                 };
-                row(
+                let band = row(
                     &style,
                     paints,
                     state,
@@ -839,95 +843,109 @@ impl Component for Browser {
                 )
                 .padding(Gaps::new(
                     0.0,
-                    style.column_padding_x,
+                    style.column_padding.1,
                     0.0,
-                    style.column_padding_x,
-                ))
-                .on_press({
-                    let target = target.clone();
-                    move |_| {
-                        let held = crate::platform::modifier_flags();
-                        let command = held.intersects(Modifiers::META | Modifiers::CONTROL);
-                        let (next, chosen) = pressed(
-                            &path.peek(),
-                            &rows.peek(),
-                            &target,
-                            (command, held.contains(Modifiers::SHIFT)),
-                        );
-                        rows.set_if_modified(chosen);
-                        path.set(next);
-                    }
-                })
-                .on_mouse_down({
-                    let (primary, target) = (primary.clone(), target.clone());
-                    let dragged = match among {
-                        true => together.clone(),
-                        false => vec![target.clone()],
-                    };
-                    let (hit, renames) = (name_hit.clone(), renames.clone());
-                    let sole = target == current && !several;
-                    move |event: Event<MouseEventData>| {
-                        let double = EventsCombos::<()>::pressed(event.global_location).is_double();
-                        if drags && event.button == Some(MouseButton::Left) && !double {
-                            drag_start.set(Some((event.global_location, dragged.clone())));
-                        }
-                        if event.button == Some(MouseButton::Left)
-                            && double
-                            && let Some(primary) = &primary
-                        {
-                            primary.call(target.clone());
-                        }
-                        // Finder renames the sole chosen node whose name is pressed again, after the
-                        // double-click pause; another press cancels it.
-                        let serial = rename_press(rename_clock);
-                        let plain = event.button == Some(MouseButton::Left)
-                            && crate::platform::modifier_flags().is_empty();
-                        let on_name = hit.replace(false);
-                        if let Some(rename) = renames
-                            .clone()
-                            .filter(|_| on_name && sole && !double && plain)
-                        {
-                            let (chosen, target) = (target.clone(), target.clone());
-                            rename_after_pause(
-                                (timers, rename_clock),
-                                serial,
-                                move || *path.peek() == chosen,
-                                move || rename.call(target.clone()),
+                    style.column_padding.0,
+                ));
+                rect()
+                    .width(Size::fill())
+                    .padding(Gaps::new(
+                        0.0,
+                        style.column_margin.1,
+                        0.0,
+                        style.column_margin.0,
+                    ))
+                    .child(band)
+                    .on_press({
+                        let target = target.clone();
+                        move |_| {
+                            let held = crate::platform::modifier_flags();
+                            let command = held.intersects(Modifiers::META | Modifiers::CONTROL);
+                            let (next, chosen) = pressed(
+                                &path.peek(),
+                                &rows.peek(),
+                                &target,
+                                (command, held.contains(Modifiers::SHIFT)),
                             );
+                            rows.set_if_modified(chosen);
+                            path.set(next);
                         }
-                    }
-                })
-                .on_secondary_down({
-                    let (menu, column) = (menu.clone(), prefix.clone());
-                    move |event: Event<PressEventData>| {
-                        event.stop_propagation();
-                        path.set(target.clone());
-                        if let PressEventData::Mouse(mouse) = event.data() {
-                            open_menu(&menu, (column.clone(), Some(index)), mouse.global_location);
-                        }
-                    }
-                })
-                .maybe(drops.is_some(), |row| {
-                    let areas = row_areas.clone();
-                    row.on_sized(move |event: Event<SizedEventData>| {
-                        areas.borrow_mut().insert(area_path.clone(), event.area);
                     })
-                })
-                .map(drops.clone(), |row, (accepts, _)| {
-                    let (column, dropped) = (prefix.clone(), dropped.clone());
-                    row.on_file_drop(move |event: Event<FileEventData>| {
-                        if still.holds() {
-                            return;
+                    .on_mouse_down({
+                        let (primary, target) = (primary.clone(), target.clone());
+                        let dragged = match among {
+                            true => together.clone(),
+                            false => vec![target.clone()],
+                        };
+                        let (hit, renames) = (name_hit.clone(), renames.clone());
+                        let sole = target == current && !several;
+                        move |event: Event<MouseEventData>| {
+                            let double =
+                                EventsCombos::<()>::pressed(event.global_location).is_double();
+                            if drags && event.button == Some(MouseButton::Left) && !double {
+                                drag_start.set(Some((event.global_location, dragged.clone())));
+                            }
+                            if event.button == Some(MouseButton::Left)
+                                && double
+                                && let Some(primary) = &primary
+                            {
+                                primary.call(target.clone());
+                            }
+                            // Finder renames the sole chosen node whose name is pressed again, after the
+                            // double-click pause; another press cancels it.
+                            let serial = rename_press(rename_clock);
+                            let plain = event.button == Some(MouseButton::Left)
+                                && crate::platform::modifier_flags().is_empty();
+                            let on_name = hit.replace(false);
+                            if let Some(rename) = renames
+                                .clone()
+                                .filter(|_| on_name && sole && !double && plain)
+                            {
+                                let (chosen, target) = (target.clone(), target.clone());
+                                rename_after_pause(
+                                    (timers, rename_clock),
+                                    serial,
+                                    move || *path.peek() == chosen,
+                                    move || rename.call(target.clone()),
+                                );
+                            }
                         }
-                        let mut dropped = dropped.borrow_mut();
-                        dropped.0 = Some(match accepts.call(row_path.clone()) {
-                            true => row_path.clone(),
-                            false => column.clone(),
-                        });
-                        gather(&mut dropped.1, &event.file_paths);
                     })
-                })
-                .into_element()
+                    .on_secondary_down({
+                        let (menu, column) = (menu.clone(), prefix.clone());
+                        move |event: Event<PressEventData>| {
+                            event.stop_propagation();
+                            path.set(target.clone());
+                            if let PressEventData::Mouse(mouse) = event.data() {
+                                open_menu(
+                                    &menu,
+                                    (column.clone(), Some(index)),
+                                    mouse.global_location,
+                                );
+                            }
+                        }
+                    })
+                    .maybe(drops.is_some(), |row| {
+                        let areas = row_areas.clone();
+                        row.on_sized(move |event: Event<SizedEventData>| {
+                            areas.borrow_mut().insert(area_path.clone(), event.area);
+                        })
+                    })
+                    .map(drops.clone(), |row, (accepts, _)| {
+                        let (column, dropped) = (prefix.clone(), dropped.clone());
+                        row.on_file_drop(move |event: Event<FileEventData>| {
+                            if still.holds() {
+                                return;
+                            }
+                            let mut dropped = dropped.borrow_mut();
+                            dropped.0 = Some(match accepts.call(row_path.clone()) {
+                                true => row_path.clone(),
+                                false => column.clone(),
+                            });
+                            gather(&mut dropped.1, &event.file_paths);
+                        })
+                    })
+                    .into_element()
             });
             let column = BrowserColumn {
                 prefix: prefix.clone(),
@@ -1134,6 +1152,19 @@ impl Component for Browser {
             })
             .on_key_down(move |event: Event<KeyboardEventData>| {
                 let current = path.peek().clone();
+                let (column, lead) = match current.split_last() {
+                    Some((&last, parent)) if !focus_inside(&nodes, &current, &rows.peek()) => {
+                        (parent.to_vec(), Some(last))
+                    }
+                    _ => (current.clone(), None),
+                };
+                let column_nodes = match &column[..] {
+                    [] => &nodes[..],
+                    parent => node_at(&nodes, parent).map_or(&[][..], |node| &node.children[..]),
+                };
+                let relative: Vec<usize> = lead.into_iter().collect();
+                let in_column =
+                    |step: Option<Vec<usize>>| step.map(|step| [&column[..], &step].concat());
                 let command = event
                     .modifiers
                     .intersects(Modifiers::META | Modifiers::CONTROL);
@@ -1148,7 +1179,7 @@ impl Component for Browser {
                     && !command
                     && let Some(rename) = key_renames
                         .as_ref()
-                        .filter(|_| !current.is_empty() && rows.peek().len() <= 1 && !key_editing)
+                        .filter(|_| lead.is_some() && rows.peek().len() <= 1 && !key_editing)
                 {
                     event.stop_propagation();
                     rename.call(current.clone());
@@ -1156,29 +1187,23 @@ impl Component for Browser {
                 }
                 let extended = match &event.key {
                     Key::Named(key @ (NamedKey::ArrowUp | NamedKey::ArrowDown))
-                        if shift && !command && !current.is_empty() =>
+                        if shift && !command && lead.is_some() =>
                     {
-                        let (parent, &lead) =
-                            (&current[..current.len() - 1], &current[current.len() - 1]);
+                        let lead = lead.unwrap_or_default();
                         let next = match key {
                             NamedKey::ArrowUp => lead.checked_sub(1),
-                            _ => Some(lead + 1).filter(|&next| next < siblings(parent)),
+                            _ => Some(lead + 1).filter(|&next| next < siblings(&column)),
                         };
                         next.map(|next| {
                             let mut chosen = rows.peek().clone();
                             chosen.extend([lead, next]);
-                            ([parent, &[next]].concat(), chosen)
+                            ([&column[..], &[next]].concat(), chosen)
                         })
                     }
                     Key::Character(letter) if command && letter.eq_ignore_ascii_case("a") => {
-                        let parent = &current[..current.len().saturating_sub(1)];
-                        let count = siblings(parent);
-                        let lead = current
-                            .last()
-                            .copied()
-                            .unwrap_or(0)
-                            .min(count.saturating_sub(1));
-                        (count > 0).then(|| ([parent, &[lead]].concat(), (0..count).collect()))
+                        let count = siblings(&column);
+                        let lead = lead.unwrap_or(0).min(count.saturating_sub(1));
+                        (count > 0).then(|| ([&column[..], &[lead]].concat(), (0..count).collect()))
                     }
                     _ => None,
                 };
@@ -1192,25 +1217,29 @@ impl Component for Browser {
                 }
                 let next = match &event.key {
                     Key::Named(NamedKey::ArrowDown) if command => {
-                        if let Some(primary) = key_primary.as_ref().filter(|_| !current.is_empty())
-                        {
+                        if let Some(primary) = key_primary.as_ref().filter(|_| lead.is_some()) {
                             primary.call(current.clone());
                         }
                         None
                     }
                     // ⌥↑ and ⌥↓ go to the first and last item of the column, as Finder's.
                     Key::Named(NamedKey::ArrowUp) if alt => {
-                        column_step(&nodes, &current, NamedKey::Home)
+                        in_column(column_step(column_nodes, &relative, NamedKey::Home))
                     }
                     Key::Named(NamedKey::ArrowDown) if alt => {
-                        column_step(&nodes, &current, NamedKey::End)
+                        in_column(column_step(column_nodes, &relative, NamedKey::End))
                     }
                     Key::Named(NamedKey::Tab) if !command => {
                         // Without prevent_default Freya also moves the focus on Tab.
                         event.prevent_default();
-                        tab_step(&nodes, &current, event.modifiers.contains(Modifiers::SHIFT))
+                        in_column(tab_step(column_nodes, &relative, shift))
                     }
-                    Key::Named(key) if !command => column_step(&nodes, &current, *key),
+                    Key::Named(NamedKey::ArrowLeft) if !command => {
+                        (!column.is_empty()).then(|| column.clone())
+                    }
+                    Key::Named(key) if !command => {
+                        in_column(column_step(column_nodes, &relative, *key))
+                    }
                     // Space springs the folder under a file drag at once.
                     Key::Character(typed) if typed == " " && hover_row.peek().is_some() => {
                         let target = hover_row.peek().clone();
@@ -1227,16 +1256,10 @@ impl Component for Browser {
                         let Some(buffer) = type_select_prefix(&mut state, letters) else {
                             return;
                         };
-                        let parent = &current[..current.len().saturating_sub(1)];
-                        let siblings = match parent {
-                            [] => Some(&nodes[..]),
-                            _ => node_at(&nodes, parent).map(|node| &node.children[..]),
-                        };
-                        let found = siblings.and_then(|siblings| {
-                            type_select(siblings.iter().map(|node| &*node.title), &buffer)
-                        });
+                        let found =
+                            type_select(column_nodes.iter().map(|node| &*node.title), &buffer);
                         typed.set(state);
-                        found.map(|index| [parent, &[index]].concat())
+                        in_column(found.map(|index| vec![index]))
                     }
                     _ => None,
                 };
@@ -1446,8 +1469,12 @@ pub(crate) fn pressed(
 
 pub fn column_step(nodes: &[TreeNode], path: &[usize], key: NamedKey) -> Option<Vec<usize>> {
     let Some((&last, parent)) = path.split_last() else {
-        return (!nodes.is_empty() && matches!(key, NamedKey::ArrowDown | NamedKey::ArrowRight))
-            .then(|| vec![0]);
+        let end = nodes.len().checked_sub(1)?;
+        return match key {
+            NamedKey::ArrowDown | NamedKey::ArrowRight | NamedKey::Home => Some(vec![0]),
+            NamedKey::End => Some(vec![end]),
+            _ => None,
+        };
     };
     let siblings = match parent {
         [] => nodes.len(),
@@ -1466,6 +1493,12 @@ pub fn column_step(nodes: &[TreeNode], path: &[usize], key: NamedKey) -> Option<
         NamedKey::End => Some([parent, &[siblings.saturating_sub(1)]].concat()),
         _ => None,
     }
+}
+
+/// Whether the keys act in the column of `path`'s last node rather than in the column that holds it: no row of
+/// that column is chosen and the node has one, as Finder's column view with nothing chosen in the open folder.
+fn focus_inside(nodes: &[TreeNode], path: &[usize], rows: &[usize]) -> bool {
+    rows.is_empty() && node_at(nodes, path).is_some_and(TreeNode::has_children)
 }
 
 /// The path Tab (or ⇧Tab, `back`) picks in the chosen item's column: the next (previous) item by title, whatever the
@@ -1569,6 +1602,20 @@ mod tests {
         assert_eq!(tab_step(&nodes, &[2], true), Some(vec![1]));
         assert_eq!(tab_step(&nodes, &[], false), Some(vec![1]));
         assert_eq!(tab_step(&nodes, &[1, 0], false), Some(vec![1, 0]));
+        assert_eq!(column_step(&nodes, &[], NamedKey::End), Some(vec![2]));
+        assert_eq!(column_step(&nodes, &[], NamedKey::ArrowUp), None);
+    }
+
+    #[test]
+    fn keys_act_in_a_folders_own_column_while_none_of_its_rows_is_chosen() {
+        let nodes = vec![
+            TreeNode::new("a").child(TreeNode::new("a1")),
+            TreeNode::new("b"),
+        ];
+        assert!(focus_inside(&nodes, &[0], &[]));
+        assert!(!focus_inside(&nodes, &[0], &[0]));
+        assert!(!focus_inside(&nodes, &[1], &[]));
+        assert!(!focus_inside(&nodes, &[], &[]));
     }
 
     #[test]

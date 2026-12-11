@@ -19,7 +19,8 @@ use crate::i18n::text;
 use crate::main_menu::{MenuHandle, use_menu_enabled, use_menu_label};
 use crate::patterns::about::AboutView;
 use crate::platform::{WindowControls, WindowOptions, WindowResizability, WindowStyle};
-use crate::titlebar::Titlebar;
+use crate::titlebar::{Titlebar, use_window_drag};
+use crate::traffic::TrafficLights;
 
 pub const MAIN_WINDOW: &str = "main";
 pub const SETTINGS_WINDOW: &str = "settings";
@@ -488,6 +489,11 @@ fn scene_root(scenes: &Scenes, index: usize, value: Option<Rc<dyn Any>>) -> Elem
 
 // A window with a hidden title bar or a plain frame draws its own bar, as SwiftUI's `.hiddenTitleBar`.
 fn window_root(options: &WindowOptions, content: AppComponent) -> Element {
+    let top = safe_area_top(options);
+    // With no bar the kit draws, AppKit keeps the lights and a drag area over the free strip; the kit does elsewhere.
+    let bare_lights = options.window_style == WindowStyle::HiddenTitleBar
+        && top > 0.0
+        && WindowControls::get().draws_traffic_lights();
     rect()
         .expanded()
         .background(crate::theme::color(
@@ -513,9 +519,30 @@ fn window_root(options: &WindowOptions, content: AppComponent) -> Element {
             rect()
                 .expanded()
                 .center()
-                .child(fitted(options, safe_area_top(options), content)),
+                .child(fitted(options, top, content)),
         )
+        .maybe_child(bare_lights.then_some(HiddenTitleBarLights))
         .into_element()
+}
+
+#[derive(PartialEq)]
+struct HiddenTitleBarLights;
+
+impl Component for HiddenTitleBarLights {
+    fn render(&self) -> impl IntoElement {
+        let controls = WindowControls::get();
+        let drag = use_window_drag(controls.fixed);
+        let (x, y, _) = ctappearance::traffic::button_rect(0);
+        rect()
+            .position(Position::new_absolute().top(0.0).left(0.0))
+            .width(Size::fill())
+            .height(Size::px(ctdesign::TITLEBAR.thickness as f32))
+            .padding(Gaps::new(y as f32, 0.0, 0.0, x as f32))
+            .on_mouse_down(drag)
+            .maybe_child(controls.traffic_lights_shown().then(|| {
+                TrafficLights::for_window(controls.status.read().activated, controls.fixed)
+            }))
+    }
 }
 
 fn safe_area_top(options: &WindowOptions) -> f32 {

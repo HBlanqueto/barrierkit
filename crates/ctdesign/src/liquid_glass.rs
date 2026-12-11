@@ -1,4 +1,5 @@
 use crate::{
+    GLASS_TOOLGROUP_REDUCED_DARK, GLASS_TOOLGROUP_REDUCED_RIM_DARK,
     GLASS_TOOLGROUP_RIM_ANGLE_POWER, GLASS_TOOLGROUP_RIM_DARK, GlassLens, GlassLook, GlassRim,
     GlassScale, GlassSet, LIQUID_GLASS_UNION, RIM_ANGLE_BIN, RIM_BINS, RIM_COARSE_STEP,
     RIM_FINE_BINS, RIM_FINE_STEP, RIM_REFERENCE, RIM_SHADOW_FROM, RIM_START,
@@ -92,6 +93,24 @@ impl GlassRim {
             angle_1,
             angle_2: [0.0; 12],
             distance_1,
+            distance_2: [0.0; RIM_BINS],
+        }
+    }
+
+    /// The rim of a toolbar capsule under Reduce Transparency, Dark: Finder's light inner line,
+    /// `GLASS_TOOLGROUP_REDUCED_RIM_DARK` over the fill, on the first point inside at every angle.
+    pub fn toolbar_group_reduced_dark() -> Self {
+        let line = (GLASS_TOOLGROUP_REDUCED_RIM_DARK.r - GLASS_TOOLGROUP_REDUCED_DARK.r) * 255.0;
+        Self {
+            angle_1: [1.0; 12],
+            angle_2: [0.0; 12],
+            distance_1: std::array::from_fn(|bin| {
+                if (-1.0..0.0).contains(&rim_center(bin)) {
+                    line
+                } else {
+                    0.0
+                }
+            }),
             distance_2: [0.0; RIM_BINS],
         }
     }
@@ -273,6 +292,16 @@ mod tests {
         assert!(rim.levels(-0.5, 0.0) < 0.1);
         assert_eq!(rim.levels(1.0, 90.0), 0.0);
         assert_eq!(rim.levels(-4.0, 90.0), 0.0);
+    }
+
+    #[test]
+    fn the_reduced_toolbar_rim_is_one_point_inside_at_every_angle() {
+        let rim = GlassRim::toolbar_group_reduced_dark();
+        let line = (GLASS_TOOLGROUP_REDUCED_RIM_DARK.r - GLASS_TOOLGROUP_REDUCED_DARK.r) * 255.0;
+        assert!((rim.levels(-0.5, 0.0) - line).abs() < 0.01);
+        assert!((rim.levels(-0.5, 90.0) - line).abs() < 0.01);
+        assert_eq!(rim.levels(-1.5, 90.0), 0.0);
+        assert_eq!(rim.levels(0.5, 90.0), 0.0);
     }
 
     #[test]

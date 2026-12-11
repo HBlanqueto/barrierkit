@@ -51,7 +51,8 @@ use super::clipboard::Clipboard;
 use super::popup::{PopupCommand, closing};
 use super::timer::{Wake, WakeQueue};
 use super::window::{
-    OpenUtility, WindowCommand, WindowControls, WindowOptions, WindowStyle, below_bar,
+    OpenUtility, PanelBehavior, WindowCommand, WindowControls, WindowOptions, WindowStyle,
+    below_bar,
 };
 use super::window_style::{Bar as TitlebarBar, Edge, ScrollEdgeEffectStyle};
 use super::{EditShortcut, RunError, Sent, calloop::ping::Ping};
@@ -235,6 +236,8 @@ struct Bar {
     // How far down the bar reaches, and the soft edge it leaves over the sidebar there, as SwiftUI's scroll pocket.
     depth: f64,
     pocket: Option<Pocket>,
+    // Finder's window color under the revealed full-screen bar over the detail, below the toolbar's glass.
+    band: Option<Retained<objc2_app_kit::NSBox>>,
 }
 
 // From macOS 26.1 the content view is the fixed document of a scroll view in a split item, so AppKit draws the scroll pockets
@@ -531,6 +534,7 @@ impl Window {
             row,
             depth: 0.0,
             pocket: None,
+            band: None,
         })
     }
 
@@ -628,6 +632,60 @@ impl Window {
         lens.setCornerRadius(width.min(height) / 2.0);
     }
 
+    // AppKit's full-screen bar is clear over the kit's window; revealed over the detail, Finder's is the window color.
+    fn place_band(&mut self, revealed: bool) {
+        let on_hover = self
+            .controls
+            .as_ref()
+            .is_some_and(|controls| controls.toolbar_on_hover);
+        let span = self
+            .controls
+            .as_ref()
+            .map(|controls| *controls.sidebar_span.peek());
+        let container = view::titlebar_container(&self.window);
+        let Some(bar) = self.bar.as_mut() else {
+            return;
+        };
+        let (Some(container), Some((left, width)), true, false) =
+            (container, span, revealed, on_hover)
+        else {
+            if let Some(band) = bar.band.take() {
+                band.removeFromSuperview();
+            }
+            return;
+        };
+        let band = bar.band.get_or_insert_with(|| {
+            let band = objc2_app_kit::NSBox::new(container.mtm());
+            band.setBoxType(objc2_app_kit::NSBoxType::Custom);
+            band.setTitlePosition(objc2_app_kit::NSTitlePosition::NoTitle);
+            band.setBorderWidth(0.0);
+            band.setFillColor(&NSColor::windowBackgroundColor());
+            band
+        });
+        // Just below the view that holds the kit's row, so over AppKit's own pocket in the bar and under the toolbar's glass.
+        // SAFETY: the views are alive; parents are only walked and compared, never kept past this call.
+        let row = std::iter::successors(
+            Some(Retained::into_super(bar.view.clone())),
+            |view| unsafe { view.superview() },
+        )
+        .find(|view| {
+            unsafe { view.superview() }.is_some_and(|parent| std::ptr::eq(&*parent, &*container))
+        });
+        container.addSubview_positioned_relativeTo(
+            band,
+            NSWindowOrderingMode::Below,
+            row.as_deref(),
+        );
+        // The window's own appearance, as the bar's vibrant one lightens the window color.
+        band.setAppearance(Some(&self.window.effectiveAppearance()));
+        let x = f64::from(left + width);
+        let size = container.bounds().size;
+        band.setFrame(NSRect::new(
+            NSPoint::new(x, 0.0),
+            NSSize::new((size.width - x).max(0.0), size.height),
+        ));
+    }
+
     fn place_pocket(&mut self) {
         let root = self.content_root();
         let (Some(bar), Some(container), Some(controls)) =
@@ -641,7 +699,10 @@ impl Window {
         } else {
             *controls.sidebar_span.peek()
         };
-        if width <= 0.0 || bar.depth <= 0.0 {
+        // Under Reduce Transparency Finder's band is solid over the sidebar too, which the kit draws.
+        let reduced = objc2_app_kit::NSWorkspace::sharedWorkspace()
+            .accessibilityDisplayShouldReduceTransparency();
+        if width <= 0.0 || bar.depth <= 0.0 || reduced {
             if let Some(pocket) = bar.pocket.take() {
                 pocket.remove();
             }
@@ -797,8 +858,15 @@ fn native(id: u64, command: Native) {
                 window.setToolbarStyle(style);
                 with_runtime(|runtime| runtime.show_system_bar(id));
             }
-            if window.toolbar().is_some() {
+            if let Some(toolbar) = window.toolbar() {
                 window.setToolbarStyle(style);
+                // Back from a titled or expanded bar, whose system title hid the toolbar, the lights return to the toolbar row.
+                if style != NSWindowToolbarStyle::Expanded
+                    && style != NSWindowToolbarStyle::Preference
+                {
+                    toolbar.setVisible(true);
+                    window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
+                }
             }
             // A `.preference` bar is a settings window's, where only close works, as in Finder's and SwiftUI's `Settings`.
             if style == NSWindowToolbarStyle::Preference {
@@ -1004,8 +1072,11 @@ impl Runtime {
         let tab_of = tab_of.and_then(|id| self.window_of(id));
         let sheet = parent.is_some() && options.modal;
         let utility = parent.is_some();
-        // A scene's own panel: AppKit's floating utility NSPanel, outside any parent.
-        let panel = options.panel.filter(|_| !utility);
+        // A scene's own panel: AppKit's floating utility NSPanel, outside any parent; a HUD is one, as only an NSPanel takes `.hudWindow`.
+        let panel = options
+            .panel
+            .or(options.hud.then_some(PanelBehavior::UTILITY))
+            .filter(|_| !utility);
         let id = self.next_window;
         self.next_window += 1;
         let window_style = if utility {
@@ -1019,6 +1090,9 @@ impl Runtime {
         }
         if panel.is_some() {
             style = (style | NSWindowStyleMask::UtilityWindow) - NSWindowStyleMask::Miniaturizable;
+        }
+        if panel.is_some() && options.hud {
+            style |= NSWindowStyleMask::HUDWindow;
         }
         let (width, height) = options.size;
         // SwiftUI's `defaultSize` is the window's frame: under AppKit's title bar the content is shorter by the bar.
@@ -1441,6 +1515,7 @@ impl Runtime {
             bar.depth = depth;
         }
         window.place_pocket();
+        window.place_band(revealed);
         if let Some(bar) = window.bar.as_mut().filter(|bar| bar.revealed != revealed) {
             bar.revealed = revealed;
             window.needs_redraw = true;
@@ -1449,6 +1524,11 @@ impl Runtime {
                 let mut down = controls.focus_bar;
                 down.set(revealed);
             }
+        }
+        // How far the revealed bar reaches, for the band the kit lays under it.
+        if let Some(controls) = &window.controls {
+            let mut reach = controls.system_bar_reach;
+            reach.set_if_modified(if revealed { depth as f32 } else { 0.0 });
         }
         window.place_bar();
         self.poll_all();

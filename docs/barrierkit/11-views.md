@@ -401,8 +401,17 @@ Rows of text, or of views, in columns with a header, like `NSTableView`.
 5. A secondary click on the header opens a menu with a checkbox per column to
    show or hide it. One column always stays.
 
+The header draws a separator after each column and none before the first; a
+later column's title starts 5 from its edge (`TABLE.header_padding_x` plus
+`TABLE.header_column_shift`). The sorted title is white in dark and black 70%
+in light, and the line under the header is two hairlines, the second fainter
+in dark, as Finder's list view (measured on macOS 27.2, 2026-12-10).
+
 Inside a [`safe_area_bar`](15-backdrops-and-media.md) the table keeps its header under the top bar and
 its last row above the bottom bar (`use_safe_area_insets`), as Finder's list view.
+There, over the window material, the header takes `TableStyle::header_background`,
+the bar's band (`TITLEBAR_SYSTEM_VEIL`), as Finder's header under its toolbar;
+under Reduce Transparency it stays clear.
 
 The table keeps column widths and hidden columns itself and does not report
 them. Rows are `TABLE.row_height` (24) high, striped, and only the visible
@@ -775,8 +784,10 @@ that reads a disk fills only those and marks the other folders `expandable`
 (`TreeNode::expandable`): Finder's column view reads a folder when its column
 opens. `.preview(|paths| view)` adds a last column with the view when the path
 ends on a node without children, or several rows are chosen, with every chosen
-path, as Finder's preview column and its summary of several items. Titles that
-do not fit are shortened in the middle, as in Finder's columns, and
+path, as Finder's preview column and its summary of several items. A row's
+selection band sits `OutlineViewStyle::column_margin` in from its column, 13
+from each divider strip by default, and titles that do not fit in it are
+shortened in the middle, as in Finder's columns, and
 `.editing(path, FieldEditor)` draws a field over the node's title.
 
 `.multiple_selection(State<Vec<usize>>)` is `NSBrowser.allowsMultipleSelection`:
@@ -811,7 +822,10 @@ column and between columns ([`column_step`](#tree-helpers)), ⌥↑/⌥↓ and H
 go to the column's first or last node, Tab/⇧Tab pick the next or previous node
 by title ([`tab_step`](#tree-helpers)), typed letters
 pick a node among its siblings, and `.prefers_default_focus(true)` takes the
-focus when the window opens with nothing focused.
+focus when the window opens with nothing focused. When the path ends on a node
+with children (or `expandable`) and no row of its column is chosen, these keys
+and ⌘A act in that node's own column and its row stays grey, as Finder's column
+view with nothing chosen in the open folder.
 
 ### Tree helpers
 

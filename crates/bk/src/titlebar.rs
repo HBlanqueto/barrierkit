@@ -290,9 +290,12 @@ impl Component for Titlebar {
         let unified = toolbar_style == WindowToolbarStyle::Unified;
         let expanded = toolbar_style == WindowToolbarStyle::Expanded;
         let preference = toolbar_style == WindowToolbarStyle::Preference;
+        // With no toolbar the bar is AppKit's titled one: 32 high, the title after the lights (research csd-window-designs, row A).
+        let titled =
+            self.toolbar_style.is_none() && toolbar_style == WindowToolbarStyle::UnifiedCompact;
         let bar = if panel {
             Bar::Utility
-        } else if close_only || expanded || preference {
+        } else if close_only || titled || expanded || preference {
             Bar::Titlebar
         } else if unified {
             Bar::Unified
@@ -426,21 +429,29 @@ impl Component for Titlebar {
             (*over.leading.read(), *over.trailing.read())
         });
         let window_width = Platform::get().current_window().root_size.read().width;
-        // Beside a sidebar, over detail content that does not scroll under it, AppKit's bar draws its veil and separator, as SwiftUI's; the inspector's own scrolling does not count.
-        let bar_over_still = sidebar
-            && !status.fullscreen
-            && !scroll_under(
-                style.sidebar_height,
-                control.map_or(0.0, |control| control.occupied()),
-                window_width - trailing,
-            );
+        // Beside a sidebar, over detail content that does not scroll under it, AppKit's bar draws its veil, as SwiftUI's; the inspector's own scrolling does not count.
+        let scrolled_under = scroll_under(
+            style.sidebar_height,
+            control.map_or(0.0, |control| control.occupied()),
+            window_width - trailing,
+            false,
+        );
+        let bar_over_still = sidebar && !status.fullscreen && !scrolled_under;
         if let Some(BarOverhang { mut band, .. }) = overhang {
             band.set_if_modified(bar_over_still);
         }
+        // Under Reduce Transparency the bar is solid and AppKit's pocket draws a line over content that scrolls under, as Finder's icon and column views, though not over a list's pinned header; the kit draws it on every platform, over Malaysia's solid strip too.
+        let pinned_header = overhang.is_some_and(|over| *over.pinned_header.read());
+        let pocket_line = sidebar
+            && !status.fullscreen
+            && scrolled_under
+            && !pinned_header
+            && crate::glass::transparency_reduced();
         let style = TitlebarStyle {
-            hairline: style.hairline.clone().or_else(|| {
-                (bar_over_still && crate::theme::window_material_here()).then(TitlebarStyle::line)
-            }),
+            hairline: style
+                .hairline
+                .clone()
+                .or_else(|| pocket_line.then(TitlebarStyle::line)),
             ..style
         };
         let state = ControlState {
@@ -462,8 +473,13 @@ impl Component for Titlebar {
             BarFill::Sidebar => style.sidebar_background.clone(),
             BarFill::Window => style.background.clone(),
         });
+        // Revealed in AppKit's full-screen bar, the row is clear over the platform's band, which lies under the toolbar's glass.
+        let background = match controls.as_ref().is_some_and(system_bar_revealed) {
+            true => paints.fill(&StateValue::new(ShapeStyle::Clear)),
+            false => background,
+        };
 
-        let title_ink = if expanded {
+        let title_ink = if expanded || titled {
             &style.row_title
         } else {
             &style.title
@@ -484,9 +500,16 @@ impl Component for Titlebar {
         } else {
             // A `.preference` bar is a settings window's, where only close works, as in Finder's and SwiftUI's `Settings`.
             Some(
-                TrafficLights::for_window(status.activated, fixed)
-                    .close_only(close_only || preference)
-                    .utility(panel)
+                rect()
+                    .map(controls.as_ref().filter(|_| overlaid), |el, controls| {
+                        el.opacity(*controls.focus_bar_progress.read())
+                            .child(crate::platform::backdrop::Declared::layer())
+                    })
+                    .child(
+                        TrafficLights::for_window(status.activated, fixed)
+                            .close_only(close_only || preference)
+                            .utility(panel),
+                    )
                     .into_element(),
             )
         };
@@ -570,14 +593,16 @@ impl Component for Titlebar {
                 .into_element(),
             None => title_label.into_element(),
         };
-        let title_label = if status.fullscreen && status.decoration == DecorationResponse::Hybrid {
-            rect()
-                .child(crate::platform::backdrop::Declared::layer())
-                .child(title_label)
-                .into_element()
-        } else {
-            title_label.into_element()
-        };
+        // Over the full-screen band the title and the lights ride on layers of their own, above the band's.
+        let title_label =
+            if status.fullscreen && (status.decoration == DecorationResponse::Hybrid || overlaid) {
+                rect()
+                    .child(crate::platform::backdrop::Declared::layer())
+                    .child(title_label)
+                    .into_element()
+            } else {
+                title_label.into_element()
+            };
         let title_label = match &self.title_icon {
             Some(icon) => {
                 let proxy = rect().child(icon.clone());
@@ -661,22 +686,26 @@ impl Component for Titlebar {
                 || controls
                     .as_ref()
                     .is_some_and(|controls| *controls.focus_bar.read()));
+        // A titled bar has no toolbar row for AppKit's bar to hold.
         let system_bar = |height: f32| {
             !close_only
+                && !titled
                 && !panel
                 && !overlaid
                 && !sidebar
                 && !status.fullscreen
                 && *style.background.resolve(state) == ShapeStyle::WindowBackground
                 && crate::glass::native_glass()
-                && !scroll_under(height, 0.0, window_width - trailing)
+                && !scroll_under(height, 0.0, window_width - trailing, false)
         };
-        // On AppKit's own bar, AppKit draws the expanded or preference title row, as SwiftUI's and Finder's.
-        let system_title = system_bar(if preference {
-            preference_height()
-        } else {
-            TITLEBAR_EXPANDED_TITLE_HEIGHT + style.height
-        });
+        // On AppKit's own bar, AppKit draws the expanded or preference title row, as SwiftUI's and Finder's; a compositor draws none.
+        let system_title = (expanded || preference)
+            && crate::platform::NATIVE_LIGHTS
+            && system_bar(if preference {
+                preference_height()
+            } else {
+                TITLEBAR_EXPANDED_TITLE_HEIGHT + style.height
+            });
         if let Some(controls) = &controls {
             controls.set_subtitle(
                 system_shown_subtitle
@@ -737,6 +766,7 @@ impl Component for Titlebar {
                 drag,
                 background,
                 close_only,
+                titled,
                 content_widths,
             )
         };
@@ -770,7 +800,7 @@ impl Component for Titlebar {
             }))
             .into_element();
         // Over content that does not scroll under it, AppKit draws its own title bar beneath the row, as under SwiftUI's toolbar.
-        let bar = if system_bar(height) && !expanded && !preference {
+        let bar = if system_bar(height) && !system_title {
             rect()
                 .width(Size::fill())
                 .child(crate::platform::backdrop::Declared::titlebar(height))
@@ -805,7 +835,8 @@ impl Component for Titlebar {
         };
         if let Some(controls) = &controls {
             let mut taken = controls.titlebar_height;
-            taken.set_if_modified(if overlaid || on_hover { 0.0 } else { height });
+            let slides_in = overlaid && controls.toolbar_on_hover;
+            taken.set_if_modified(if slides_in || on_hover { 0.0 } else { height });
         }
         // The tab bar lies under the bar row, the system's (macOS) or the kit's; the content keeps clear of it, as Finder's.
         let tabs = controls
@@ -831,29 +862,64 @@ impl Component for Titlebar {
     }
 }
 
+pub(crate) fn system_bar_revealed(controls: &WindowControls) -> bool {
+    *controls.system_bar_reach.read() > 0.0 && !controls.toolbar_on_hover
+}
+
+// AppKit's revealed full-screen bar clips the kit's row at its foot, so Finder's line lies in the window just below it, across the detail.
+pub(crate) fn system_bar_foot() -> Option<Element> {
+    let controls = try_consume_root_context::<WindowControls>()?;
+    if !system_bar_revealed(&controls) {
+        return None;
+    }
+    let reach = *controls.system_bar_reach.read();
+    let (left, width) = *controls.sidebar_span.read();
+    let (line, thickness) = TitlebarStyle::line();
+    Some(
+        rect()
+            .position(Position::new_global().top(reach).left(left + width))
+            .width(Size::window_percent(100.0))
+            .height(Size::px(thickness))
+            .layer(TITLEBAR_OVERLAY_LAYER)
+            .background(Paints::current(ControlState::default()).fill(&StateValue::new(line)))
+            .into_element(),
+    )
+}
+
 type ScrollKey = State<(f32, f32)>;
 
 #[derive(Clone, Copy)]
-pub(crate) struct ScrollFrames(pub(crate) State<Vec<(ScrollKey, torin::prelude::Area)>>);
+pub(crate) struct ScrollFrames(pub(crate) State<Vec<(ScrollKey, torin::prelude::Area, bool)>>);
 
 impl ScrollFrames {
-    pub(crate) fn report(mut self, key: ScrollKey, area: torin::prelude::Area) {
+    pub(crate) fn report(self, key: ScrollKey, area: torin::prelude::Area) {
+        self.update(key, |frame| frame.0 = area);
+    }
+
+    // Whether the view's content has moved up from its start, under a bar over its top.
+    pub(crate) fn report_scrolled(self, key: ScrollKey, scrolled: bool) {
+        self.update(key, |frame| frame.1 = scrolled);
+    }
+
+    fn update(mut self, key: ScrollKey, change: impl FnOnce(&mut (torin::prelude::Area, bool))) {
         let known = self
             .0
             .peek()
             .iter()
-            .find(|(other, _)| *other == key)
-            .map(|(_, area)| *area);
-        if known != Some(area) {
+            .find(|(other, ..)| *other == key)
+            .map(|(_, area, scrolled)| (*area, *scrolled));
+        let mut frame = known.unwrap_or_default();
+        change(&mut frame);
+        if known != Some(frame) {
             let mut frames = self.0.write();
-            frames.retain(|(other, _)| *other != key);
-            frames.push((key, area));
+            frames.retain(|(other, ..)| *other != key);
+            frames.push((key, frame.0, frame.1));
         }
     }
 
     pub(crate) fn forget(mut self, key: ScrollKey) {
         if let Some(mut frames) = self.0.try_write() {
-            frames.retain(|(other, _)| *other != key);
+            frames.retain(|(other, ..)| *other != key);
         }
     }
 }
@@ -905,10 +971,11 @@ mod bar_fill_tests {
 }
 
 // Whether a scroll view right of `left` reaches under the bar.
-fn scroll_under(bar_height: f32, left: f32, right: f32) -> bool {
+pub(crate) fn scroll_under(bar_height: f32, left: f32, right: f32, scrolled_only: bool) -> bool {
     try_consume_root_context::<ScrollFrames>().is_some_and(|frames| {
-        frames.0.read().iter().any(|(_, area)| {
-            area.min_x() >= left
+        frames.0.read().iter().any(|(_, area, scrolled)| {
+            (*scrolled || !scrolled_only)
+                && area.min_x() >= left
                 && area.min_x() < right
                 && area.min_y() <= bar_height + 1.0
                 && area.max_y() > bar_height
@@ -2518,9 +2585,10 @@ impl Titlebar {
         drag: impl Fn(Event<MouseEventData>) + Clone + 'static,
         background: Fill,
         close_only: bool,
+        titled: bool,
         mut content_widths: State<(f32, f32)>,
     ) -> (Element, f32) {
-        let height = if close_only {
+        let height = if close_only || titled {
             style.close_only_height
         } else {
             style.height
@@ -2533,13 +2601,17 @@ impl Titlebar {
         } else {
             style.padding_x
         };
-        // A compact bar starts its title where an item would start, as macOS 26 does; a utility panel keeps it centered.
-        let leading = !close_only;
+        let alignment = title_alignment(
+            slots.principal.is_some(),
+            style.title_alignment.clone(),
+            close_only,
+        );
+        let leading = alignment != Alignment::Center;
         let items_first = self.left.is_some() || slots.navigation.is_some();
-        let lights_gap = if leading || items_first {
-            TITLEBAR_TOOLBAR_START.compact
-        } else {
-            0.0
+        let lights_gap = match (leading || items_first, titled) {
+            (true, true) => TITLEBAR_EXPANDED_TITLE_GAP,
+            (true, false) => TITLEBAR_TOOLBAR_START.compact,
+            (false, _) => 0.0,
         };
         let (left_width, right_width) = *content_widths.read();
         let slot_width = match leading {
@@ -2602,11 +2674,7 @@ impl Titlebar {
                     0.0
                 },
             ))
-            .cross_align(if leading {
-                Alignment::Start
-            } else {
-                style.title_alignment.clone()
-            })
+            .cross_align(alignment)
             .main_align(Alignment::Center)
             .probe("titlebar-title")
             .on_mouse_down(drag)
@@ -2627,6 +2695,16 @@ impl Titlebar {
     }
 }
 
+// A `Principal` item is centered on the window; a title follows the theme, else its bar: centered on a close-only bar, after the lights on the others, as macOS 26 does.
+fn title_alignment(principal: bool, themed: Option<Alignment>, close_only: bool) -> Alignment {
+    match themed {
+        _ if principal => Alignment::Center,
+        Some(alignment) => alignment,
+        None if close_only => Alignment::Center,
+        None => Alignment::Start,
+    }
+}
+
 fn place_overlaid(
     bar: Element,
     height: f32,
@@ -2643,26 +2721,88 @@ fn place_overlaid(
             .into_element();
     };
     let opacity = *controls.focus_bar_progress.read();
+    let pinned = !controls.toolbar_on_hover;
     let global = Position::new_global().top(top).left(0.0);
+    // A compositor blurs what lies under the revealed band, as AppKit's, and draws the toolbar's glass over it.
+    let composed = crate::glass::composed_by_compositor();
+    let revealed = composed && opacity > 0.0;
     let bar = rect()
         .position(Position::new_absolute().top(top).left(0.0))
         .width(Size::fill())
         .layer(TITLEBAR_OVERLAY_LAYER)
-        .opacity(opacity)
+        .opacity(if pinned { 1.0 } else { opacity })
         .child(bar);
+    // As Finder's: the toolbar's line at the band's foot over the detail; over the sidebar the blurred rows, or under Reduce
+    // Transparency the sidebar's solid and line.
+    let (left, width) = *controls.sidebar_span.read();
+    let (line, thickness) = TitlebarStyle::line();
+    let paints = Paints::current(ControlState::default());
+    let fill = |color: ctdesign::Rgba| paints.fill(&StateValue::new(ShapeStyle::Color(color)));
+    let reduced = crate::glass::transparency_reduced() && width > 0.0;
+    let column = |x: f32, w: Size, h: f32, y: f32, ink: Fill| {
+        rect()
+            .position(Position::new_absolute().top(y).left(x))
+            .width(w)
+            .height(Size::px(h))
+            .opacity(opacity)
+            .background(ink)
+    };
     // The band spans the whole window, whatever column holds the titlebar.
     rect()
         .width(Size::fill())
-        .height(Size::px(0.0))
+        .height(Size::px(if pinned { height } else { 0.0 }))
         .child(
             rect()
                 .position(global)
                 .width(Size::window_percent(100.0))
-                .height(Size::px(height))
+                .height(Size::px(height + if revealed { thickness } else { 0.0 }))
                 .layer(TITLEBAR_OVERLAY_LAYER)
-                // A layer of its own: where chromes are surfaces, the content's would cover a band on the window's.
-                .child(crate::platform::backdrop::Declared::filled_layer())
-                .child(crate::glass::fullscreen_backdrop(height, opacity)),
+                // A layer of its own: where chromes are surfaces, the content's would cover a band on the window's. At rest the
+                // compositor's band would cover the sidebar's own top, which Finder's toolbar leaves.
+                .maybe_child(
+                    (!composed || revealed).then(crate::platform::backdrop::Declared::filled_layer),
+                )
+                .maybe_child(match composed {
+                    true => revealed.then(|| {
+                        crate::platform::backdrop::Declared::hard_edge(
+                            crate::modifiers::VerticalEdge::Top,
+                            height,
+                            0.0,
+                        )
+                    }),
+                    false => Some(crate::glass::fullscreen_backdrop(height, opacity)),
+                })
+                .maybe_child(revealed.then(|| {
+                    column(
+                        left + width,
+                        Size::window_percent(100.0),
+                        thickness,
+                        height,
+                        paints.fill(&StateValue::new(line.clone())),
+                    )
+                }))
+                .maybe_child((revealed && reduced).then(|| {
+                    column(
+                        left,
+                        Size::px(width),
+                        height,
+                        0.0,
+                        fill(crate::theme::resolved().sidebar.bg),
+                    )
+                }))
+                .maybe_child((revealed && reduced).then(|| {
+                    column(
+                        left,
+                        Size::px(width),
+                        thickness,
+                        height,
+                        fill(crate::styles::per_scheme([
+                            ctdesign::GLASS_SIDEBAR_REDUCED_LINE_LIGHT,
+                            ctdesign::GLASS_SIDEBAR_REDUCED_LINE_DARK,
+                            ctdesign::GLASS_SIDEBAR_REDUCED_LINE_DARK,
+                        ])),
+                    )
+                })),
         )
         .child(bar)
         .into_element()
@@ -3086,7 +3226,7 @@ mod title_drop_tests {
 
     #[test]
     fn files_dropped_on_the_title_reach_it_and_a_drop_elsewhere_does_not() {
-        // The plain bar's title stands after the traffic lights, 94 points in and 12.5 down.
+        // The plain bar's title stands after the traffic lights, 85 points in.
         assert_eq!(drop_at(110.0, 20.0), vec![PathBuf::from("/tmp/a.txt")]);
         assert!(drop_at(20.0, 100.0).is_empty());
     }
@@ -3199,8 +3339,75 @@ mod overlaid_bar_tests {
                 .downcast_ref::<Declared>()
                 .filter(|declared| matches!(declared.effect, Effect::Layer))
                 .map(|_| node.layout().area)
+                .filter(|area| area.width() > 0.0)
         });
         let band = band.expect("the band declares a layer");
         assert_eq!((band.width(), band.height()), (600.0, 52.0));
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod title_alignment_tests {
+    use freya_testing::TestingRunner;
+    use torin::prelude::Size2D;
+
+    use super::*;
+    use crate::platform::WindowOptions;
+
+    #[test]
+    fn a_principal_item_is_centered_and_a_title_follows_the_theme_else_its_bar() {
+        assert_eq!(
+            title_alignment(true, Some(Alignment::Start), false),
+            Alignment::Center
+        );
+        assert_eq!(
+            title_alignment(false, Some(Alignment::Center), false),
+            Alignment::Center
+        );
+        assert_eq!(title_alignment(false, None, true), Alignment::Center);
+        assert_eq!(title_alignment(false, None, false), Alignment::Start);
+    }
+
+    // The bar's height and the x of an 80 by 17 view in it, in a 600 wide window.
+    fn laid_out(bar: fn() -> Titlebar) -> (f32, f32) {
+        let (controls, timers) = WindowControls::detached(&WindowOptions::new("Fotos", "fotos"));
+        let height = controls.titlebar_height;
+        let (mut window, ()) = TestingRunner::new(
+            bar,
+            Size2D::new(600.0, 120.0),
+            move |runner| {
+                runner.provide_root_context(move || timers);
+                runner.provide_root_context(move || controls);
+            },
+            1.0,
+        );
+        for _ in 0..3 {
+            window.sync_and_update();
+        }
+        let x = window.find(|node, _| {
+            let area = node.layout().area;
+            (area.width() == 80.0 && area.height() == 17.0).then_some(area.min_x())
+        });
+        (*height.peek(), x.unwrap_or(-1.0))
+    }
+
+    fn marker() -> Rect {
+        rect().width(Size::px(80.0)).height(Size::px(17.0))
+    }
+
+    #[test]
+    fn a_compact_bar_centers_its_principal_item_on_the_window() {
+        let (height, x) = laid_out(|| {
+            Titlebar::new()
+                .toolbar_style(WindowToolbarStyle::UnifiedCompact)
+                .toolbar(ToolbarItem::new(ToolbarItemPlacement::Principal, marker()))
+        });
+        assert_eq!((height, x), (40.0, 260.0));
+    }
+
+    #[test]
+    fn a_bar_without_a_toolbar_is_appkits_titled_bar() {
+        let (height, _) = laid_out(|| Titlebar::new().title("Fotos"));
+        assert_eq!(height, ctdesign::TITLEBAR.thickness as f32);
     }
 }

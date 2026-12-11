@@ -1,9 +1,12 @@
 use ctdesign::{
     BODY, CAPTION, ControlSize, DURATION_LIST_ROW_MS, Font, HAIRLINE, Rgba, SPACE_1, TABLE,
+    TABLE_HEADER_LINE_DARK, TABLE_HEADER_LINE_DARK_TINT, TABLE_HEADER_LINE_LIGHT,
+    TABLE_HEADER_SORTED_DARK, TABLE_HEADER_SORTED_DARK_TINT, TABLE_HEADER_SORTED_LIGHT,
+    TITLEBAR_SYSTEM_VEIL,
 };
 
 use crate::style::Palette;
-use crate::styles::{Animation, ControlStyle, Role, ShapeStyle, StateValue};
+use crate::styles::{Animation, ControlStyle, Role, ShapeStyle, StateValue, per_scheme};
 
 /// `OutlineViewStyle` is one style for `OutlineView` and `Browser`, which draw
 /// the same rows; the rows of the font panel of `FontPicker` take it too.
@@ -23,15 +26,21 @@ pub struct TableStyle {
     pub header_spacing: f32,
     pub header_padding_x: f32,
     pub column_shift: f32,
+    /// Tengen: `TABLE.header_column_shift` (-3): a later column's title starts 5 from its edge, as Finder's list view.
+    pub header_column_shift: f32,
     /// Tengen: `Role(Label)`.
     pub header_label: StateValue<ShapeStyle>,
+    /// Tengen: under a bar, over the platform's window material or native glass,
+    /// `TITLEBAR_SYSTEM_VEIL`, the band of Finder's toolbar continued over its list header;
+    /// otherwise and under Reduce Transparency `Clear`.
+    pub header_background: StateValue<ShapeStyle>,
     pub row_inset: f32,
     pub row_radius: f32,
     pub body_inset: f32,
     /// Tengen: `Some((Role(SeparatorStrong), TABLE.header_separator))`, the 1 wide separator
-    /// after each header cell, with its height.
+    /// after each header cell, with its height; none before the first, as Finder's list view.
     pub header_separator: Option<(ShapeStyle, f32)>,
-    /// Tengen: `Role(Label)` for the sorted column, which also paints its arrow.
+    /// Tengen: `TABLE_HEADER_SORTED_*` for the sorted column: white in dark, black 70% in light, as Finder's list view.
     pub sorted_header_label: StateValue<ShapeStyle>,
     /// Tengen: `Clear` for even rows.
     pub row_background: StateValue<ShapeStyle>,
@@ -52,9 +61,9 @@ pub struct TableStyle {
     pub separator_margin: (f32, f32),
     /// Tengen: `None`; `bordered_list` draws `(Role(Separator), HAIRLINE)` inside the edge.
     pub border: Option<(ShapeStyle, f32)>,
-    /// Tengen: `Some((Role(Separator), TABLE.header_line))`, the line under the header, which
-    /// reaches 1 into the first row.
-    pub header_border: Option<(ShapeStyle, f32)>,
+    /// Tengen: `Some([Role(Separator), Color(TABLE_HEADER_LINE_*)])`, the two hairlines under the
+    /// header, the second 1 into the first row; Finder's second is fainter in dark.
+    pub header_border: Option<[ShapeStyle; 2]>,
     /// Tengen: `CAPTION` with the weight of `BODY`.
     pub header_font: Font,
     /// Tengen: `header_font` at `TABLE.sorted_weight`, for the sorted column.
@@ -105,11 +114,24 @@ impl ControlStyle for TableStyle {
             header_spacing: SPACE_1,
             header_padding_x: TABLE.header_padding_x,
             column_shift: TABLE.column_shift,
+            header_column_shift: TABLE.header_column_shift,
             row_inset: TABLE.row_inset,
             row_radius: TABLE.row_radius,
             body_inset: TABLE.body_inset,
             header_label: StateValue::new(ShapeStyle::Role(Role::Label)),
-            sorted_header_label: StateValue::new(ShapeStyle::Role(Role::Label)),
+            header_background: StateValue::new(
+                match crate::theme::window_material_here() || crate::glass::native_glass() {
+                    true if !crate::glass::transparency_reduced() => {
+                        ShapeStyle::Color(TITLEBAR_SYSTEM_VEIL)
+                    }
+                    _ => ShapeStyle::Clear,
+                },
+            ),
+            sorted_header_label: StateValue::new(ShapeStyle::Color(per_scheme([
+                TABLE_HEADER_SORTED_LIGHT,
+                TABLE_HEADER_SORTED_DARK,
+                TABLE_HEADER_SORTED_DARK_TINT,
+            ]))),
             row_background: StateValue::new(ShapeStyle::Clear),
             alternate_row_background: stripe(),
             selected_row_background: StateValue::new(ShapeStyle::Role(
@@ -127,7 +149,14 @@ impl ControlStyle for TableStyle {
             row_separator: None,
             separator_margin: (0.0, 0.0),
             border: None,
-            header_border: Some((ShapeStyle::Role(Role::Separator), TABLE.header_line)),
+            header_border: Some([
+                ShapeStyle::Role(Role::Separator),
+                ShapeStyle::Color(per_scheme([
+                    TABLE_HEADER_LINE_LIGHT,
+                    TABLE_HEADER_LINE_DARK,
+                    TABLE_HEADER_LINE_DARK_TINT,
+                ])),
+            ]),
             header_separator: Some((
                 ShapeStyle::Role(Role::SeparatorStrong),
                 TABLE.header_separator,

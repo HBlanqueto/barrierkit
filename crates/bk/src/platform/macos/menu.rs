@@ -20,9 +20,9 @@ use ctdesign::Rgba;
 use super::symbol::symbol_image;
 use super::with_runtime;
 use crate::app::{
-    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, HELP, MERGE_ALL_WINDOWS, MINIMIZE,
-    MOVE_TAB_TO_NEW_WINDOW, NEW_WINDOW, QUIT, SHOW_ALL_TABS, SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB,
-    TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR, ZOOM,
+    ABOUT, BRING_ALL_TO_FRONT, CLOSE_WINDOW, COPY, CUT, HELP, MERGE_ALL_WINDOWS, MINIMIZE,
+    MOVE_TAB_TO_NEW_WINDOW, NEW_WINDOW, PASTE, QUIT, REDO, SELECT_ALL, SHOW_ALL_TABS,
+    SHOW_NEXT_TAB, SHOW_PREVIOUS_TAB, TOGGLE_FULL_SCREEN, TOGGLE_TAB_BAR, UNDO, ZOOM,
 };
 use crate::main_menu::{Menu, MenuHandle, field_edit_key};
 use crate::menu::{CheckState, MenuIcon, MenuItem, normalize_separators, shortcut_keys};
@@ -251,12 +251,37 @@ define_class!(
     impl Target {
         #[unsafe(method(fire:))]
         fn fire(&self, item: &NSMenuItem) {
-            if let Some(id) = item
-                .representedObject()
-                .and_then(|object| object.downcast::<NSString>().ok())
-            {
-                fire(&id.to_string(), *self.ivars());
-            }
+            fire_item(item, *self.ivars());
+        }
+
+        #[unsafe(method(undo:))]
+        fn undo(&self, item: &NSMenuItem) {
+            fire_item(item, *self.ivars());
+        }
+
+        #[unsafe(method(redo:))]
+        fn redo(&self, item: &NSMenuItem) {
+            fire_item(item, *self.ivars());
+        }
+
+        #[unsafe(method(cut:))]
+        fn cut(&self, item: &NSMenuItem) {
+            fire_item(item, *self.ivars());
+        }
+
+        #[unsafe(method(copy:))]
+        fn copy(&self, item: &NSMenuItem) {
+            fire_item(item, *self.ivars());
+        }
+
+        #[unsafe(method(paste:))]
+        fn paste(&self, item: &NSMenuItem) {
+            fire_item(item, *self.ivars());
+        }
+
+        #[unsafe(method(selectAll:))]
+        fn select_all(&self, item: &NSMenuItem) {
+            fire_item(item, *self.ivars());
         }
 
         // A dot of a palette row: the button's identifier is the kit's id, and the click closes the menu, as an item's does.
@@ -279,14 +304,27 @@ define_class!(
         // The tag holds the kit's enabled state; a focused text field enables the Edit items it serves.
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
-            item.tag() != 0
-                || item
-                    .representedObject()
-                    .and_then(|object| object.downcast::<NSString>().ok())
-                    .is_some_and(|id| field_serves(&id.to_string(), *self.ivars()))
+            validates(item, *self.ivars())
         }
     }
 );
+
+pub(super) fn validates(item: &NSMenuItem, owner: Option<u64>) -> bool {
+    item.tag() != 0
+        || item
+            .representedObject()
+            .and_then(|object| object.downcast::<NSString>().ok())
+            .is_some_and(|id| field_serves(&id.to_string(), owner))
+}
+
+pub(super) fn fire_item(item: &NSMenuItem, owner: Option<u64>) {
+    if let Some(id) = item
+        .representedObject()
+        .and_then(|object| object.downcast::<NSString>().ok())
+    {
+        fire(&id.to_string(), owner);
+    }
+}
 
 impl Target {
     pub(super) fn new(mtm: MainThreadMarker, owner: Option<u64>) -> Retained<Self> {
@@ -446,10 +484,16 @@ fn configure(installed: &Installed, item: &NSMenuItem, entry: &Entry) {
     let represented = id.map(|id| text(id));
     // A submenu row takes the target too: autoenabling greys out a row with no action, and the tag holds the kit's state.
     let (action, target) = match id.is_some() || matches!(entry, Entry::Submenu { .. }) {
-        true => (Some(sel!(fire:)), Some(&*installed.target as &AnyObject)),
+        true => (
+            Some(id.and_then(|id| edit_action(id)).unwrap_or(sel!(fire:))),
+            Some(&*installed.target as &AnyObject),
+        ),
         false => (None, None),
     };
-    // SAFETY: `fire:` is `Target`'s action, `Target` lives in `Installed` as long as the menu, and the represented object is an NSString.
+    // AppKit fills the Edit menu only when its `copy:` goes to the first responder: https://bugzilla.mozilla.org/show_bug.cgi?id=1478347#c62
+    let to_responders = installed.target.ivars().is_none() && id.is_some_and(|id| id == COPY.id);
+    let target = target.filter(|_| !to_responders);
+    // SAFETY: `fire:` and the Edit actions are `Target`'s, the app delegate answers `copy:`, `Target` lives in `Installed` as long as the menu, and the represented object is an NSString.
     unsafe {
         item.setRepresentedObject(represented.as_deref().map(|id| -> &AnyObject { id }));
         item.setAction(action);
@@ -547,6 +591,18 @@ fn named(id: &str, app: &str) -> Option<String> {
     })
 }
 
+fn edit_action(id: &str) -> Option<objc2::runtime::Sel> {
+    Some(match id {
+        _ if id == UNDO.id => sel!(undo:),
+        _ if id == REDO.id => sel!(redo:),
+        _ if id == CUT.id => sel!(cut:),
+        _ if id == COPY.id => sel!(copy:),
+        _ if id == PASTE.id => sel!(paste:),
+        _ if id == SELECT_ALL.id => sel!(selectAll:),
+        _ => return None,
+    })
+}
+
 // AppKit serves these as a Swift app's: it validates them, adds its alternates and tiling items next to them, and retitles full screen.
 fn native(
     id: &str,
@@ -595,9 +651,22 @@ fn same_kind(item: &NSMenuItem, entry: &Entry) -> bool {
     }
 }
 
+const KIT_ITEM: &str = "bk-item";
+
+// AppKit appends Writing Tools, AutoFill, Dictation and Emoji & Symbols to the Edit menu, after the kit's items.
+fn kit_items(menu: &NSMenu, skip: usize) -> usize {
+    (skip..menu.numberOfItems() as usize)
+        .take_while(|&index| {
+            menu.itemAtIndex(index as isize)
+                .and_then(|item| item.identifier())
+                .is_some_and(|id| id.to_string() == KIT_ITEM)
+        })
+        .count()
+}
+
 // Items that keep their kind are updated in place, so a menu that is open does not lose its items.
 fn apply(installed: &Installed, menu: &NSMenu, skip: usize, entries: &[Entry]) {
-    let count = menu.numberOfItems() as usize;
+    let count = skip + kit_items(menu, skip);
     let item = |index: usize| menu.itemAtIndex((skip + index) as isize);
     let in_place = count == skip + entries.len()
         && entries
@@ -608,12 +677,13 @@ fn apply(installed: &Installed, menu: &NSMenu, skip: usize, entries: &[Entry]) {
         for _ in skip..count {
             menu.removeItemAtIndex(skip as isize);
         }
-        for entry in entries {
+        for (index, entry) in entries.iter().enumerate() {
             let item = match entry {
                 Entry::Separator => NSMenuItem::separatorItem(installed.mtm),
                 _ => NSMenuItem::new(installed.mtm),
             };
-            menu.addItem(&item);
+            item.setIdentifier(Some(&text(KIT_ITEM)));
+            menu.insertItem_atIndex(&item, (skip + index) as isize);
         }
     }
     for (index, entry) in entries.iter().enumerate() {
@@ -665,6 +735,11 @@ fn show_in(installed: &mut Installed, owner: u64) {
     };
     app.setWindowsMenu(menu_with(MINIMIZE.id).as_deref());
     app.setHelpMenu(menu_with(HELP.id).as_deref());
+    // AppKit fills the Edit menu at launch and when the menu bar is set; one made later needs the bar set again.
+    if menu_with(COPY.id).is_some_and(|edit| kit_items(&edit, 0) == edit.numberOfItems() as usize) {
+        app.setMainMenu(None);
+        app.setMainMenu(Some(&installed.main));
+    }
     installed.shown = Some(Shown { owner, revision });
 }
 
@@ -737,7 +812,9 @@ fn keep_only(menu: &NSMenu, id: &str) {
     for item in (0..menu.numberOfItems()).filter_map(|index| menu.itemAtIndex(index)) {
         if let Some(submenu) = item.submenu() {
             keep_only(&submenu, id);
-        } else if item.target().is_some() && represented(&item).as_deref() != Some(id) {
+        } else if (item.target().is_some() || item.action() == Some(sel!(copy:)))
+            && represented(&item).is_some_and(|own| own != id)
+        {
             item.setTag(0);
             item.setEnabled(false);
         }

@@ -58,10 +58,11 @@ in full screen and with the pointer at the top edge, and matches within 1 to
 | SwiftUI | Kit | Bar |
 |---|---|---|
 | `WindowGroup` (`.windowStyle(.titleBar)`) | `WindowStyle::TitleBar`, no `Titlebar` | AppKit's 32 px bar and lights |
-| `.windowStyle(.hiddenTitleBar)`, no toolbar | `HiddenTitleBar`, no `Titlebar` | None: the native lights over the content |
+| `.windowStyle(.hiddenTitleBar)`, no toolbar | `HiddenTitleBar`, no `Titlebar` | None: the lights over the content, AppKit's on macOS, the kit's on Linux |
+| `titlebarAppearsTransparent`, title shown, no toolbar | `HiddenTitleBar`, `Titlebar::new()` with no items, `.toolbar_background_visibility(Hidden)` | 32 px, transparent, the title after the lights |
 | `.toolbar { }` (`.windowToolbarStyle(.unified)`) | `HiddenTitleBar`, `Titlebar` with items or `.toolbar_style(Unified)` | 52 px, title at the start in `TOOLBAR_TITLE` |
 | `.unified(showsTitle: false)` | `Unified` and `.shows_title(false)` | 52 px; the items follow the lights |
-| `.windowToolbarStyle(.unifiedCompact)` | `.toolbar_style(UnifiedCompact)`, or a `Titlebar` with only a title | 40 px, title at the start |
+| `.windowToolbarStyle(.unifiedCompact)` | `.toolbar_style(UnifiedCompact)` | 40 px, title at the start |
 | `.unifiedCompact(showsTitle: false)` | `UnifiedCompact` and `.shows_title(false)` | 40 px; the items follow the lights |
 | `.windowToolbarStyle(.expanded)` | `.toolbar_style(Expanded)` | 68 px: a 28 px title row over a 40 px toolbar row |
 | `Settings { TabView { } }` (AppKit's `.preference`, `NSTabViewController` `.toolbar`) | `.toolbar_style(Preference)`, or a `TabView` of `TabViewStyle::toolbar()` ([11](11-views.md#style)) | 88 px: the title centered on a 32 px row over a 56 px row of `Principal` items; only close works |
@@ -116,10 +117,19 @@ Application::new("com.example.window_designs")
 
 Drop the `Titlebar` and the `.window_style(..)` line: `WindowStyle::TitleBar`
 is the default. On Linux `Application` draws the bar, unless the compositor
-does.
+does: the 32 px titled bar, as AppKit's ([Titlebar](#titlebar)).
 
 ```rust
 .options(|window| window.size((480, 300)))
+```
+
+A `Titlebar` with no items draws the same bar in a `HiddenTitleBar` window;
+with `.toolbar_background_visibility(Visibility::Hidden)` it is AppKit's
+`titlebarAppearsTransparent` with the title shown
+([`document_window.rs`](../../crates/bk/examples/document_window.rs)).
+
+```rust
+Titlebar::new().toolbar_background_visibility(Visibility::Hidden)
 ```
 
 #### Hidden title bar
@@ -129,7 +139,9 @@ does.
 `cargo run -p bk --example window_designs -- hidden-title-bar`
 
 Drop the `Titlebar` and keep `WindowStyle::HiddenTitleBar`. The lights over
-the content are macOS's own, so on Linux the window has none.
+the content are macOS's own; on Linux an `Application` draws the kit's at the
+same place, at (9, 9) in a 32 px strip that moves the window, until a
+`Titlebar` or a sidebar takes the top.
 
 #### Unified
 
@@ -234,7 +246,7 @@ and the title.
 | `.subtitle(text)` | none | SwiftUI's `navigationSubtitle`: in a unified bar the title turns `TOOLBAR_TITLE_SUBTITLED` (13 semibold) over the subtitle in `SUBHEADLINE`; in an expanded bar the title row reads title – subtitle, through `NSWindow.subtitle` where AppKit draws that row |
 | `.shows_title(bool)` | `true` | `false` drops the title and lays the trailing items after the lights, as SwiftUI's `.unified(showsTitle: false)` and `.unifiedCompact(showsTitle: false)` |
 | `.toolbar(content)` | none | Adds a `ToolbarItem` or a `ToolbarSpacer`; call it once per item ([Toolbar items](#toolbar-items)) |
-| `.toolbar_style(WindowToolbarStyle)` | `Unified` with a sidebar, a `.left` view or items, else `UnifiedCompact` | `Unified`, `UnifiedCompact` or `Expanded`, as SwiftUI's `windowToolbarStyle`, or AppKit's `Preference`; in a `HiddenTitleBar` window it also moves the native lights ([8](08-windows.md#window-style)) |
+| `.toolbar_style(WindowToolbarStyle)` | `Unified` with a sidebar, a `.left` view or items, else none: the titled bar | `Unified`, `UnifiedCompact` or `Expanded`, as SwiftUI's `windowToolbarStyle`, or AppKit's `Preference`; in a `HiddenTitleBar` window it also moves the native lights ([8](08-windows.md#window-style)) |
 | `.with_sidebar(bool)` | `false` | Aligns the bar with a sidebar: the title at the start of the detail, the lights in the sidebar |
 | `.left(view)` | empty; with a `SplitView` above, the `SidebarToggle` | Items before the navigation items |
 | `.title_menu(items, on_activate)` | none | The menu a secondary click on the title text opens, as Finder's folder path menu (`NSWindow`'s document path pop-up); elsewhere on the bar the toolbar's own menu opens |
@@ -251,10 +263,18 @@ Layout:
   the lights, in `TOOLBAR_TITLE`. The first item (the sidebar toggle, a `.left`
   view or a `Navigation` item) starts `TITLEBAR_TOOLBAR_START.unified` (16) after
   the lights, and the title follows it `SETTINGS.toolbar_gap` (13) later.
+- **Titled:** with no items and no `.toolbar_style(..)`, AppKit's titled bar:
+  `TITLEBAR.thickness` (32) high, the title `TITLEBAR_EXPANDED_TITLE_GAP` (15)
+  after the lights at x 85, in the `row_title` ink, as macOS 26 draws a window
+  with no toolbar
+  ([research, design A](../research/csd-window-designs.md#2-designs-against-states)).
+  On macOS the native lights sit at (9, 9).
 - **Compact:** 40 high, the title in `TITLEBAR.font` where an item would start,
   `TITLEBAR_TOOLBAR_START.compact` (22) after the lights, as macOS 26 does; the
-  first item lands at x 94, where SwiftUI puts it. Only a `.close_only(true)`
-  bar centers its title.
+  first item lands at x 94, where SwiftUI puts it. A `.close_only(true)` bar
+  centers its title, and every bar centers a `Principal` item on the window.
+  `TitlebarStyle::title_alignment` overrides the title's place on the titled,
+  compact and close-only bars.
 - **Expanded:** a `TITLEBAR_EXPANDED_TITLE_HEIGHT` (28) title row, its title
   `TITLEBAR_EXPANDED_TITLE_GAP` (15) after the lights in the dimmer
   `TitlebarStyle::row_title` ink, over a `TITLEBAR_CLIENT_HEIGHT` (40) toolbar
@@ -460,8 +480,12 @@ rows AppKit does not.
   draws only the toolbar row on AppKit's bar, so the bar is 68 px with
   AppKit's tint.
 - **Beside a sidebar.** The detail's bar is the window material under white at
-  `TITLEBAR_SYSTEM_VEIL`, with AppKit's separator unless a scroll view of the
-  detail reaches under it. In Light the veil adds nothing, as in SwiftUI.
+  `TITLEBAR_SYSTEM_VEIL` unless a scroll view of the detail reaches under it.
+  In Light the veil adds nothing, as in SwiftUI. Under Reduce Transparency the
+  bar takes no veil, and over a scroll view that reaches under it the kit draws
+  the line of AppKit's pocket, as Finder's icon and column views; its list and
+  gallery views show none. The kit draws the same line under Malaysia, over the
+  compositor's solid scroll edge.
 - **Inactive.** AppKit grays the lights and dims the tint; the title takes the
   inactive ink.
 
@@ -672,22 +696,26 @@ The state comes from [`WindowStatus`](08-windows.md#window-state).
   hide.
 - **Malaysia focus mode**
   ([Malaysia ADRs 0051 and 0054](https://github.com/HBlanqueto/malaysia/blob/main/docs/decisions.md)):
-  the bar leaves the layout and the content fills the window. When the pointer
-  nears the top, the compositor slides its bar down and the kit asks for
-  `set_overlay` through `limitless_focus_v1` version 2, so the window does not
-  move: `titlebar_overlaid()` is true and the `Titlebar` comes down over the
-  content, right below the compositor bar, on an opaque band of
-  `FullscreenBarStyle::tint`. The sidebar's traffic lights move down by the same
-  amount. Bar and band slide and fade with the spring of `FULLSCREEN_BAR.omega`
-  and `damping`, which Malaysia's menu bar shares: nine tenths down in about
-  100 ms, as measured on macOS.
+  the kit asks for `set_overlay` through `limitless_focus_v1` version 2, so the
+  window does not move and `titlebar_overlaid()` is true. As Finder's toolbar
+  ([research](../research/fullscreen-titlebars.md), rows 3 and 4), the bar stays
+  pinned at the top without lights. When the pointer nears the top, the
+  compositor slides its bar down and the `Titlebar` slides down by
+  `bar_height` with it, over the content, on an opaque band of
+  `FullscreenBarStyle::tint`; the sidebar's lights fade in at the same height
+  and its rows stay. Title and lights ride on layers of their own above the
+  band. With `WindowToolbarFullScreenVisibility::OnHover` (AppKit's
+  `.autoHideToolbar`) the bar leaves the layout instead, the content fills the
+  window and the bar comes down from above it. Bar and band move with the spring
+  of `FULLSCREEN_BAR.omega` and `damping`, which Malaysia's menu bar shares:
+  nine tenths down in about 100 ms, as measured on macOS.
 
 ## What the app does
 
 1. With `Titlebar`, `Sidebar` or `SettingsWindow`, nothing:
    every state above already works.
-2. On Malaysia, it leaves room for the bar in content that sits under the
-   overlaid title bar:
+2. On Malaysia with `OnHover`, it leaves room for the bar in content that sits
+   under the overlaid title bar:
 
    ```rust
    let top = try_consume_root_context::<WindowControls>()

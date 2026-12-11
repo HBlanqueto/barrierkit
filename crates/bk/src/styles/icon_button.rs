@@ -5,8 +5,8 @@ use ctdesign::{
 
 use crate::styles::button::rounded;
 use crate::styles::{
-    Animation, ControlStyle, Role, ShadowStyle, Shape, ShapeStyle, StateValue, pressed_palette,
-    show_borders,
+    Animation, ControlStyle, Role, ShadowStyle, Shape, ShapeStyle, StateValue, glass_ink,
+    pressed_palette, show_borders,
 };
 
 /// States: pressed, focused, disabled; hovered in a toolbar on native glass. `ToolbarOverflow` is an
@@ -29,9 +29,9 @@ pub struct IconButtonStyle {
     /// Tengen: `Clear`, pressed `Color(PressedPalette.bezel)`, disabled `Clear`. On native glass
     /// hovered and pressed take `TOOLBAR_ITEM_HIGHLIGHT`, its `alone_` hover alone in a `ToolGroup`.
     pub background: StateValue<ShapeStyle>,
-    /// Tengen: `Role(Label)`, disabled `Role(TertiaryLabel)`; in a toolbar of an inactive window
-    /// `Role(TertiaryLabel)`, hovered `Role(Label)`, as AppKit dims toolbar items and lights the one
-    /// under the pointer.
+    /// Tengen: `Role(Label)`, on native glass `GLASS_CONTROL`'s ink, disabled `Role(TertiaryLabel)`;
+    /// in a toolbar of an inactive window `Role(TertiaryLabel)`, hovered the active ink, as AppKit
+    /// dims toolbar items and lights the one under the pointer.
     pub icon: StateValue<ShapeStyle>,
     /// Tengen: `None`.
     pub border: Option<(ShapeStyle, f32)>,
@@ -106,13 +106,20 @@ impl ControlStyle for IconButtonStyle {
                     .pressed(ShapeStyle::Color(pressed_palette().bezel))
                     .disabled(ShapeStyle::Clear)
             },
-            icon: StateValue::new(ShapeStyle::Role(if dimmed {
-                Role::TertiaryLabel
-            } else {
-                Role::Label
-            }))
-            .hovered(ShapeStyle::Role(Role::Label))
-            .disabled(ShapeStyle::Role(Role::TertiaryLabel)),
+            icon: {
+                let label = if on_glass {
+                    ShapeStyle::Color(glass_ink())
+                } else {
+                    ShapeStyle::Role(Role::Label)
+                };
+                StateValue::new(if dimmed {
+                    ShapeStyle::Role(Role::TertiaryLabel)
+                } else {
+                    label.clone()
+                })
+                .hovered(label)
+                .disabled(ShapeStyle::Role(Role::TertiaryLabel))
+            },
             border: None,
             shadows: Vec::new(),
             opacity: 1.0,

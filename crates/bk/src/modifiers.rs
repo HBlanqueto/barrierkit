@@ -2,7 +2,7 @@ use ctdesign::{ControlSize, Rgba, TABLE};
 use freya_core::prelude::*;
 use std::borrow::Cow;
 use std::path::PathBuf;
-use torin::prelude::{Gaps, Position, Size};
+use torin::prelude::{Area, Gaps, Position, Size};
 
 use crate::app::Shortcut;
 use crate::document::OpenedUrl;
@@ -328,8 +328,8 @@ pub struct SafeAreaBar {
 
 impl Component for SafeAreaBar {
     fn render(&self) -> impl IntoElement {
-        let mut height = use_state(|| 0.0f32);
-        let measured = *height.read();
+        let mut frame = use_state(Area::default);
+        let measured = frame.read().height();
         // A bar over the detail's top is Finder's toolbar band: the split view starts the inspector's divider below it.
         let overhang = try_consume_context::<crate::views::split::BarOverhang>()
             .filter(|_| self.edge == VerticalEdge::Top);
@@ -365,15 +365,26 @@ impl Component for SafeAreaBar {
         let trailing = overhang
             .filter(|_| outer.top == 0.0)
             .map_or(0.0, |overhang| *overhang.trailing.read());
+        // The outermost top bar's edge shows only while content has scrolled under it, as Finder's toolbar over its icon view.
+        let content_under = self.edge == VerticalEdge::Bottom
+            || outer.top > 0.0
+            || overhang.is_some_and(|overhang| *overhang.pinned_header.read())
+            || {
+                let bar = *frame.read();
+                crate::titlebar::scroll_under(bar.max_y(), bar.min_x(), bar.max_x(), true)
+            };
         // The bar sizes itself from its content, so the edge takes the height it measured.
-        let backdrop = if crate::glass::composed_by_compositor() {
-            crate::platform::backdrop::Declared::hard_edge(self.edge, measured, trailing)
-        } else {
-            rect()
-                .width(Size::fill())
-                .margin(Gaps::new(0.0, -trailing, 0.0, 0.0))
-                .child(bar_fill(measured))
-                .into_element()
+        let backdrop = match crate::glass::composed_by_compositor() {
+            true => content_under.then(|| {
+                crate::platform::backdrop::Declared::hard_edge(self.edge, measured, trailing)
+            }),
+            false => Some(
+                rect()
+                    .width(Size::fill())
+                    .margin(Gaps::new(0.0, -trailing, 0.0, 0.0))
+                    .child(bar_fill(measured))
+                    .into_element(),
+            ),
         };
         rect()
             .width(Size::fill())
@@ -392,10 +403,8 @@ impl Component for SafeAreaBar {
                     })
                     // Freya gives an enter or a press to one node, the highest layer's first; the bar floats over the content, so it takes the pointer there.
                     .layer(crate::scroll::THUMB_LAYER)
-                    .on_sized(move |event: Event<SizedEventData>| {
-                        height.set_if_modified(event.area.height())
-                    })
-                    .child(backdrop)
+                    .on_sized(move |event: Event<SizedEventData>| frame.set_if_modified(event.area))
+                    .maybe_child(backdrop)
                     .child(self.bar.clone()),
             )
     }
@@ -414,13 +423,14 @@ mod tests {
     use std::any::Any;
 
     use freya_testing::{TestingRunner, prelude::*};
-    use torin::prelude::Size2D;
+    use torin::prelude::{CursorPoint, Size2D};
 
     use crate::platform::backdrop::{BackdropSupport, Declared};
     use crate::prelude::*;
 
     fn window() -> impl IntoElement {
         use_hook(|| provide_root_context(BackdropSupport(true)));
+        use_hook(|| provide_root_context(crate::titlebar::ScrollFrames(State::create(Vec::new()))));
         crate::theme::use_appearance(|config| config.reduce_transparency = false);
         let scrolled = rect()
             .expanded()
@@ -436,19 +446,38 @@ mod tests {
             .safe_area_bar(VerticalEdge::Bottom, Text::new("Path"))
     }
 
-    // The platform draws above an edge only the subtree of the edge's parent: a bar outside it blurs under the edge.
-    #[test]
-    fn each_bar_shares_the_parent_of_its_scroll_edge_so_it_draws_above_the_edge() {
-        let (mut window, _) = TestingRunner::new(window, Size2D::new(600.0, 400.0), |_| {}, 1.0);
-        window.sync_and_update();
-        let holders = window.find_many(|node, _| {
+    fn edge_holders(window: &mut TestingRunner) -> Vec<usize> {
+        window.find_many(|node, _| {
             let edge = node.children().iter().any(|child| {
                 (child.element().as_ref() as &dyn Any)
                     .downcast_ref::<Declared>()
                     .is_some()
             });
             edge.then(|| node.children().len())
+        })
+    }
+
+    // The platform draws above an edge only the subtree of the edge's parent: a bar outside it blurs under the edge.
+    #[test]
+    fn each_bar_shares_the_parent_of_its_scroll_edge_so_it_draws_above_the_edge() {
+        let (mut window, _) = TestingRunner::new(window, Size2D::new(600.0, 400.0), |_| {}, 1.0);
+        window.sync_and_update();
+        assert_eq!(
+            edge_holders(&mut window).len(),
+            1,
+            "the top edge waits for content under it"
+        );
+        window.send_event(PlatformEvent::Wheel {
+            name: WheelEventName::Wheel,
+            scroll: CursorPoint::from((0.0, -30.0)),
+            cursor: CursorPoint::from((300.0, 200.0)),
+            source: WheelSource::Line,
+            phase: TouchPhase::Moved,
         });
+        for _ in 0..4 {
+            window.sync_and_update();
+        }
+        let holders = edge_holders(&mut window);
         assert_eq!(holders.len(), 2, "one edge per bar: {holders:?}");
         assert!(holders.iter().all(|&children| children > 1), "{holders:?}");
     }

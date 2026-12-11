@@ -224,7 +224,7 @@ impl Component for Segment {
                     rect()
                         .position(
                             Position::new_absolute()
-                                .left(0.0)
+                                .left(-style.gap / 2.0)
                                 .top((height - style.divider_height) / 2.0),
                         )
                         .width(Size::px(HAIRLINE))

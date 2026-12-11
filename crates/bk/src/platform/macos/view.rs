@@ -764,11 +764,7 @@ fn window_of(note: &NSNotification) -> Option<Retained<NSWindow>> {
 // AppKit fills a full-screen bar with an opaque view whose blur sees only the bar's own window; SwiftUI's bar is clear over the content.
 // With a sidebar split view AppKit splits the fill in one view per column, and builds them only once the window is in full screen.
 fn titlebar_fills(window: &NSWindow) -> Vec<Retained<NSView>> {
-    let Some(button) = window.standardWindowButton(NSWindowButton::CloseButton) else {
-        return Vec::new();
-    };
-    // SAFETY: both views are alive; neither is kept.
-    let Some(container) = (unsafe { button.superview().and_then(|bar| bar.superview()) }) else {
+    let Some(container) = titlebar_container(window) else {
         return Vec::new();
     };
     container
@@ -776,6 +772,13 @@ fn titlebar_fills(window: &NSWindow) -> Vec<Retained<NSView>> {
         .into_iter()
         .filter(|view| view.class().name() == c"NSTitlebarBackgroundView")
         .collect()
+}
+
+// The view that holds the title bar's fills, the lights' row and the accessories.
+pub(super) fn titlebar_container(window: &NSWindow) -> Option<Retained<NSView>> {
+    let button = window.standardWindowButton(NSWindowButton::CloseButton)?;
+    // SAFETY: both views are alive; the container is kept only while the caller uses it.
+    unsafe { button.superview().and_then(|bar| bar.superview()) }
 }
 
 fn set_titlebar_fill_alpha(window: &NSWindow, alpha: f64) {

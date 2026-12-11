@@ -260,7 +260,7 @@ TitlebarStyle and FullscreenBarStyle:
 
 ```rust
 Titlebar::new().style(|s| TitlebarStyle {
-    title_alignment: Alignment::Start,
+    title_alignment: Some(Alignment::Center),
     hairline: Some(TitlebarStyle::line()),
     ..s
 })

@@ -34,7 +34,7 @@ impl ControlStyle for SidebarSectionStyle {
             padding_x: SIDEBAR.section_padding_x as f32,
             chevron_size: SIDEBAR.chevron as f32,
             title: StateValue::new(ShapeStyle::Color(title)),
-            chevron: StateValue::new(ShapeStyle::Color(palette.section_ink)),
+            chevron: StateValue::new(ShapeStyle::Color(palette.section_chevron)),
             font: Font {
                 size: SIDEBAR.section_size,
                 weight: SIDEBAR.section_weight,

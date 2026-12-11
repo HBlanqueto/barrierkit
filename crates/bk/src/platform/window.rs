@@ -253,6 +253,8 @@ pub struct WindowControls {
     pub(crate) edge_reveal: bool,
     pub(crate) kit_framed: bool,
     pub focus_bar_height: State<f32>,
+    // On macOS, how far AppKit's revealed full-screen bar reaches from the top; zero at rest.
+    pub(crate) system_bar_reach: State<f32>,
     pub(crate) titlebar_height: State<f32>,
     pub(crate) subtitle: State<String>,
     // The title set since the window opened, which the kit's Window menu lists.
@@ -311,6 +313,7 @@ impl WindowControls {
             edge_reveal: false,
             kit_framed: false,
             focus_bar_height: State::create_global(ctdesign::MENUBAR_HEIGHT as f32),
+            system_bar_reach: State::create_global(0.0),
             titlebar_height: State::create_global(0.0),
             subtitle: State::create_global(String::new()),
             shown_title: State::create_global(options.title.clone()),
@@ -393,17 +396,21 @@ impl WindowControls {
     }
 
     pub fn fullscreen_content_top(&self) -> f32 {
-        if self.titlebar_overlaid() {
+        if self.titlebar_overlaid() && self.toolbar_on_hover {
             *self.focus_bar_height.read() + ctdesign::FULLSCREEN_BAR.content_top
         } else {
             0.0
         }
     }
 
+    // Unless `OnHover`, the bar stays pinned at rest and slides down with the compositor's bar, as Finder's toolbar.
     pub fn titlebar_overlay_top(&self) -> Option<f32> {
         let progress = *self.focus_bar_progress.read();
-        let hidden_by = ctdesign::TITLEBAR_CLIENT_HEIGHT as f32 * (1.0 - progress);
-        (self.titlebar_overlaid() && progress > 0.0)
+        let hidden_by = match self.toolbar_on_hover {
+            true => ctdesign::TITLEBAR_CLIENT_HEIGHT as f32 * (1.0 - progress),
+            false => 0.0,
+        };
+        (self.titlebar_overlaid() && (progress > 0.0 || !self.toolbar_on_hover))
             .then(|| *self.focus_bar_height.read() * progress - hidden_by)
     }
 

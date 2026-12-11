@@ -48,8 +48,8 @@ pub struct TitlebarStyle {
     /// a `Backdrop`.
     pub background: StateValue<ShapeStyle>,
     /// Tengen: `Color` of the toolbar surface while the sidebar shows; over the platform's window
-    /// material, `TITLEBAR_SYSTEM_VEIL`, as AppKit's title bar lifts it; `Clear` over a
-    /// `Backdrop`.
+    /// material or native glass, `TITLEBAR_SYSTEM_VEIL`, as AppKit's title bar lifts it, and
+    /// `Clear` under Reduce Transparency, as Finder's; `Clear` over a `Backdrop`.
     pub sidebar_background: StateValue<ShapeStyle>,
     /// Tengen: `Clear`.
     pub close_only_background: StateValue<ShapeStyle>,
@@ -64,8 +64,9 @@ pub struct TitlebarStyle {
     /// view; over content that does not scroll, AppKit's own title bar draws it on macOS.
     /// `NSTitlebarSeparatorStyle.line` is `Some(TitlebarStyle::line())`.
     pub hairline: Option<(ShapeStyle, f32)>,
-    /// Tengen: `Center` between the two equal zones.
-    pub title_alignment: Alignment,
+    /// Tengen: `None`, the bar's own: centered between two equal zones on a close-only bar, after the lights on the
+    /// others. A `Principal` item is centered whatever it holds.
+    pub title_alignment: Option<Alignment>,
     /// Tengen: `Start`, next to the left zone.
     pub sidebar_title_alignment: Alignment,
     /// Tengen: `TITLEBAR.font`, `TOOLBAR_TITLE`.
@@ -129,17 +130,17 @@ impl ControlStyle for TitlebarStyle {
             background: StateValue::new(active),
             // The compositor's glass lies under the bar's ink, as AppKit's: an opaque fill would hide the toolbar's capsules.
             sidebar_background: StateValue::new(
-                if crate::theme::window_material_here() || crate::glass::native_glass() {
-                    surface(TITLEBAR_SYSTEM_VEIL)
-                } else {
-                    surface(resolved.surfaces.toolbar)
+                match crate::theme::window_material_here() || crate::glass::native_glass() {
+                    true if crate::glass::transparency_reduced() => ShapeStyle::Clear,
+                    true => surface(TITLEBAR_SYSTEM_VEIL),
+                    false => surface(resolved.surfaces.toolbar),
                 },
             ),
             close_only_background: StateValue::new(ShapeStyle::Clear),
             title,
             row_title,
             hairline: None,
-            title_alignment: Alignment::Center,
+            title_alignment: None,
             sidebar_title_alignment: Alignment::Start,
             title_font: TITLEBAR.font,
             sidebar_title_font: TOOLBAR_TITLE,

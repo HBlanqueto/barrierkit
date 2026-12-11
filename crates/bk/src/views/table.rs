@@ -572,6 +572,23 @@ impl Component for Table {
             }
         });
         let insets = crate::modifiers::use_safe_area_insets();
+        let pinned_header = try_consume_context::<crate::views::split::BarOverhang>()
+            .map(|overhang| overhang.pinned_header);
+        // Under Reduce Transparency the header is clear but still stands under the bar, as Finder's list keeps its toolbar line off.
+        let pins = insets.top > 0.0
+            && style.header_height > 0.0
+            && (*style.header_background.resolve(ControlState::default()) != ShapeStyle::Clear
+                || crate::glass::transparency_reduced());
+        use_side_effect_with_deps(&pins, move |&pins| {
+            if let Some(mut pinned) = pinned_header {
+                pinned.set_if_modified(pins);
+            }
+        });
+        use_drop(move || {
+            if let Some(mut pinned) = pinned_header {
+                pinned.set_if_modified(false);
+            }
+        });
         let focused = ControlState {
             focused: interaction.focused(),
             ..ControlState::default()
@@ -579,6 +596,7 @@ impl Component for Table {
         let paints = Paints::current(focused);
         let padding_x = style.padding_x;
         let header_padding_x = style.header_padding_x;
+        let header_column_shift = style.header_column_shift;
         let column_shift = style.column_shift;
         let sort = self.sort_order.and_then(|order| *order.read());
         let offset = self.offset;
@@ -740,7 +758,11 @@ impl Component for Table {
                 .on_sized(move |event: Event<SizedEventData>| {
                     let width = event.area.width()
                         + 2.0 * header_padding_x
-                        + if position > 0 { column_shift } else { 0.0 };
+                        + if position > 0 {
+                            header_column_shift
+                        } else {
+                            0.0
+                        };
                     if measured.peek()[index] != width {
                         measured.write()[index] = width;
                     }
@@ -793,6 +815,9 @@ impl Component for Table {
                 .width(Size::fill())
                 .height(Size::px(style.header_height))
                 .padding(Gaps::new(0.0, bars.reserved, 0.0, 0.0))
+                .maybe(insets.top > 0.0, |header| {
+                    header.background(paints.fill(&style.header_background))
+                })
                 .on_sized(move |event: Event<SizedEventData>| {
                     header_left.set_if_modified(event.area.min_x())
                 })
@@ -802,24 +827,34 @@ impl Component for Table {
                         .height(Size::px(style.header_height))
                         .padding(Gaps::new(0.0, inset, 0.0, inset))
                         .child(
-                            cells(header_padding_x, column_shift, header_cells)
+                            cells(header_padding_x, header_column_shift, header_cells)
                                 .height(Size::fill()),
                         ),
                 )
-                .maybe_child(style.header_border.as_ref().map(|(paint, width)| {
+                .maybe_child(style.header_border.as_ref().map(|lines| {
                     rect()
-                        .position(Position::new_absolute().left(0.0).bottom(1.0 - *width))
+                        .position(
+                            Position::new_absolute()
+                                .left(0.0)
+                                .bottom(1.0 - 2.0 * HAIRLINE),
+                        )
                         .width(Size::fill())
-                        .height(Size::px(*width))
-                        .background(paints.fill(&StateValue::new(paint.clone())))
+                        .children(lines.iter().map(|paint| {
+                            rect()
+                                .width(Size::fill())
+                                .height(Size::px(HAIRLINE))
+                                .background(paints.fill(&StateValue::new(paint.clone())))
+                                .into_element()
+                        }))
                 }))
                 .children(style.header_separator.as_ref().into_iter().flat_map(
                     |(paint, height)| {
-                        let edges = std::iter::once(inset)
-                            .chain(shown.iter().scan(inset, |edge, &column| {
+                        let edges = shown
+                            .iter()
+                            .scan(inset, |edge, &column| {
                                 *edge += measured.read()[column];
                                 Some(*edge)
-                            }))
+                            })
                             .collect::<Vec<_>>();
                         let top = (style.header_height - height) / 2.0;
                         let height = *height;

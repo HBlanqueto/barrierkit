@@ -15,7 +15,7 @@ use objc2_app_kit::{
 use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSRectEdge, NSSize,
 };
-use objc2_quartz_core::CAShapeLayer;
+use objc2_quartz_core::{CAShapeLayer, kCACornerCurveContinuous};
 
 use super::arrow;
 use super::place::{Rect, place};
@@ -111,6 +111,45 @@ fn shape_effect(
     if let Some(window) = effect.window() {
         window.invalidateShadow();
     }
+}
+
+fn srgb(color: ctdesign::Rgba) -> Retained<NSColor> {
+    NSColor::colorWithSRGBRed_green_blue_alpha(
+        color.r.into(),
+        color.g.into(),
+        color.b.into(),
+        color.a.into(),
+    )
+}
+
+// Finder's dark menu under Reduce Transparency has this rim, not the panel material's lighter one (reduce-transparency.md).
+fn outline_plain_menu(
+    mtm: MainThreadMarker,
+    effect: &NSVisualEffectView,
+    bounds: NSRect,
+    radius: f64,
+) {
+    if let Some(layer) = effect.layer() {
+        layer.setBorderWidth(1.0);
+        layer.setBorderColor(Some(
+            &srgb(ctdesign::GLASS_MENU_REDUCED_OUTLINE_DARK).CGColor(),
+        ));
+    }
+    let top = NSRect::new(
+        NSPoint::new(radius, bounds.size.height - 2.0),
+        NSSize::new((bounds.size.width - 2.0 * radius).max(0.0), 1.0),
+    );
+    let highlight = NSView::initWithFrame(NSView::alloc(mtm), top);
+    highlight.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewMinYMargin,
+    );
+    highlight.setWantsLayer(true);
+    if let Some(layer) = highlight.layer() {
+        layer.setBackgroundColor(Some(
+            &srgb(ctdesign::GLASS_MENU_REDUCED_HIGHLIGHT_DARK).CGColor(),
+        ));
+    }
+    effect.addSubview(&highlight);
 }
 
 struct Closing(Retained<NSWindow>, Option<Retained<NSPopover>>);
@@ -317,15 +356,12 @@ impl Runtime {
             panel.setHasShadow(true);
             panel.setLevel(NSPopUpMenuWindowLevel);
             let (material, corner) = match PopupSurface::of(&spec, popover) {
-                PopupSurface::Sheet => {
-                    (NSVisualEffectMaterial::Sheet, ctdesign::CORNER_SHEET.radius)
+                PopupSurface::Sheet => (NSVisualEffectMaterial::Sheet, ctdesign::CORNER_SHEET),
+                PopupSurface::Tooltip => {
+                    (NSVisualEffectMaterial::ToolTip, ctdesign::CORNER_TOOLTIP)
                 }
-                PopupSurface::Tooltip => (
-                    NSVisualEffectMaterial::ToolTip,
-                    ctdesign::CORNER_TOOLTIP.radius,
-                ),
                 PopupSurface::Popover | PopupSurface::Menu => {
-                    (NSVisualEffectMaterial::Menu, ctdesign::CORNER_MENU.radius)
+                    (NSVisualEffectMaterial::Menu, ctdesign::CORNER_MENU)
                 }
             };
             let effect = NSVisualEffectView::new(self.mtm);
@@ -335,10 +371,34 @@ impl Runtime {
             effect.setState(NSVisualEffectState::Active);
             effect.setWantsLayer(true);
             if let Some(layer) = effect.layer() {
-                layer.setCornerRadius(f64::from(corner));
+                layer.setCornerRadius(f64::from(corner.radius));
+                if corner.smoothing > 0.0 {
+                    // SAFETY: AppKit's own constant.
+                    layer.setCornerCurve(unsafe { kCACornerCurveContinuous });
+                }
                 layer.setMasksToBounds(true);
             }
+            let surface = PopupSurface::of(&spec, popover);
+            let dark_menu = surface == PopupSurface::Menu && self.resolved.peek().scheme.is_dark();
+            let plain_menu =
+                dark_menu && popover.is_none() && self.resolved.peek().reduce_transparency;
+            // A panel's dark menu material is darker than a real NSMenu's; AppKit's system veil lifts it to Finder's (37 to 45 over a dark window).
+            if dark_menu && !plain_menu {
+                let veil = NSView::initWithFrame(NSView::alloc(self.mtm), bounds);
+                veil.setAutoresizingMask(
+                    NSAutoresizingMaskOptions::ViewWidthSizable
+                        | NSAutoresizingMaskOptions::ViewHeightSizable,
+                );
+                veil.setWantsLayer(true);
+                if let Some(layer) = veil.layer() {
+                    layer.setBackgroundColor(Some(&srgb(ctdesign::TITLEBAR_SYSTEM_VEIL).CGColor()));
+                }
+                effect.addSubview(&veil);
+            }
             effect.addSubview(&view);
+            if plain_menu {
+                outline_plain_menu(self.mtm, &effect, bounds, f64::from(corner.radius));
+            }
             panel.setContentView(Some(&effect));
             let arrowed = popover.is_some().then(|| {
                 shape_effect(&effect, &view, spec.anchor_rect, placed);

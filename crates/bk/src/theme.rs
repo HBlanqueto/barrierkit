@@ -35,9 +35,14 @@ pub fn surface_background(resolved: &Resolved, kind: SurfaceKind) -> Rgba {
 }
 
 /// `palette` cleared for the system's glass, its ink following the glass under the popup; unchanged, solid, with
-/// Increase Contrast or where the system draws no popup surface (Linux outside Malaysia), which the kit then draws.
+/// Increase Contrast, under Reduce Transparency where the system draws no solid of its own (macOS, whose menu
+/// material in a panel is lighter than a real menu's) or where the system draws no popup surface (Linux outside
+/// Malaysia), which the kit then draws.
 pub fn over_glass(palette: MenuPalette) -> MenuPalette {
-    if !menus_keep_glass(resolved().contrast, crate::platform::PopupMaterials::get()) {
+    let resolved = resolved();
+    let solid = resolved.contrast
+        || (resolved.reduce_transparency && !crate::platform::COMPOSITOR_DRAWS_REDUCED);
+    if !menus_keep_glass(solid, crate::platform::PopupMaterials::get()) {
         return palette;
     }
     let ink = try_consume_root_context::<Popups>()
@@ -61,8 +66,8 @@ pub fn over_glass(palette: MenuPalette) -> MenuPalette {
     }
 }
 
-fn menus_keep_glass(contrast: bool, system_material: bool) -> bool {
-    system_material && !contrast
+fn menus_keep_glass(solid: bool, system_material: bool) -> bool {
+    system_material && !solid
 }
 
 // The platform's window material shows where the kit paints none, unless the theme tints the window.

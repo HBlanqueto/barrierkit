@@ -20,11 +20,13 @@ pub struct SegmentedControlStyle {
     /// Tengen: `SEGMENTED.segment_padding_x`.
     pub segment_padding_x: f32,
     /// Tengen: `SEGMENTED.segment_padding_x`, beside a `segment_image` symbol; on toolbar glass
-    /// `GLASS_CONTROL.image_padding_x`, so Finder's four view segments make its 162 pt capsule.
+    /// `GLASS_CONTROL.image_padding_x`, so Finder's four view segments make its 162 pt capsule with
+    /// the rim AppKit draws outside it.
     pub image_padding_x: f32,
     /// Tengen: `false`, each segment fits its title; a `Form` row sizes them all to the widest.
     pub equal_segments: bool,
-    /// Tengen: `SEGMENTED.divider_height`, a 1 wide line centered between two segments that are not chosen.
+    /// Tengen: `SEGMENTED.divider_height`, a 1 wide line centered between two segments that are not chosen; on
+    /// toolbar glass the `ExtraLarge` one.
     pub divider_height: f32,
     /// Tengen: `Role(SegmentDivider)`.
     pub divider: StateValue<ShapeStyle>,
@@ -111,13 +113,21 @@ impl ControlStyle for SegmentedControlStyle {
 }
 
 impl SegmentedControlStyle {
-    // SwiftUI's toolbar segmented control on its own glass capsule: veil thumbs, full-strength labels, no dividers.
+    // SwiftUI's toolbar segmented control on its own glass capsule: veil thumbs, full-strength labels, dividers as Finder's.
     fn on_glass(self) -> Self {
-        let selected = per_scheme([
-            GLASS_CONTROL.selected_light,
-            GLASS_CONTROL.selected_dark,
-            GLASS_CONTROL.selected_dark,
-        ]);
+        let selected = if crate::glass::transparency_reduced() {
+            per_scheme([
+                GLASS_CONTROL.selected_reduced_light,
+                GLASS_CONTROL.selected_reduced_dark,
+                GLASS_CONTROL.selected_reduced_dark,
+            ])
+        } else {
+            per_scheme([
+                GLASS_CONTROL.selected_light,
+                GLASS_CONTROL.selected_dark,
+                GLASS_CONTROL.selected_dark,
+            ])
+        };
         let ink = StateValue::new(ShapeStyle::Color(glass_ink()))
             .disabled(ShapeStyle::Role(Role::TertiaryLabel));
         Self {
@@ -126,7 +136,7 @@ impl SegmentedControlStyle {
             segment_height: GLASS_CONTROL.height - 2.0 * GLASS_CONTROL.inset,
             segment_padding_x: GLASS_CONTROL.segment_padding_x,
             image_padding_x: GLASS_CONTROL.image_padding_x,
-            divider: StateValue::new(ShapeStyle::Clear),
+            divider_height: SEGMENTED.size(ControlSize::ExtraLarge).divider_height,
             shape: Shape::Capsule,
             segment_shape: Shape::Capsule,
             background: StateValue::new(ShapeStyle::Clear),

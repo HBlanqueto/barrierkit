@@ -173,7 +173,7 @@ Utility windows and sheets are always `TitleBar`.
 | Variant | `NSWindow` | `WindowStatus::decoration` | Use |
 |---|---|---|---|
 | `TitleBar` | titled, native lights | `Server` | Apps that look like any Mac app |
-| `HiddenTitleBar` | titled with `fullSizeContentView`, transparent title bar, and, once a `Titlebar` is drawn, an empty `NSToolbar` whose style follows its `toolbar_style`, so the native lights sit where the kit draws its own: (18, 18) under `Unified`, (11, 12) under `UnifiedCompact`, (9, 9) under `Expanded` and `Preference`, (8, 8) with no `Titlebar`, as SwiftUI's `.hiddenTitleBar` | `Hybrid` | Any window with a `Titlebar`: the kit draws it and the sidebar beside the native lights, with AppKit's wallpaper tint |
+| `HiddenTitleBar` | titled with `fullSizeContentView`, transparent title bar, and, once a `Titlebar` is drawn, an empty `NSToolbar` whose style follows its `toolbar_style`, so the native lights sit where the kit draws its own: (18, 18) under `Unified`, (11, 12) under `UnifiedCompact`, (9, 9) under `Expanded`, `Preference` and the titled bar of a `Titlebar` with no items, (8, 8) with no `Titlebar`, as SwiftUI's `.hiddenTitleBar` | `Hybrid` | Any window with a `Titlebar`: the kit draws it and the sidebar beside the native lights, with AppKit's wallpaper tint |
 | `Plain` | borderless, shadow, corner `CORNER_WINDOW.fitted` | `Client` | A frame drawn as on Linux: the kit draws the `Titlebar` and `TrafficLights`, with no wallpaper tint and the limits below |
 | `Borderless` | style mask 0, clear, no shadow, `.fullScreenNone` | `Client` | SwiftUI's `.windowStyle(.plain)`: only the content shows, with no background, corners or lights; the window never becomes key or main, never resizes and never enters full screen |
 
@@ -398,7 +398,9 @@ yet.
 (`hudWindow`), which the HIG keeps for photo, video and slide apps
 ([Panels](https://developer.apple.com/design/human-interface-guidelines/panels)):
 
-1. On Linux the window clears with `HUD_BACKGROUND`, which is translucent, so
+1. On macOS it is an `NSPanel` with `.hudWindow` and `.utilityWindow`, which
+   only a panel takes, and the behavior of `PanelBehavior::UTILITY`. On Linux
+   the window clears with `HUD_BACKGROUND`, which is translucent, so
    it declares no opaque region and the compositor blurs what is behind it.
    Apple does not publish the material color; `#1e1e1e` at 85 % is an
    approximation.

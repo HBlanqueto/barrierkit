@@ -508,8 +508,9 @@ may still force one with `use_appearance`.
 - With no preference, or no portal, `color_scheme` holds.
 - The `shell` feature skips the portal: Malaysia's shell is the desktop, and its
   portal backend serves `color_scheme` from this file.
-- The system's Increase Contrast and Reduce Motion, and Reduce Transparency on
-  macOS, add to the file's keys ([18](18-platform.md#who-provides-what-on-each-platform)).
+- The system's Increase Contrast and Reduce Motion add to the file's keys on
+  macOS; Reduce Transparency there is the system's alone, since the file's
+  default is solid ([18](18-platform.md#who-provides-what-on-each-platform)).
 
 ### The appearance file
 
@@ -941,9 +942,9 @@ A color, size or duration never goes into `bk`. It goes into Tengen:
 | `FocusPair` | A color for the focused window and one for the unfocused. |
 | `PanelLine` | Inner line of a focused panel, menu or dialog: `sides`, `edges` (top and bottom) and the `glow` under the edges. |
 | `TrafficLooks` | The traffic lights of a scheme: `close`, `minimize`, `zoom`, `inactive` (`TrafficLook`: `base`, `fill`, `ring`, `glyph`), the `halo` (`TrafficHalo`: `color`, `blur`, `dy`) and the `backdrop` that a pressed light brightens against. `TRAFFIC_LIGHTS_*` and `TRAFFIC_LIGHTS_CONTRAST_*`. |
-| `ShellPalette` | Menu bar and Dock: `bar`, `full_screen_bar`, `dock`, `text`, `full_screen_text`, `tile`, `tile_active`, `tile_text_active`. Its `_OPAQUE` twin is what macOS 27.2.1 shows under Reduce Transparency: a solid menu bar (`#dadada` light, `#202020` dark), a near-black Dock in dark and a white veil at 53 % in light; dark tint borrows the dark values, not measured. Over a full screen window the menu bar is black with white text in light and dark alike. |
+| `ShellPalette` | Menu bar and Dock: `bar`, `full_screen_bar`, `dock`, `text`, `full_screen_text`, `tile`, `tile_active`, `tile_text_active`. Its `_OPAQUE` twin is what macOS 27.2.1 shows under Reduce Transparency: a solid menu bar (`#dadada` light, `#202020` dark), in dark a Dock the shell leaves clear, which the compositor fills with `DOCK_REDUCED_MIX_DARK`, and a white veil at 53 % in light; dark tint borrows the dark values, not measured. Over a full screen window the menu bar is black with white text in light and dark alike. |
 | `MenuPalette` | Colors and metrics of a menu: background, padding, item size, inks, inks over glass, hover, separator, check mark, header and search field. |
-| `SidebarPalette` | Sidebar inks: item, icon, selection, inactive selection, section, count, line. |
+| `SidebarPalette` | Sidebar inks: item, icon, selection, inactive selection, section, section chevron, count, line. |
 | `ToolgroupPalette` | Toolbar group: `separator`, `rim`. |
 | `ShadowLayer` | `blur`, `y_offset`, `opacity`, `color`. |
 | `MaterialThickness` | `opacity` and `blur` of one material thickness. |
@@ -1107,6 +1108,7 @@ joins two shapes: the CPU reference a shader is checked against.
 | `TOOLGROUP_BG_LIGHT`, `TOOLGROUP_BG_LIGHT_OPAQUE`, `TOOLGROUP_BG_DARK`, `TOOLGROUP_BG_DARK_OPAQUE`, `TOOLGROUP_BG_DARK_TINT`, `TOOLGROUP_BG_DARK_TINT_OPAQUE` | `Rgba` | Toolbar group background; with Reduce Transparency (`_OPAQUE`): `#ffffff` in light and `#333333` in dark, measured on macOS 27. |
 | `TOOLGROUP_PALETTE_LIGHT`, `TOOLGROUP_PALETTE_DARK`, `TOOLGROUP_PALETTE_DARK_TINT` | `ToolgroupPalette` | Toolbar group lines per theme. |
 | `RING_TRACK_*`, `BAR_TRACK_*`, `LEVEL_TRACK_*`, `LEVEL_BORDER_*`, `SEARCH_CLEAR_*`, `TOKEN_FILL_*`, `DISCLOSURE_TRIANGLE_*`, `DATE_FIELD_*`, `DATE_FIELD_BORDER_*`, `STEPPER_DIVIDER_*` | `Rgba` | One control's color per theme, read by its style; the last five have `_CONTRAST_*` twins. |
+| `TABLE_HEADER_SORTED_*`, `TABLE_HEADER_LINE_*` | `Rgba` | A `Table` header's sorted title and the second hairline of the line under it, per theme, as Finder's list view. |
 
 `MENU_*_OPAQUE` are their translucent twins painted over the theme's window
 background; `SHELL_*_OPAQUE`, `SIDEBAR_*_OPAQUE` and `TOOLGROUP_BG_*_OPAQUE`
@@ -1240,10 +1242,10 @@ are the colors measured with Reduce Transparency. `resolve` picks them for
 | `GROUP_BOX` | `GroupBoxMetrics` | `styles` (`GroupBoxStyle`) |
 | `COLOR_PICKER` | `ColorPickerMetrics` | `color_picker`, `styles` (`ColorPickerStyle`) |
 | `CIRCULAR_SLIDER` | `CircularSliderMetrics` | `styles` (`CircularSliderStyle`) |
-| `DISCLOSURE` | `DisclosureMetrics` | `font_panel`, `styles` (`DisclosureGroupStyle`, `OutlineViewStyle`, `RuleEditorStyle`) |
+| `DISCLOSURE` | `DisclosureMetrics` | `font_panel`, `styles` (`DisclosureGroupStyle`, `OutlineViewStyle`, `RuleEditorStyle`); `column_padding`, `column_chevron`, `column_icon` and `column_label_gap` are Finder's column view, for an app's `Browser` style |
 | `TAB_VIEW` | `TabViewMetrics` | `views::tabs`, `styles` (`TabViewStyle`); the arrays hold light, dark, then both with Increase Contrast |
 | `TOOLBAR_TABS` | `ToolbarTabsMetrics` | `styles` (`TabViewStyle`) |
-| `SCROLL_BAR` | `ScrollBarMetrics` | Scroll views, tables and outlines, `styles` (`ScrollViewStyle`); `opacity` and `track_opacity` hold light, dark, then both with Increase Contrast |
+| `SCROLL_BAR` | `ScrollBarMetrics` | Scroll views, tables and outlines, `styles` (`ScrollViewStyle`); `opacity` and `track_opacity` hold light, dark, then both with Increase Contrast; `sidebar_opacity` and `sidebar_track_opacity` are the sidebar's fainter ones |
 | `SETTINGS` | `SettingsMetrics` | `app`, `patterns::settings`, `platform`, `titlebar`, `styles` |
 | `FONT_PANEL` | `FontPanelMetrics` | `font_panel` |
 | `CHART` | `ChartMetrics` | `charts`, `styles` (`ChartStyle`); `hover_opacity` is the highlight of the hovered row of horizontal bars |
@@ -1268,6 +1270,7 @@ shell's own tokens are not part of the kit.
 | `DOCK_LABEL_RADIUS` | The corner of the name label over a Dock icon |
 | `DOCK_LABEL_ARROW_WIDTH`, `DOCK_LABEL_ARROW_HEIGHT`, `DOCK_LABEL_ARROW_TIP_RADIUS`, `DOCK_LABEL_ARROW_FILLET` | The arrow of that label, a popover with the `Label` shape |
 | `DOCK_MENU_ARROW_TIP_RADIUS`, `DOCK_MENU_ARROW_FILLET` | The arrow of an icon's menu: tip and fillet of the `Menu` shape |
+| `DOCK_REDUCED_MIX_DARK` | The dark Dock under Reduce Transparency, drawn by the compositor over its blurred backdrop: per channel `out = [0] c + [1] (R + G + B) + [2]`, fitted on macOS 27.2.1 (`#0a`, `#05`, `#02` over black, gray and white) |
 
 ## Helpers
 

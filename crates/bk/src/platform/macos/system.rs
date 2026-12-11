@@ -39,10 +39,9 @@ pub(crate) fn appearance() -> AppearanceConfig {
     let workspace = NSWorkspace::sharedWorkspace();
     let legacy_scrollers = objc2::MainThreadMarker::new()
         .is_some_and(|mtm| NSScroller::preferredScrollerStyle(mtm) == NSScrollerStyle::Legacy);
-    // The system's accessibility settings add to the file's: either asks for the plainer look.
+    // Reduce Transparency is the system's alone, as the file defaults to solid; the others add to the file's.
     AppearanceConfig {
-        reduce_transparency: config.reduce_transparency
-            || workspace.accessibilityDisplayShouldReduceTransparency(),
+        reduce_transparency: workspace.accessibilityDisplayShouldReduceTransparency(),
         contrast: config.contrast || workspace.accessibilityDisplayShouldIncreaseContrast(),
         reduced_motion: config.reduced_motion || workspace.accessibilityDisplayShouldReduceMotion(),
         scroll_bars: match config.scroll_bars {
