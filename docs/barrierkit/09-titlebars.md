@@ -439,13 +439,15 @@ Customize Toolbar… in that menu, or `titlebar::run_customization_palette()`
 (AppKit's `runCustomizationPalette(_:)`, for the app's View ▸ Customize
 Toolbar…), opens Finder's palette under the bar: each item with a
 `ToolbarItem::id(_)` (AppKit's `itemIdentifier`) is a cell with its label,
-its picture at `TOOLBAR_PALETTE_IN_BAR_OPACITY` and its label in the disabled
-ink while it is in the bar, then Space and Flexible Space. The cells follow
+its picture at `TOOLBAR_PALETTE_IN_BAR_OPACITY` and its label at
+`TOOLBAR_PALETTE_IN_BAR_LABEL_OPACITY` while it is in the bar, then Space and
+Flexible Space. The cells follow
 `Titlebar::toolbar_allowed_items(ids)` (AppKit's
 `toolbarAllowedItemIdentifiers`) when the app gives it, the spaces named
 `ToolbarSpacer::SPACE` and `FLEXIBLE_SPACE`, since Finder's palette order is
 not its bar's. Below them the default set is drawn as a bar, spaces as boxes
-with their label; then Show with the display mode, and OK.
+with their label; then Show with the display mode, and OK,
+`TOOLBAR_PALETTE_DONE_WIDTH` wide.
 
 Each picture is the item's enabled view without glass: a button, group or
 segmented control sits on Finder's near-black cell (`TOOLBAR_PALETTE_CELL_DARK`,
@@ -455,10 +457,12 @@ field with its placeholder, and a label wraps to two lines under the cell's
 `TOOLBAR_PALETTE_CELL_WIDTH`, as Finder's «Obtener información». The cells
 fill rows as Finder's: at least `TOOLBAR_PALETTE_CELL_GAP` apart,
 `TOOLBAR_PALETTE_ITEMS_INSET` in from the edges, every row but the last spread
-to the width. The palette is Finder's width, `TOOLBAR_PALETTE_SHEET_WIDTH`
+to the width; an app without one of Finder's items (Burn) breaks its rows
+elsewhere, as Finder's would. The palette is Finder's width, `TOOLBAR_PALETTE_SHEET_WIDTH`
 (1069), and as tall as its rows need (Finder's three rows make 500), centred
 under the bar and past a narrower window's edges, on the popover material, which
-blurs the window under it as Finder's sheet does.
+blurs the window under it as Finder's sheet does, with `TOOLBAR_PALETTE_VEIL_DARK`
+over it in Dark, since Finder's sheet reads lighter (47 over a window of 33).
 
 | Drag | Effect |
 |---|---|

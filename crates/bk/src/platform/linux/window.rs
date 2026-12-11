@@ -575,6 +575,7 @@ impl Runtime {
                         self.create_window(app, options, Some(id));
                     }
                     WindowCommand::Fit(size) => self.fit_window(id, size),
+                    WindowCommand::ContentSize(size) => self.size_window(id, size),
                     WindowCommand::Grow(height) => self.grow_window(id, height),
                     WindowCommand::MinWidth(width) => self.require_min_width(id, width),
                     WindowCommand::BackgroundAlpha(alpha) => {
@@ -654,6 +655,7 @@ impl Runtime {
                             | WindowCommand::MoveTabToNewWindow
                             | WindowCommand::MergeAllWindows
                             | WindowCommand::Fit(_)
+                            | WindowCommand::ContentSize(_)
                             | WindowCommand::Grow(_)
                             | WindowCommand::Movable(_)
                             | WindowCommand::MinWidth(_)
@@ -812,10 +814,15 @@ impl Runtime {
                 }
             }
         }
-        if self.surfaces[index].logical_size == size {
-            return;
-        }
         self.apply_size(index, size);
+    }
+
+    fn size_window(&mut self, surface_id: &ObjectId, size: (u32, u32)) {
+        if let Some(index) = self.surface_index_by_id(surface_id)
+            && !self.surfaces[index].sized_by_compositor
+        {
+            self.apply_size(index, size);
+        }
     }
 
     // A floating window sizes itself on Wayland: a bar added at its foot grows it, its top edge staying put.
@@ -832,6 +839,9 @@ impl Runtime {
     }
 
     fn apply_size(&mut self, index: usize, size: (u32, u32)) {
+        if self.surfaces[index].logical_size == size {
+            return;
+        }
         let scale = self.surfaces[index].scale;
         self.surfaces[index].configure(size, scale);
         if self.surfaces[index].draw_count > 0 && !self.surfaces[index].frame_pending {

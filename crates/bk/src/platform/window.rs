@@ -508,6 +508,12 @@ impl WindowControls {
         self.send(WindowCommand::Fit(size));
     }
 
+    /// AppKit's `setContentSize(_:)`, top edge kept: sizes the window without fixing it, so the user can still resize
+    /// it; ignored in full screen, and on Linux while maximized or tiled.
+    pub fn set_content_size(&self, size: (u32, u32)) {
+        self.send(WindowCommand::ContentSize(size));
+    }
+
     /// AppKit's `setFrame(_:display:animate:)` for a bar the window adds at its foot, as Finder's status bar: the
     /// window grows by `height` points (shrinks when negative) with its top edge fixed, on Finder's measured curve.
     pub fn grow_height(&self, height: f32) {
@@ -620,6 +626,7 @@ pub(crate) enum WindowCommand {
     MoveTabToNewWindow,
     MergeAllWindows,
     Fit((u32, u32)),
+    ContentSize((u32, u32)),
     Grow(i32),
     MinWidth(u32),
     ImeCursor((i32, i32, i32, i32)),

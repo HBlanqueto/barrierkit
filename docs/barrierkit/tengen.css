@@ -322,8 +322,11 @@
   --bk-toolbar-palette-space: 32;
   --bk-toolbar-palette-flexible-space-width: 40;
   --bk-toolbar-palette-in-bar-opacity: 0.6;
+  --bk-toolbar-palette-in-bar-label-opacity: 0.5;
   --bk-toolbar-palette-cell-dark: #1c1c1c;
+  --bk-toolbar-palette-veil-dark: #ffffff0d;
   --bk-toolbar-palette-search-width: 120;
+  --bk-toolbar-palette-done-width: 72;
   --bk-toolbar-display-icon-and-label-height: 66;
   --bk-toolbar-display-label-size: 11;
   --bk-toolbar-display-label-gap: 2;

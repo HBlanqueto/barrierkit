@@ -115,6 +115,7 @@ in.
 | `toggle_maximize()` | Maximizes or restores it |
 | `toggle_fullscreen()` | Enters or leaves full screen |
 | `grow_height(points)` | Grows the window by that height (shrinks it when negative) with its top edge fixed, on Finder's status bar curve (`GLASS_STATUS_BAR_RESIZE_MS`, `_CURVE`): a bar added at the window's foot. On Linux a maximized, full-screen or tiled window keeps its size |
+| `set_content_size((width, height))` | Sizes the window, its top edge fixed, without fixing its size: the user can still resize it. A view that wants the window at its size and also follows a resize (Quick Look's panel) calls it when that size changes and fills the window, where `ContentSize` would fix the window. Ignored in full screen; on Linux also while maximized or tiled |
 | `move_window()` | Starts a compositor move (`xdg_toplevel.move`) with the last pointer press; on macOS it moves only a `Plain` window ([Window style](#window-style)) |
 | `resize(WindowEdge)` | Starts a compositor resize from that edge with the last pointer press; macOS ignores it |
 | `set_title(title)` | Changes the title the compositor and the menu bar show |

@@ -815,7 +815,7 @@ enum Native {
     Present,
     Title(String),
     Subtitle(String),
-    Size(u32, u32),
+    Size(u32, u32, bool),
     Grow(i32),
     MinWidth(u32),
     Toolbar(TitlebarBar, Option<WindowToolbarStyle>),
@@ -917,12 +917,14 @@ fn native(id: u64, command: Native) {
         }
         // The screen sizes a window in full screen, from the start of AppKit's transition.
         Native::Size(..) if window.styleMask().contains(NSWindowStyleMask::FullScreen) => {}
-        Native::Size(width, height) => {
+        Native::Size(width, height, fixed) => {
             let size = NSSize::new(f64::from(width), f64::from(height));
             let refit = window.contentMinSize() == window.contentMaxSize();
-            window.setStyleMask(window.styleMask() - NSWindowStyleMask::Resizable);
-            window.setContentMinSize(size);
-            window.setContentMaxSize(size);
+            if fixed {
+                window.setStyleMask(window.styleMask() - NSWindowStyleMask::Resizable);
+                window.setContentMinSize(size);
+                window.setContentMaxSize(size);
+            }
             // `setContentSize:` keeps the bottom edge; a window that fits its content keeps its top and animates a refit, as a preferences window does.
             let old = window.frame();
             let mut frame = window.frameRectForContentRect(NSRect::new(old.origin, size));
@@ -2138,7 +2140,12 @@ impl Runtime {
                     WindowCommand::SetSubtitle(subtitle) => {
                         later(id, Native::Subtitle(subtitle.to_string()))
                     }
-                    WindowCommand::Fit((width, height)) => later(id, Native::Size(width, height)),
+                    WindowCommand::Fit((width, height)) => {
+                        later(id, Native::Size(width, height, true))
+                    }
+                    WindowCommand::ContentSize((width, height)) => {
+                        later(id, Native::Size(width, height, false))
+                    }
                     WindowCommand::Grow(height) => later(id, Native::Grow(height)),
                     WindowCommand::MinWidth(width) => later(id, Native::MinWidth(width)),
                     WindowCommand::Bar(bar, style) => later(id, Native::Toolbar(bar, style)),

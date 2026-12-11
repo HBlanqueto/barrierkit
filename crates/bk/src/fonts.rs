@@ -23,7 +23,8 @@ fn with_fonts<T>(f: impl FnOnce(&FontCollection, &FontMgr) -> T) -> T {
         let mut slot = slot.borrow_mut();
         let (collection, manager) = slot.get_or_insert_with(|| {
             let mut collection = FontCollection::new();
-            let manager = FontMgr::custom_empty().unwrap_or_default();
+            // Skia's custom empty manager answers an unmatched family with a glyphless face: an empty line gets no (or -inf) height.
+            let manager: FontMgr = TypefaceFontProvider::new().into();
             collection.set_default_font_manager(FontMgr::default(), None);
             collection.set_dynamic_font_manager(manager.clone());
             collection.paragraph_cache_mut().turn_on(false);
@@ -216,4 +217,31 @@ fn tracking(bytes: &[u8], units_per_em: i32, size: f32) -> Option<f32> {
         None => points.last()?.1,
     };
     Some(units * size / units_per_em as f32)
+}
+
+#[cfg(test)]
+mod tests {
+    use freya_engine::prelude::{Color, ParagraphBuilder, ParagraphStyle, TextStyle};
+
+    use super::*;
+
+    #[test]
+    fn an_empty_line_is_as_tall_as_the_lines_around_it() {
+        let mut style = TextStyle::new();
+        style.set_font_size(11.0);
+        style.set_font_families(&[system_family(ctdesign::MONO.family)]);
+        style.set_color(Color::BLACK);
+        let mut paragraph_style = ParagraphStyle::default();
+        paragraph_style.set_text_style(&style);
+        let mut builder = ParagraphBuilder::new(&paragraph_style, collection());
+        builder.add_text("first\n\nthird");
+        let mut paragraph = builder.build();
+        paragraph.layout(f32::MAX);
+        let heights: Vec<f64> = paragraph
+            .get_line_metrics()
+            .iter()
+            .map(|line| line.height)
+            .collect();
+        assert_eq!(heights, [heights[0]; 3]);
+    }
 }

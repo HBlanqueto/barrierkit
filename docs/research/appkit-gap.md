@@ -1177,7 +1177,7 @@ Rows for items the matrix does not have, in its format. Status uses the matrix's
 | Windows and application | `.onOpenURL`, `.handlesExternalEvents` | `application(_:openURLs:)`, `openFile` | `Instance` (`Open` drops URIs) | partial | none | P1 |
 | Windows and application | — | `NSApplicationDelegate.applicationShouldTerminate`, `terminate(_:)` | — | missing | none | P1 |
 | Windows and application | `.navigationDocument(_:)`, document dot | `representedURL`, `isDocumentEdited` | — | missing | probe `NSWindow` proxy icon and edited close light | P2 |
-| Windows and application | `.windowResizability(_:)` | `setContentSize`, `contentAspectRatio`, `resizeIncrements` | `WindowControls::fit` (crate-private) | partial | none | P2 |
+| Windows and application | `.windowResizability(_:)` | `setContentSize`, `contentAspectRatio`, `resizeIncrements` | `WindowControls::fit` (crate-private), `WindowControls::set_content_size` | partial | none | P2 |
 | Windows and application | — | `NSDockTile.badgeLabel`, `applicationDockMenu`, `requestUserAttention` | — | missing | none | P2 |
 | Windows and application | — | `NSScreen.screens`, `visibleFrame`, `NSWindow.screen` | — | missing | none | P2 |
 | Windows and application | `.fileDialogMessage`, `.fileDialogConfirmationLabel`, `.fileDialogDefaultDirectory` | `NSSavePanel.message`, `prompt`, `directoryURL`, `allowedContentTypes` | `portal::open_files`, `save_file` | partial | none | P2 |

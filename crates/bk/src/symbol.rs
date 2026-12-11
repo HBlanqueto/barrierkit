@@ -1562,7 +1562,10 @@ impl From<Image> for Element {
                         Treatment::Style(icon_style, resolved.icon_tint, false)
                     }
                 };
-                match cached_image(&source, style.size, treatment) {
+                let side = image
+                    .frame
+                    .map_or(style.size, |(width, height)| width.max(height));
+                match cached_image(&source, side, treatment) {
                     Some(handle) => freya_core::elements::image::image(handle)
                         .width(width)
                         .height(height)
@@ -1934,8 +1937,16 @@ pub fn rotated_png(image: &[u8], clockwise: bool) -> Option<Vec<u8>> {
     Some(png.as_bytes().to_vec())
 }
 
-/// The width and height in pixels of PNG, JPEG, WebP, GIF or BMP bytes; none for anything Skia cannot read.
+/// The width and height in pixels of PNG, JPEG, WebP, GIF or BMP bytes, or an SVG's own size (its `width` and `height`,
+/// else its view box); none for anything Skia cannot read.
 pub fn pixel_size(image: &[u8]) -> Option<(u32, u32)> {
+    if is_svg(image) {
+        let root = svg::Dom::from_bytes(image, FontMgr::empty()).ok()?.root();
+        let size = Some(root.intrinsic_size())
+            .filter(|size| !size.is_empty())
+            .or_else(|| root.view_box().map(|view_box| view_box.size()))?;
+        return Some((size.width.round() as u32, size.height.round() as u32));
+    }
     let image = SkImage::from_encoded(SkData::new_copy(image))?;
     Some((image.width() as u32, image.height() as u32))
 }
@@ -2235,6 +2246,14 @@ mod tests {
             .unwrap();
         assert_eq!(pixel_size(png.as_bytes()), Some((3, 2)));
         assert_eq!(pixel_size(b"not a picture"), None);
+    }
+
+    #[test]
+    fn an_svg_is_as_large_as_its_size_or_its_view_box() {
+        let sized = br#"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"/>"#;
+        assert_eq!(pixel_size(sized), Some((400, 300)));
+        let boxed = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"/>"#;
+        assert_eq!(pixel_size(boxed), Some((30, 20)));
     }
 
     #[test]

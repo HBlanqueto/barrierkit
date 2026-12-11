@@ -291,8 +291,10 @@ drawn, and draws the `fallback` symbol when `load` gives none. Two with the same
 it mounts load theirs. A file manager's views build one per file, and a folder of
 259,000 files then loads icons only for those in view.
 
-`symbol::pixel_size(bytes)` reads a picture's width and height in pixels, so a view
-can show it at its own size, as Quick Look does. `symbol::rotated_png(bytes,
+`symbol::pixel_size(bytes)` reads a picture's width and height in pixels, or an
+SVG's own size (its `width` and `height`, else its view box), so a view can show it
+at its own size, as Quick Look does. An SVG in `.frame(width, height)` rasterizes
+at the frame's longer side. `symbol::rotated_png(bytes,
 clockwise)` turns a picture a quarter turn, as a file manager's Rotate Left and Right.
 
 `.frame(width, height)` gives an image that keeps its own colors a rectangle that

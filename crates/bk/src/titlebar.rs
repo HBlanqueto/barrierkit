@@ -36,12 +36,12 @@ use ctdesign::{
 use ctdesign::{
     DRAG, HAIRLINE, HEADLINE, SIDEBAR, SUBHEADLINE, TOOLBAR_ICON_AND_LABEL_HEIGHT,
     TOOLBAR_LABEL_GAP, TOOLBAR_PALETTE_CELL_GAP, TOOLBAR_PALETTE_CELL_HEIGHT,
-    TOOLBAR_PALETTE_CELL_WIDTH, TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH,
-    TOOLBAR_PALETTE_IN_BAR_OPACITY, TOOLBAR_PALETTE_ITEMS_INSET, TOOLBAR_PALETTE_PADDING_TOP,
-    TOOLBAR_PALETTE_PADDING_X, TOOLBAR_PALETTE_ROW_GAP, TOOLBAR_PALETTE_SHEET_HEIGHT,
-    TOOLBAR_PALETTE_SHEET_WIDTH, TOOLBAR_PALETTE_SPACE, TOOLBAR_SEARCH_MIN_WIDTH,
-    TOOLBAR_SEARCH_OPEN_WIDTH, TOOLBAR_SEARCH_SHARE, TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED,
-    TOOLGROUP,
+    TOOLBAR_PALETTE_CELL_WIDTH, TOOLBAR_PALETTE_DONE_WIDTH, TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH,
+    TOOLBAR_PALETTE_IN_BAR_LABEL_OPACITY, TOOLBAR_PALETTE_IN_BAR_OPACITY,
+    TOOLBAR_PALETTE_ITEMS_INSET, TOOLBAR_PALETTE_PADDING_TOP, TOOLBAR_PALETTE_PADDING_X,
+    TOOLBAR_PALETTE_ROW_GAP, TOOLBAR_PALETTE_SHEET_HEIGHT, TOOLBAR_PALETTE_SHEET_WIDTH,
+    TOOLBAR_PALETTE_SPACE, TOOLBAR_SEARCH_MIN_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
+    TOOLBAR_SEARCH_SHARE, TOOLBAR_SEARCH_WIDTH, TOOLBAR_TITLE_SUBTITLED, TOOLGROUP,
 };
 use freya_core::integration::AppComponent;
 use freya_core::prelude::*;
@@ -55,8 +55,8 @@ use crate::platform::{
 };
 use crate::style::{text_style, with_font};
 use crate::styles::{
-    ControlState, Paints, Role, ShapeStyle, SidebarStyle, StateValue, Theme, TitlebarStyle,
-    TrafficLightsStyle, resolve,
+    ControlState, LayoutDirection, Painted, Paints, Role, ShapeStyle, SidebarStyle, StateValue,
+    Theme, TitlebarStyle, TrafficLightsStyle, resolve,
 };
 use crate::theme;
 
@@ -1336,10 +1336,18 @@ impl Component for CustomizationPalette {
                             .child(view.clone()),
                     )
                     .child(
-                        crate::compact::toolbar_label(label.clone(), !in_bar)
-                            .max_lines(2)
-                            .width(Size::px(TOOLBAR_PALETTE_CELL_WIDTH))
-                            .text_align(TextAlign::Center),
+                        rect()
+                            .opacity(if in_bar {
+                                TOOLBAR_PALETTE_IN_BAR_LABEL_OPACITY
+                            } else {
+                                1.0
+                            })
+                            .child(
+                                crate::compact::toolbar_label(label.clone(), true)
+                                    .max_lines(2)
+                                    .width(Size::px(TOOLBAR_PALETTE_CELL_WIDTH))
+                                    .text_align(TextAlign::Center),
+                            ),
                     )
             };
             let ghost = ToolbarLook(body(false).into_element()).into_element();
@@ -1538,6 +1546,7 @@ impl Component for CustomizationPalette {
                     .child(rect().width(Size::flex(1.0)))
                     .child(
                         crate::controls::Button::new(text!("toolbar-palette-done"))
+                            .width(Size::px(TOOLBAR_PALETTE_DONE_WIDTH))
                             .style(crate::styles::ButtonStyle::bordered_prominent)
                             .keyboard_shortcut(crate::app::Shortcut::DEFAULT_ACTION)
                             .on_press(move |_| customizing.set(false)),
@@ -1740,7 +1749,18 @@ impl Component for PalettePopup {
         let (origin, mut placed) = (*self.origin.read(), self.origin);
         let handle = use_hook(PopupHandle::get);
         let mut height = self.height;
-        let sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
+        let mut sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
+        // Finder's sheet is lighter than the popover material the system draws under it, measured over the same window.
+        if crate::platform::PopupMaterials::get()
+            && *sheet.background.resolve(ControlState::default())
+                == ShapeStyle::Role(Role::WindowBackground)
+        {
+            sheet.background = StateValue::new(crate::styles::per_scheme([
+                ShapeStyle::Clear,
+                ShapeStyle::Color(ctdesign::TOOLBAR_PALETTE_VEIL_DARK),
+                ShapeStyle::Color(ctdesign::TOOLBAR_PALETTE_VEIL_DARK),
+            ]));
+        }
         let palette = CustomizationPalette {
             toolbar,
             allowed,
@@ -1756,6 +1776,12 @@ impl Component for PalettePopup {
         let surface = if native {
             rect()
                 .padding(Gaps::new_all(sheet.padding))
+                .corner_radius(
+                    sheet
+                        .shape
+                        .corner_radius(0.0, 0.0, LayoutDirection::LeftToRight),
+                )
+                .painted(&Paints::current(ControlState::default()), &sheet.background)
                 .child(palette)
                 .into_element()
         } else {
