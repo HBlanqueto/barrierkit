@@ -866,6 +866,7 @@
       "pocket-overrun": 10,
       "pocket-veil-start": 0.5,
       "pocket-veil": 0.85,
+      "compositor-veil": 0.7,
       "detail-veil": 0.56,
       "backdrop-scale": 0.5
     },

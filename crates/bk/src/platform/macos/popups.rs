@@ -445,6 +445,7 @@ impl Runtime {
             host: None,
             sidebar: None,
             inspector: None,
+            behind_window: None,
             chromes: Vec::new(),
             bar: None,
             ime_area: None,

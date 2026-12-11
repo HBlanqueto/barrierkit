@@ -1221,6 +1221,7 @@ pub struct ScrollEdgeMetrics {
     pub pocket_overrun: f64,
     pub pocket_veil_start: f64,
     pub pocket_veil: f64,
+    pub compositor_veil: f64,
     pub detail_veil: f64,
     pub backdrop_scale: f64,
 }
@@ -1872,6 +1873,14 @@ pub const SIDEBAR_GLASS_SELECTION_DARK: GlassSelection = GlassSelection {
     unfocused: Rgba::rgba8(255, 255, 255, 0.133),
     inactive: Rgba::rgba8(255, 255, 255, 0.063),
 };
+
+// The gray disc of a panel's close and full-screen buttons (Quick Look), light, dark and dark tint; dark measured on macOS 27.2.
+// shortcut: light is dark's gray at its alpha on black, unmeasured; measure it in a light Quick Look panel.
+pub const PANEL_WINDOW_BUTTON: [Rgba; 3] = [
+    Rgba::rgba8(0, 0, 0, 0.44),
+    Rgba::rgb8(0x9c, 0x9c, 0x9c),
+    Rgba::rgb8(0x9c, 0x9c, 0x9c),
+];
 
 // A SwiftUI toolbar item on glass: the circle under the pointer and under a press, inset in the capsule, as measured on macOS 27.
 // An item alone on its glass is lit over the whole capsule instead, with the `alone_` hover (Resonance's sidebar toggle, 2026-11-23).

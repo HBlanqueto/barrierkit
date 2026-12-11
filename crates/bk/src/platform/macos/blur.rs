@@ -60,6 +60,19 @@ pub(super) fn autoresizing(
     }
 }
 
+// AppKit's behind-window material under a whole window, as Quick Look's panel; solid under Reduce Transparency.
+pub(super) fn behind_window(mtm: MainThreadMarker, frame: NSRect) -> Retained<Effect> {
+    let effect = Effect::new(mtm);
+    effect.setFrame(frame);
+    effect.setMaterial(NSVisualEffectMaterial::Sidebar);
+    effect.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+    effect.setState(NSVisualEffectState::Active);
+    effect.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
+    effect
+}
+
 pub(super) fn effect(mtm: MainThreadMarker, material: Material, radius: f32) -> Retained<Effect> {
     let effect = Effect::new(mtm);
     effect.setMaterial(self::material(material));

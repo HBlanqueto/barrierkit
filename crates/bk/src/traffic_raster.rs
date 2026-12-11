@@ -150,7 +150,12 @@ fn draw(
     if let Some(color) = visual.glyph.filter(|_| layers != Layers::Disc) {
         canvas.save();
         canvas.translate((TRAFFIC_MARGIN, TRAFFIC_MARGIN));
-        draw_glyph(canvas, glyph, paint(color));
+        let mut ink = paint(color);
+        // A transparent glyph is cut out of the disc, as on a panel's window buttons.
+        if color.a == 0.0 {
+            ink.set_blend_mode(BlendMode::Clear);
+        }
+        draw_glyph(canvas, glyph, ink);
         canvas.restore();
     }
 

@@ -55,7 +55,7 @@ use super::window::{
     below_bar,
 };
 use super::window_style::{Bar as TitlebarBar, Edge, ScrollEdgeEffectStyle};
-use super::{EditShortcut, RunError, Sent, calloop::ping::Ping};
+use super::{EditShortcut, GlassPanels, PanelMaterial, RunError, Sent, calloop::ping::Ping};
 use crate::platform::macos::blur::PlacedGlass;
 use crate::titlebar::WindowToolbarStyle;
 
@@ -310,6 +310,7 @@ struct Window {
     bar: Option<Bar>,
     sidebar: Option<Retained<NSSplitViewController>>,
     inspector: Option<Retained<NSSplitViewController>>,
+    behind_window: Option<Retained<view::Effect>>,
     chromes: Vec<ChromeLayer>,
     layer: Retained<CAMetalLayer>,
     // Runs while draws are due, at most one per refresh of the window's display.
@@ -662,22 +663,28 @@ impl Window {
             band.setFillColor(&NSColor::windowBackgroundColor());
             band
         });
-        // Just below the view that holds the kit's row, so over AppKit's own pocket in the bar and under the toolbar's glass.
         // SAFETY: the views are alive; parents are only walked and compared, never kept past this call.
-        let row = std::iter::successors(
-            Some(Retained::into_super(bar.view.clone())),
-            |view| unsafe { view.superview() },
-        )
-        .find(|view| {
-            unsafe { view.superview() }.is_some_and(|parent| std::ptr::eq(&*parent, &*container))
-        });
-        container.addSubview_positioned_relativeTo(
-            band,
-            NSWindowOrderingMode::Below,
-            row.as_deref(),
-        );
-        // The window's own appearance, as the bar's vibrant one lightens the window color.
-        band.setAppearance(Some(&self.window.effectiveAppearance()));
+        let placed =
+            unsafe { band.superview() }.is_some_and(|parent| std::ptr::eq(&*parent, &*container));
+        if !placed {
+            // Just below the view that holds the kit's row, so over AppKit's own pocket in the bar and under the toolbar's glass.
+            // SAFETY: as above.
+            let row = std::iter::successors(
+                Some(Retained::into_super(bar.view.clone())),
+                |view| unsafe { view.superview() },
+            )
+            .find(|view| {
+                unsafe { view.superview() }
+                    .is_some_and(|parent| std::ptr::eq(&*parent, &*container))
+            });
+            container.addSubview_positioned_relativeTo(
+                band,
+                NSWindowOrderingMode::Below,
+                row.as_deref(),
+            );
+            // The window's own appearance, as the bar's vibrant one lightens the window color.
+            band.setAppearance(Some(&self.window.effectiveAppearance()));
+        }
         let x = f64::from(left + width);
         let size = container.bounds().size;
         band.setFrame(NSRect::new(
@@ -1142,6 +1149,17 @@ impl Runtime {
         // SAFETY: the runner owns the window; `setReleasedWhenClosed(false)` keeps it valid after close.
         unsafe { window.setReleasedWhenClosed(false) };
         window.setTitle(&NSString::from_str(&options.title));
+        if options.standard_window_buttons_hidden {
+            for button in [
+                NSWindowButton::CloseButton,
+                NSWindowButton::MiniaturizeButton,
+                NSWindowButton::ZoomButton,
+            ] {
+                if let Some(button) = window.standardWindowButton(button) {
+                    button.setHidden(true);
+                }
+            }
+        }
         match window_style {
             WindowStyle::TitleBar => {}
             WindowStyle::HiddenTitleBar => {
@@ -1271,6 +1289,7 @@ impl Runtime {
             host: scroll_host,
             sidebar: None,
             inspector: None,
+            behind_window: None,
             chromes: Vec::new(),
             bar: None,
             layer,
@@ -2010,6 +2029,27 @@ impl Runtime {
             };
             window.needs_redraw = true;
             let root = window.content_root();
+            let whole = panels.material == PanelMaterial::Window && !panels.rects.is_empty();
+            match (whole, &window.behind_window) {
+                (true, None) => {
+                    let effect = blur::behind_window(mtm, container.bounds());
+                    container.addSubview_positioned_relativeTo(
+                        &effect,
+                        NSWindowOrderingMode::Below,
+                        Some(&root),
+                    );
+                    window.behind_window = Some(effect);
+                }
+                (false, Some(effect)) => {
+                    effect.removeFromSuperview();
+                    window.behind_window = None;
+                }
+                _ => {}
+            }
+            let panels = GlassPanels {
+                rects: if whole { Vec::new() } else { panels.rects },
+                ..panels
+            };
             let panes = [
                 (
                     &mut window.sidebar,

@@ -19,7 +19,7 @@ per design in `crates/bk/examples/`, and the gaps the kit still has.
 2. Open the window with the `WindowStyle` of its row. Every design but the
    system title bar and the plain window is `WindowStyle::HiddenTitleBar`.
 3. Put the `Titlebar` of its row at the top of the root view, or over the
-   content for full-size content ([Full-size content](#full-size-content)).
+   content for full-size content ([Full-size content](#a-full-size-content)).
 4. Run the example of the row on macOS and on Linux and compare it with the
    macOS result column.
 5. Check the row's gaps in [Gaps](#gaps) before you promise a pixel match.

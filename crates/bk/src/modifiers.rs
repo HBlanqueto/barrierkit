@@ -373,9 +373,17 @@ impl Component for SafeAreaBar {
                 let bar = *frame.read();
                 crate::titlebar::scroll_under(bar.max_y(), bar.min_x(), bar.max_x(), true)
             };
+        // Revealed over full screen the title bar's own band holds the edge, so this one would merge them into one surface.
+        let band_revealed = self.edge == VerticalEdge::Top
+            && outer.top == 0.0
+            && try_consume_root_context::<crate::platform::WindowControls>().is_some_and(
+                |controls| {
+                    controls.titlebar_overlaid() && *controls.focus_bar_progress.read() > 0.0
+                },
+            );
         // The bar sizes itself from its content, so the edge takes the height it measured.
         let backdrop = match crate::glass::composed_by_compositor() {
-            true => content_under.then(|| {
+            true => (content_under && !band_revealed).then(|| {
                 crate::platform::backdrop::Declared::hard_edge(self.edge, measured, trailing)
             }),
             false => Some(

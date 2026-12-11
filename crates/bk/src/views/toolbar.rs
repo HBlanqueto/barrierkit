@@ -4,10 +4,11 @@ use std::borrow::Cow;
 use torin::prelude::{Alignment, Direction, Size};
 
 use crate::buttons::MenuButton;
-use crate::compact::IconButton;
+use crate::compact::{IconButton, WithoutSharedBackground};
 use crate::controls::ToolGroup;
 use crate::menu::MenuItem;
 use crate::modifiers::ViewModifiers;
+use crate::views::table::Visibility;
 
 #[derive(PartialEq)]
 struct Help(Element, Cow<'static, str>);
@@ -113,6 +114,20 @@ impl ToolbarItem {
             .collapsed
             .map(|view| Help(view, text.clone()).into_element());
         self
+    }
+
+    /// SwiftUI's `sharedBackgroundVisibility`: `Hidden` draws the item without glass and apart from its neighbors' group,
+    /// as Quick Look's bar.
+    pub fn shared_background_visibility(self, visibility: Visibility) -> Self {
+        if visibility != Visibility::Hidden {
+            return self;
+        }
+        let plain = |view| WithoutSharedBackground(view).into_element();
+        Self {
+            bare_button: false,
+            collapsed: self.collapsed.clone().map(plain),
+            ..self.clone().with_view(plain(self.view))
+        }
     }
 
     pub(crate) fn with_view(self, view: Element) -> Self {

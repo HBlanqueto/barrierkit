@@ -682,6 +682,9 @@ impl Component for Titlebar {
 
         let shield = crate::views::feedback::OpenSheets::any().then(|| drag.clone());
         let native_lights = status.decoration == DecorationResponse::Hybrid
+            && controls
+                .as_ref()
+                .is_none_or(|controls| !controls.standard_window_buttons_hidden)
             && (!status.fullscreen
                 || controls
                     .as_ref()
@@ -2731,8 +2734,10 @@ fn place_overlaid(
         .width(Size::fill())
         .layer(TITLEBAR_OVERLAY_LAYER)
         .opacity(if pinned { 1.0 } else { opacity })
+        // A surface of its own, so the toolbar's glass lies over the band's solid.
+        .maybe_child(revealed.then(crate::platform::backdrop::Declared::filled_layer))
         .child(bar);
-    // As Finder's: the toolbar's line at the band's foot over the detail; over the sidebar the blurred rows, or under Reduce
+    // As Finder's: the window color with the toolbar's line at the band's foot over the detail; over the sidebar the blurred rows, or under Reduce
     // Transparency the sidebar's solid and line.
     let (left, width) = *controls.sidebar_span.read();
     let (line, thickness) = TitlebarStyle::line();
@@ -2763,15 +2768,21 @@ fn place_overlaid(
                     (!composed || revealed).then(crate::platform::backdrop::Declared::filled_layer),
                 )
                 .maybe_child(match composed {
-                    true => revealed.then(|| {
-                        crate::platform::backdrop::Declared::hard_edge(
-                            crate::modifiers::VerticalEdge::Top,
-                            height,
-                            0.0,
-                        )
-                    }),
+                    // As Finder's, the rows blur under the band and come back gradually below it.
+                    true => {
+                        revealed.then(|| crate::platform::backdrop::Declared::soft_top_edge(height))
+                    }
                     false => Some(crate::glass::fullscreen_backdrop(height, opacity)),
                 })
+                .maybe_child(revealed.then(|| {
+                    column(
+                        left + width,
+                        Size::window_percent(100.0),
+                        height,
+                        0.0,
+                        fill(crate::theme::resolved().surfaces.window),
+                    )
+                }))
                 .maybe_child(revealed.then(|| {
                     column(
                         left + width,

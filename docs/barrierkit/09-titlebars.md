@@ -392,6 +392,10 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
   probe disagrees and the kit follows the probe. The same probe showed no effect
   of `ToolbarSpacer` in a plain `.toolbar { }`, so the spacer follows Apple's
   description of it (a gap, or a push).
+- `.shared_background_visibility(Visibility::Hidden)`, SwiftUI's
+  `sharedBackgroundVisibility(.hidden)`, draws one item without the toolbar's
+  glass and apart from the group of its neighbours. Finder's Quick Look panel
+  draws its whole bar this way: plain icons and a gray open capsule.
 
 ### Style
 
@@ -596,6 +600,16 @@ Theme::tengen().style(|s: TrafficLightsStyle| TrafficLightsStyle {
 | Disabled (zoom without zoom, or `close_only`) | The unfocused gray, no glyph, no press |
 
 With `differentiate_without_color` the glyphs show without the pointer.
+
+### A panel's own buttons
+
+A window that hides its traffic lights
+(`WindowOptions::standard_window_buttons_hidden`) can put
+`WindowButton::close()` and `WindowButton::full_screen()` in its bar, as
+Finder's Quick Look panel does. Each is a 14 pt gray disc,
+`PANEL_WINDOW_BUTTON` (`#9c9c9c` in dark, measured on macOS 27.2), with the
+traffic light's glyph cut out of it, and it closes the window or toggles its
+full screen by itself.
 
 ### Color
 

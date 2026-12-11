@@ -132,9 +132,11 @@ the glass lies above the window's content, so it tints its inner edge with the
 detail beside it, and the kit draws the sidebar's rows in their own layer
 above the glass.
 
-A window with no sidebar, like an About box, makes the whole window glass with
-`WindowGlass::new(content)`. It leaves the window transparent and sends one
-panel with the window's corner. Without compositor glass it paints `surfaces.window`.
+A window with no sidebar, like Finder's Quick Look panel, makes the whole window
+one material with `WindowGlass::new(content)`. It leaves the window transparent
+and sends one panel with the window's corner: Malaysia draws the sidebar
+material under it, and macOS a behind-window `NSVisualEffectView`. Without
+compositor glass it paints `surfaces.window`.
 
 Without such a compositor, over a [`Backdrop`](15-backdrops-and-media.md), with
 the accent as window color, or on macOS with reduced transparency, the sidebar

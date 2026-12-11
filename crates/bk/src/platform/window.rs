@@ -102,6 +102,7 @@ pub struct WindowOptions {
     pub window_toolbar_full_screen_visibility: WindowToolbarFullScreenVisibility,
     pub window_resizability: WindowResizability,
     pub tabbing_identifier: Option<&'static str>,
+    pub standard_window_buttons_hidden: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,6 +147,7 @@ impl WindowOptions {
             window_toolbar_full_screen_visibility: WindowToolbarFullScreenVisibility::Automatic,
             window_resizability: WindowResizability::Automatic,
             tabbing_identifier: None,
+            standard_window_buttons_hidden: false,
         }
     }
 
@@ -161,6 +163,11 @@ impl WindowOptions {
 
     pub fn window_resizability(mut self, resizability: WindowResizability) -> Self {
         self.window_resizability = resizability;
+        self
+    }
+
+    pub fn standard_window_buttons_hidden(mut self, hidden: bool) -> Self {
+        self.standard_window_buttons_hidden = hidden;
         self
     }
 
@@ -272,6 +279,7 @@ pub struct WindowControls {
     pub hud: bool,
     pub panel: bool,
     pub toolbar_on_hover: bool,
+    pub(crate) standard_window_buttons_hidden: bool,
     pub ime_preedit: State<String>,
     pub(crate) primary: Clipboard,
 }
@@ -327,6 +335,7 @@ impl WindowControls {
             panel,
             toolbar_on_hover: options.window_toolbar_full_screen_visibility
                 == WindowToolbarFullScreenVisibility::OnHover,
+            standard_window_buttons_hidden: options.standard_window_buttons_hidden,
             ime_preedit: State::create_global(String::new()),
             primary,
         }
@@ -362,6 +371,7 @@ impl WindowControls {
     pub fn traffic_lights_shown(&self) -> bool {
         let status = *self.status.read();
         match status.decoration {
+            _ if self.standard_window_buttons_hidden => false,
             DecorationResponse::Server => false,
             // AppKit keeps a hybrid window's toolbar row in full screen and reveals its lights there, unless the row slides over the content.
             DecorationResponse::Hybrid => !self.toolbar_slides_over(),

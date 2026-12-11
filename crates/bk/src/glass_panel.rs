@@ -173,7 +173,8 @@ forward_overrides!(WindowGlass);
 
 impl Component for WindowGlass {
     fn render(&self) -> impl IntoElement {
-        let glass = sidebar_glass();
+        // Under Reduce Transparency the panel is the window's solid, not the sidebar's, as Quick Look's.
+        let glass = sidebar_glass().filter(|_| !crate::glass::transparency_reduced());
         let radius = CORNER_WINDOW.fitted;
         let mut area = use_state(Area::default);
         use_publish(
@@ -181,10 +182,10 @@ impl Component for WindowGlass {
             radius,
             *area.read(),
             false,
-            PanelMaterial::Sidebar,
+            PanelMaterial::Window,
         );
+        // The panel wraps its content, so a window sized to its content keeps that size.
         let root = rect()
-            .expanded()
             .on_sized(move |event: Event<SizedEventData>| area.set_if_modified(event.area))
             .map(
                 glass.is_none().then(crate::theme::resolved),

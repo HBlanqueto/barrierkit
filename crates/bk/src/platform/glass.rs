@@ -28,6 +28,8 @@ pub(crate) enum PanelMaterial {
     Sidebar,
     Sheet,
     Alert,
+    // A whole window over what lies behind it, as Quick Look's panel.
+    Window,
 }
 
 // The last panels and whether the platform has yet to take them.

@@ -64,9 +64,24 @@ pub(crate) fn toolbar_item_alone() -> bool {
     use_environment::<ToolbarItemAlone>().0
 }
 
+#[derive(Clone, Copy, Default, PartialEq)]
+struct SharedBackgroundHidden(bool);
+
+#[derive(PartialEq)]
+pub(crate) struct WithoutSharedBackground(pub(crate) Element);
+
+impl Component for WithoutSharedBackground {
+    fn render(&self) -> impl IntoElement {
+        use_provide_environment(SharedBackgroundHidden(true));
+        self.0.clone()
+    }
+}
+
 // A toolbar item that sits on its own native glass capsule, as SwiftUI's segmented control, search field and buttons do.
 pub(crate) fn toolbar_glass() -> bool {
-    crate::glass::native_glass() && toolbar_style().is_some()
+    crate::glass::native_glass()
+        && toolbar_style().is_some()
+        && !use_environment::<SharedBackgroundHidden>().0
 }
 
 // The compact and expanded toolbars draw their items on a platter narrower than their slots: slot width, height, inset.

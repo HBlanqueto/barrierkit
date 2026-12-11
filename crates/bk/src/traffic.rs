@@ -1,5 +1,5 @@
 use ctappearance::traffic::{ButtonVisual, Glyph, TrafficInput, TrafficPointer};
-use ctdesign::{ButtonKind, Rgba, TITLEBAR, TRAFFIC_MARGIN, TrafficHalo};
+use ctdesign::{ButtonKind, PANEL_WINDOW_BUTTON, Rgba, TITLEBAR, TRAFFIC_MARGIN, TrafficHalo};
 use freya_core::elements::image::image;
 use freya_core::prelude::*;
 use torin::prelude::{Direction, Position, Size};
@@ -10,7 +10,8 @@ use crate::controls::dimmed;
 use crate::elements::{Overrides, forward_overrides};
 use crate::i18n::text;
 use crate::interaction::{track_modifiers, use_held_modifiers};
-use crate::styles::{ControlState, Theme, TrafficLightsStyle, resolve};
+use crate::platform::WindowControls;
+use crate::styles::{ControlState, Theme, TrafficLightsStyle, per_scheme, resolve};
 use crate::traffic_raster::{Layers, light};
 
 #[derive(PartialEq)]
@@ -319,5 +320,81 @@ impl Component for TrafficLights {
         };
         let root = dimmed(root, style.opacity).map(self.probe, ProbeExt::probe);
         self.overrides.apply(root)
+    }
+}
+
+/// A panel's own close or full-screen button, a gray disc with its glyph cut out, as Quick Look's in place of traffic lights.
+#[derive(PartialEq)]
+pub struct WindowButton {
+    kind: ButtonKind,
+}
+
+impl WindowButton {
+    pub fn close() -> Self {
+        Self {
+            kind: ButtonKind::Close,
+        }
+    }
+
+    pub fn full_screen() -> Self {
+        Self {
+            kind: ButtonKind::Maximize,
+        }
+    }
+}
+
+impl Component for WindowButton {
+    fn render(&self) -> impl IntoElement {
+        let controls = WindowControls::get();
+        let fullscreen = controls.status.read().fullscreen;
+        let diameter = TITLEBAR.buttons.diameter as f32;
+        let side = diameter + 2.0 * TRAFFIC_MARGIN;
+        let (glyph, name) = match (self.kind, fullscreen) {
+            (ButtonKind::Close, _) => (Glyph::Close, text!("window-close")),
+            (_, true) => (Glyph::ZoomExit, text!("exit-full-screen")),
+            _ => (Glyph::ZoomEnter, text!("enter-full-screen")),
+        };
+        let visual = ButtonVisual {
+            fill: [per_scheme(PANEL_WINDOW_BUTTON); 4],
+            ring: [Rgba::TRANSPARENT; 3],
+            glyph: Some(Rgba::TRANSPARENT),
+            scale: 1.0,
+            dodge: 0.0,
+            lit: false,
+        };
+        let halo = TrafficHalo {
+            color: Rgba::TRANSPARENT,
+            blur: 0.0,
+            dy: 0.0,
+        };
+        let disc = light(
+            &visual,
+            halo,
+            Rgba::TRANSPARENT,
+            0.0,
+            diameter,
+            glyph,
+            Layers::All,
+        );
+        let kind = self.kind;
+        rect()
+            .a11y_role(AccessibilityRole::Button)
+            .a11y_alt(name)
+            .width(Size::px(diameter))
+            .height(Size::px(diameter))
+            .maybe_child(disc.map(|handle| {
+                rect()
+                    .position(
+                        Position::new_absolute()
+                            .top(-TRAFFIC_MARGIN)
+                            .left(-TRAFFIC_MARGIN),
+                    )
+                    .child(image(handle).width(Size::px(side)).height(Size::px(side)))
+            }))
+            .on_mouse_down(|event: Event<MouseEventData>| event.stop_propagation())
+            .on_press(move |_| match kind {
+                ButtonKind::Close => controls.close(),
+                _ => controls.toggle_fullscreen(),
+            })
     }
 }

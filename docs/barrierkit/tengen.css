@@ -1447,6 +1447,7 @@
   --bk-scroll-edge-pocket-overrun: 10;
   --bk-scroll-edge-pocket-veil-start: 0.5;
   --bk-scroll-edge-pocket-veil: 0.85;
+  --bk-scroll-edge-compositor-veil: 0.7;
   --bk-scroll-edge-detail-veil: 0.56;
   --bk-scroll-edge-backdrop-scale: 0.5;
   --bk-corner-smoothing: 0.745;
