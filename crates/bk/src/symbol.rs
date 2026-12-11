@@ -1,6 +1,8 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::path::Path;
+use std::rc::Rc;
 
 pub use ctappearance::icon_style::IconStyle;
 use ctdesign::{
@@ -21,6 +23,7 @@ use freya_engine::prelude::{
 use torin::prelude::Size;
 
 use crate::color_picker::hex;
+use crate::icon_document::{Appearance, IconDocument};
 use crate::styles::{ControlState, ImageStyle, Paints, ShapeStyle, StateValue, Theme, resolve};
 use crate::transition::{ContentTransition, ContentTransitioned};
 
@@ -1321,6 +1324,7 @@ enum Source {
         pixels: Bytes,
     },
     Deferred(Deferred),
+    Icon(Rc<IconDocument>),
 }
 
 #[derive(Clone)]
@@ -1372,6 +1376,15 @@ impl Image {
 
     pub fn data(bytes: impl Into<Bytes>) -> Self {
         Self::from_source(Source::Data(bytes.into()))
+    }
+
+    /// A picture file or an Icon Composer `.icon` folder, which `.app_icon()` draws in the icon style; nothing if unreadable.
+    pub fn contents_of_file(path: impl AsRef<Path>) -> Self {
+        let path = path.as_ref();
+        match IconDocument::open(path) {
+            Some(document) => Self::from_source(Source::Icon(Rc::new(document))),
+            None => Self::data(std::fs::read(path).unwrap_or_default()),
+        }
     }
 
     /// An image whose bytes `load` gives only once it is drawn, `fallback` when it gives none; two with the same
@@ -1878,7 +1891,7 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
-fn is_svg(bytes: &[u8]) -> bool {
+pub(crate) fn is_svg(bytes: &[u8]) -> bool {
     let head = &bytes[..bytes.len().min(512)];
     head.windows(4).any(|window| window == b"<svg")
 }
@@ -1891,6 +1904,7 @@ fn cached_image(source: &Source, size: f32, treatment: Treatment) -> Option<Imag
     let (bytes, width) = match source {
         Source::Data(bytes) => (bytes.clone(), 0),
         Source::Rgba { width, pixels, .. } => (pixels.clone(), *width),
+        Source::Icon(document) => (document.key.clone(), 0),
         Source::System(_) | Source::Deferred(_) => return None,
     };
     let key = (SourceBytes(bytes), width, side, treatment.key());
@@ -1898,16 +1912,21 @@ fn cached_image(source: &Source, size: f32, treatment: Treatment) -> Option<Imag
         if let Some(cached) = cache.borrow().get(&key) {
             return cached.clone();
         }
-        let image = raster(source, side).and_then(|raster| match treatment {
-            Treatment::Tint(color) => tint(&raster, fitted(&raster, side), color),
-            Treatment::Style(IconStyle::Default | IconStyle::Dark, ..) => {
-                Some(ImageHandle::new(raster, Bytes::new()))
+        let image = match (source, treatment) {
+            (Source::Icon(document), Treatment::Plate(style, dark, tint, glass)) => {
+                crate::app_icon::icon_plated(document, side, style, dark, tint, glass)
             }
-            Treatment::Style(style, tint, glass) => restyle(&raster, side, style, tint, glass),
-            Treatment::Plate(style, dark, tint, glass) => {
-                crate::app_icon::plated(&raster, side, style, dark, tint, glass)
-            }
-        });
+            _ => raster(source, side).and_then(|raster| match treatment {
+                Treatment::Tint(color) => tint(&raster, fitted(&raster, side), color),
+                Treatment::Style(IconStyle::Default | IconStyle::Dark, ..) => {
+                    Some(ImageHandle::new(raster, Bytes::new()))
+                }
+                Treatment::Style(style, tint, glass) => restyle(&raster, side, style, tint, glass),
+                Treatment::Plate(style, dark, tint, glass) => {
+                    crate::app_icon::plated(&raster, side, style, dark, tint, glass)
+                }
+            }),
+        };
         let mut cache = cache.borrow_mut();
         if cache.len() >= TEMPLATE_CACHE_CAPACITY
             && let Some(evicted) = cache.keys().next().cloned()
@@ -1968,6 +1987,7 @@ fn raster(source: &Source, svg_side: u32) -> Option<SkImage> {
             );
             raster_from_data(&info, SkData::new_copy(pixels), *width as usize * 4)
         }
+        Source::Icon(document) => document.layers(svg_side.max(1), Appearance::Light),
         Source::System(_) | Source::Deferred(_) => None,
     }
 }

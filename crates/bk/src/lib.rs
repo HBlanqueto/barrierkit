@@ -1,6 +1,7 @@
 mod app_icon;
 mod fonts;
 pub mod group;
+mod icon_document;
 mod logging;
 mod shader;
 

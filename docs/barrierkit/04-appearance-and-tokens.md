@@ -400,9 +400,50 @@ Image::data(include_bytes!("firefox.svg").as_slice())
     .size(64.0)
 ```
 
-An icon that already is a plate takes `.icon_style(...)` instead. The plate and the ends of the icon's color
-ramp are the `ICON_PLATE*` and `ICON_LOGO_*` tokens. `app_icon` works on SVG and
-on PNG and is cached with the icon style.
+An icon that brings its own plate gets no second one. An icon counts as one when its opaque
+pixels cover `ICON_PLATE.own_plate_coverage` of the square around what it draws, as a
+full-bleed rounded square does and a round logo does not.
+
+1. The icon fills the plate's body and is clipped to the squircle.
+2. Default and dark keep its colors; the plate under its corners takes the most
+   common color of its top and bottom halves.
+3. Clear and tinted draw the kit's plate and only what the icon draws on its own
+   plate: pixels near the plate's color fade out between `plate_key_from` and
+   `plate_key_to` of difference, and the rest is recolored as a logo.
+
+The plate and the ends of the icon's color ramp are the `ICON_PLATE*` and `ICON_LOGO_*`
+tokens. `app_icon` works on SVG and on PNG and is cached with the icon style.
+
+### Icon Composer documents
+
+`Image::contents_of_file(path)` opens a picture file, or an Icon Composer `.icon`
+document: a folder with `icon.json` and its layers' SVG or PNG files in `Assets`.
+`.app_icon()` draws a document as macOS 26 draws it, on the kit's plate.
+
+1. The appearance is light, dark (`icon_dark`) or, for `Clear` and `Tinted`, the
+   document's tinted (mono) look. Each property takes its specialization for that
+   appearance on the Mac, else the one without an appearance, else its own value.
+2. In light and dark the document's solid or gradient fill is the plate. `automatic`,
+   `none` and the system fills leave the kit's plate for the style.
+3. The groups and their layers draw back to front on the 1024-point canvas, which
+   fills the plate's body. A layer's solid or gradient fill paints its shape; its
+   opacity, position and hidden state apply, and so do a group's.
+4. Clear and tinted drop the fill: the layers are recolored as a logo on the kit's
+   clear or tinted plate.
+
+```rust
+Image::contents_of_file("/usr/share/icons/hicolor/scalable/apps/org.example.App.icon")
+    .app_icon()
+    .size(64.0)
+```
+
+The kit skips what it does not draw: Liquid Glass (`glass`, `specular`, `lighting`,
+`translucency`, `blur-material`, `refractivity`), group and layer shadows (the kit's
+own logo shadow stands in), `blend-mode`, `automatic-gradient` (drawn as its solid
+color), gradient orientations of the background (drawn top to bottom),
+`asset-mirroring`, localizations and the watchOS circles. A layer's gradient runs
+across the canvas, not its own bounds. Without `.app_icon()` a document draws its
+light layers without a fill.
 
 Dark icons suit `Clear` best: the plate has the low luminance that becomes
 the transparency. The ends of the tint and the clear gray are the

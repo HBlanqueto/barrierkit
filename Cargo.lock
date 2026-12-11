@@ -380,6 +380,7 @@ dependencies = [
  "rust-embed",
  "security-framework",
  "serde",
+ "serde_json",
  "smithay-client-toolkit",
  "spellbook",
  "thiserror 2.0.20",

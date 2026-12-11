@@ -29,6 +29,7 @@ ragnarok.workspace = true
 accesskit.workspace = true
 thiserror.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 spellbook.workspace = true
 toml.workspace = true
 tracing.workspace = true

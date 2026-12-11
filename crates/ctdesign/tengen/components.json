@@ -459,6 +459,9 @@
       "dark-glyph-lightness": 0.65,
       "hue-bins": 24,
       "hue-bin-occupied": 0.03,
+      "own-plate-coverage": 0.88,
+      "plate-key-from": 0.08,
+      "plate-key-to": 0.2,
       "lobe-dark": {
         "top-lightness": 0.29,
         "top-chroma-scale": 0.5,

@@ -985,6 +985,9 @@
   --bk-icon-plate-dark-glyph-lightness: 0.65;
   --bk-icon-plate-hue-bins: 24;
   --bk-icon-plate-hue-bin-occupied: 0.03;
+  --bk-icon-plate-own-plate-coverage: 0.88;
+  --bk-icon-plate-plate-key-from: 0.08;
+  --bk-icon-plate-plate-key-to: 0.2;
   --bk-icon-plate-lobe-dark-top-lightness: 0.29;
   --bk-icon-plate-lobe-dark-top-chroma-scale: 0.5;
   --bk-icon-plate-lobe-dark-top-chroma-cap: 0.11;

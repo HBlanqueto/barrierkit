@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::ops::Range;
 
 use ctappearance::icon_plate::{Logo, Plate, logo_matrix, plate};
 use ctappearance::icon_style::IconStyle;
@@ -9,9 +10,10 @@ use freya_core::prelude::{Bytes, Platform};
 use freya_engine::prelude::{
     AlphaType, BlendMode, Canvas, ClipOp, Color, ColorType, Data, ImageInfo, Paint, PaintStyle,
     Path, PathBuilder, RRect, Rect as SkRect, RuntimeEffect, SkImage, color_filters,
-    raster_n32_premul,
+    raster_from_data, raster_n32_premul,
 };
 
+use crate::icon_document::{Appearance, IconDocument};
 use crate::style::linear;
 use crate::theme::color;
 
@@ -40,10 +42,28 @@ fn squircle(scale: f32) -> Path {
     body.detach()
 }
 
+type Bounds = [usize; 4];
+
 struct Pixels {
+    bytes: Vec<u8>,
+    width: usize,
+    bounds: Bounds,
     opaque: Vec<Rgba>,
+}
+
+struct Frame {
     center: (f32, f32),
     extent: f32,
+}
+
+impl Pixels {
+    fn frame(&self) -> Frame {
+        let [left, top, right, bottom] = self.bounds.map(|edge| edge as f32);
+        Frame {
+            center: ((left + right) / 2.0, (top + bottom) / 2.0),
+            extent: (right - left).max(bottom - top),
+        }
+    }
 }
 
 fn read(raster: &SkImage) -> Option<Pixels> {
@@ -60,26 +80,123 @@ fn read(raster: &SkImage) -> Option<Pixels> {
     surface
         .read_pixels(&info, &mut bytes, width as usize * 4, (0, 0))
         .then_some(())?;
-    let (mut left, mut top, mut right, mut bottom) = (width, height, 0, 0);
-    let mut opaque = Vec::new();
-    for (index, pixel) in bytes.as_chunks::<4>().0.iter().enumerate() {
-        let (x, y) = (index as i32 % width, index as i32 / width);
-        if pixel[3] > VISIBLE {
-            (left, top, right, bottom) =
-                (left.min(x), top.min(y), right.max(x + 1), bottom.max(y + 1));
-        }
-        if pixel[3] >= OPAQUE {
-            opaque.push(Rgba::rgb8(pixel[0], pixel[1], pixel[2]));
-        }
-    }
-    (right > left && !opaque.is_empty()).then_some(Pixels {
+    let width = width as usize;
+    let bounds = visible_bounds(&bytes, width)?;
+    let opaque: Vec<Rgba> = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[3] >= OPAQUE)
+        .map(|pixel| Rgba::rgb8(pixel[0], pixel[1], pixel[2]))
+        .collect();
+    (!opaque.is_empty()).then_some(Pixels {
+        bytes,
+        width,
+        bounds,
         opaque,
-        center: ((left + right) as f32 / 2.0, (top + bottom) as f32 / 2.0),
-        extent: (right - left).max(bottom - top) as f32,
     })
 }
 
-/// `raster` is an app icon; the result is the same icon on a plate, on the 1024 grid, in the user's icon style. With `glass_plate` the compositor draws the plate, so only the logo is drawn.
+/// Left, top, right and bottom of the pixels that show, on RGBA bytes `width` pixels wide.
+fn visible_bounds(bytes: &[u8], width: usize) -> Option<Bounds> {
+    bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, pixel)| pixel[3] > VISIBLE)
+        .map(|(index, _)| (index % width, index / width))
+        .fold(None, |bounds, (x, y)| {
+            Some(match bounds {
+                None => [x, y, x + 1, y + 1],
+                Some([left, top, right, bottom]) => {
+                    [left.min(x), top.min(y), right.max(x + 1), bottom.max(y + 1)]
+                }
+            })
+        })
+}
+
+/// An icon brings its own plate when its opaque pixels cover `own_plate_coverage` of the square around what it draws.
+fn has_own_plate(bytes: &[u8], width: usize, [left, top, right, bottom]: Bounds) -> bool {
+    let extent = (right - left).max(bottom - top);
+    let opaque = (top..bottom)
+        .flat_map(|y| (left..right).map(move |x| y * width + x))
+        .filter(|&index| bytes[index * 4 + 3] >= OPAQUE)
+        .count();
+    opaque as f32 >= ICON_PLATE.own_plate_coverage * (extent * extent) as f32
+}
+
+/// An own plate's colors in its top and bottom halves: the mean of each half's most common opaque color.
+fn plate_colors(
+    bytes: &[u8],
+    width: usize,
+    [left, top, right, bottom]: Bounds,
+) -> Option<(Rgba, Rgba)> {
+    let dominant = |rows: Range<usize>| {
+        let pixels = || {
+            rows.clone()
+                .flat_map(|y| (left..right).map(move |x| (y * width + x) * 4))
+                .filter(|&at| bytes[at + 3] >= OPAQUE)
+        };
+        let bin = |at: usize| [bytes[at] >> 5, bytes[at + 1] >> 5, bytes[at + 2] >> 5];
+        let counts = pixels().fold(HashMap::new(), |mut counts, at| {
+            *counts.entry(bin(at)).or_insert(0_usize) += 1;
+            counts
+        });
+        let (mode, count) = counts.into_iter().max_by_key(|&(_, count)| count)?;
+        let sum = pixels()
+            .filter(|&at| bin(at) == mode)
+            .fold([0.0_f32; 3], |sum, at| {
+                std::array::from_fn(|channel| sum[channel] + f32::from(bytes[at + channel]))
+            });
+        let [r, g, b] = sum.map(|total| total / count as f32 / 255.0);
+        Some(Rgba { r, g, b, a: 1.0 })
+    };
+    let middle = (top + bottom) / 2;
+    Some((dominant(top..middle)?, dominant(middle..bottom)?))
+}
+
+/// The pixels in the plate's color, which runs from `top` to `bottom` down `bounds`, made transparent: only what is drawn on the plate stays.
+fn without_plate(
+    bytes: &[u8],
+    width: usize,
+    bounds: Bounds,
+    (top, bottom): (Rgba, Rgba),
+) -> Vec<u8> {
+    let span = (bounds[3] - bounds[1]).max(1) as f32;
+    let key = ICON_PLATE.plate_key_to - ICON_PLATE.plate_key_from;
+    bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .flat_map(|(index, &[r, g, b, a])| {
+            let plate = top.mix(bottom, ((index / width) as f32 - bounds[1] as f32) / span);
+            let distance = [(r, plate.r), (g, plate.g), (b, plate.b)]
+                .iter()
+                .map(|&(channel, plate)| (f32::from(channel) / 255.0 - plate).abs())
+                .fold(0.0, f32::max);
+            let kept = ((distance - ICON_PLATE.plate_key_from) / key).clamp(0.0, 1.0);
+            let kept = kept * kept * (3.0 - 2.0 * kept);
+            [r, g, b, (f32::from(a) * kept).round() as u8]
+        })
+        .collect()
+}
+
+fn image(bytes: &[u8], width: usize) -> Option<SkImage> {
+    let height = bytes.len() / 4 / width;
+    let info = ImageInfo::new(
+        (width as i32, height as i32),
+        ColorType::RGBA8888,
+        AlphaType::Unpremul,
+        None,
+    );
+    raster_from_data(&info, Data::new_copy(bytes), width * 4)
+}
+
+/// `raster` is an app icon; the result is the same icon on a plate, on the 1024 grid, in the user's icon style. An icon
+/// with its own plate fills the plate's body: its own colors by default and dark, what it draws on its plate in clear
+/// and tinted. With `glass_plate` the compositor draws the plate, so only the logo is drawn.
 pub(crate) fn plated(
     raster: &SkImage,
     side: u32,
@@ -90,6 +207,101 @@ pub(crate) fn plated(
 ) -> Option<ImageHandle> {
     let pixels = read(raster)?;
     let plate = plate(style, dark, tint, &Logo::from_colors(&pixels.opaque));
+    let matrix = logo_matrix(style, dark, tint);
+    let (bytes, width, bounds) = (&pixels.bytes, pixels.width, pixels.bounds);
+    let own = has_own_plate(bytes, width, bounds)
+        .then(|| plate_colors(bytes, width, bounds))
+        .flatten();
+    match own {
+        None => on_plate(
+            raster,
+            pixels.frame(),
+            false,
+            &plate,
+            side,
+            matrix,
+            glass_plate,
+        ),
+        Some(colors) if matches!(style, IconStyle::Clear | IconStyle::Tinted) => {
+            let drawn = image(&without_plate(bytes, width, bounds, colors), width)?;
+            on_plate(
+                &drawn,
+                pixels.frame(),
+                true,
+                &plate,
+                side,
+                matrix,
+                glass_plate,
+            )
+        }
+        Some((top, bottom)) => {
+            let plate = Plate {
+                top,
+                bottom,
+                ..plate
+            };
+            on_plate(
+                raster,
+                pixels.frame(),
+                true,
+                &plate,
+                side,
+                matrix,
+                glass_plate,
+            )
+        }
+    }
+}
+
+/// An Icon Composer document as an app icon, drawn as `plated` draws an icon with its own plate: its fill is the
+/// plate and its layers the art; clear and tinted draw the layers' tinted look on their own plate.
+pub(crate) fn icon_plated(
+    document: &IconDocument,
+    side: u32,
+    style: IconStyle,
+    dark: bool,
+    tint: Rgba,
+    glass_plate: bool,
+) -> Option<ImageHandle> {
+    let appearance = match style {
+        IconStyle::Clear | IconStyle::Tinted => Appearance::Tinted,
+        _ if dark => Appearance::Dark,
+        _ => Appearance::Light,
+    };
+    let layers = document.layers(side, appearance)?;
+    let plate = plate(
+        style,
+        dark,
+        tint,
+        &Logo::from_colors(&read(&layers)?.opaque),
+    );
+    let plate = match document.fill(appearance) {
+        Some((top, bottom)) if appearance != Appearance::Tinted => Plate {
+            top,
+            bottom,
+            ..plate
+        },
+        _ => plate,
+    };
+    let frame = Frame {
+        center: (side as f32 / 2.0, side as f32 / 2.0),
+        extent: side as f32,
+    };
+    let matrix = logo_matrix(style, dark, tint);
+    on_plate(&layers, frame, true, &plate, side, matrix, glass_plate)
+}
+
+/// `art` centered on `frame`'s center over the plate: `logo_scale` of the body, or the whole body clipped to it with
+/// `fills_body`.
+fn on_plate(
+    art: &SkImage,
+    frame: Frame,
+    fills_body: bool,
+    plate: &Plate,
+    side: u32,
+    matrix: Option<[f32; 20]>,
+    glass_plate: bool,
+) -> Option<ImageHandle> {
     let side = side as f32;
     let scale = side / GRID;
     let body = squircle(scale);
@@ -99,6 +311,16 @@ pub(crate) fn plated(
         ICON_PLATE.glass_shadow_factor
     } else {
         1.0
+    };
+    let lit = || {
+        edge(
+            canvas,
+            &body,
+            (BODY_FROM * scale, BODY_FROM * scale),
+            (BODY_TO - BODY_FROM) * scale,
+            (CORNER_TO - BODY_FROM) * scale,
+            plate,
+        )
     };
     if !glass_plate {
         let mut shadow = Paint::default();
@@ -129,28 +351,32 @@ pub(crate) fn plated(
             &[(0.0, plate.top), (1.0, plate.bottom)],
         ));
         canvas.draw_path(&body, &fill);
-        edge(
-            canvas,
-            &body,
-            (BODY_FROM * scale, BODY_FROM * scale),
-            (BODY_TO - BODY_FROM) * scale,
-            (CORNER_TO - BODY_FROM) * scale,
-            &plate,
-        );
+        if !fills_body {
+            lit();
+        }
     }
 
-    let fit = ICON_PLATE.logo_scale * ICON_PLATE.body * side / pixels.extent;
+    let share = if fills_body {
+        1.0
+    } else {
+        ICON_PLATE.logo_scale
+    };
+    let fit = share * ICON_PLATE.body * side / frame.extent;
     let sampling = SamplingMode::Mitchell.sampling_options();
     let draw = |paint: &Paint, drop: f32| {
         canvas.save();
         canvas.translate((
-            side / 2.0 - pixels.center.0 * fit,
-            side / 2.0 - pixels.center.1 * fit + drop,
+            side / 2.0 - frame.center.0 * fit,
+            side / 2.0 - frame.center.1 * fit + drop,
         ));
         canvas.scale((fit, fit));
-        canvas.draw_image_with_sampling_options(raster, (0, 0), sampling, Some(paint));
+        canvas.draw_image_with_sampling_options(art, (0, 0), sampling, Some(paint));
         canvas.restore();
     };
+    if fills_body {
+        canvas.save();
+        canvas.clip_path(&body, ClipOp::Intersect, true);
+    }
     let mut cast = Paint::default();
     cast.set_anti_alias(true);
     cast.set_color_filter(color_filters::blend(Color::BLACK, BlendMode::SrcIn));
@@ -158,13 +384,19 @@ pub(crate) fn plated(
     draw(&cast, ICON_PLATE.logo_shadow_offset * side);
     let mut logo = Paint::default();
     logo.set_anti_alias(true);
-    if let Some(matrix) = logo_matrix(style, dark, tint) {
+    if let Some(matrix) = matrix {
         logo.set_color_filter(color_filters::matrix_row_major(
             &matrix,
             color_filters::Clamp::Yes,
         ));
     }
     draw(&logo, 0.0);
+    if fills_body {
+        canvas.restore();
+        if !glass_plate {
+            lit();
+        }
+    }
     Some(ImageHandle::new(surface.image_snapshot(), Bytes::new()))
 }
 
@@ -324,4 +556,70 @@ fn draw_tile_plate(plate: &Plate, side: f32, radius: f32) -> Option<ImageHandle>
     canvas.draw_path(&body, &fill);
     edge(canvas, &body, (0.0, 0.0), side, radius, plate);
     Some(ImageHandle::new(surface.image_snapshot(), Bytes::new()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SIDE: usize = 20;
+
+    fn bitmap(pixel: impl Fn(usize, usize) -> [u8; 4]) -> Vec<u8> {
+        (0..SIDE * SIDE)
+            .flat_map(|index| pixel(index % SIDE, index / SIDE))
+            .collect()
+    }
+
+    fn red_plate_with_white_card(x: usize, y: usize) -> [u8; 4] {
+        let inner = 2..SIDE - 2;
+        let corner = !inner.contains(&x) && !inner.contains(&y);
+        match (corner, (8..14).contains(&x) && (6..16).contains(&y)) {
+            (true, _) => [0, 0, 0, 0],
+            (false, true) => [255, 255, 255, 255],
+            (false, false) => [255, 84, 43, 255],
+        }
+    }
+
+    fn disc(x: usize, y: usize) -> [u8; 4] {
+        let (dx, dy) = (x as f32 - 9.5, y as f32 - 9.5);
+        let alpha = if dx.hypot(dy) <= 10.0 { 255 } else { 0 };
+        [40, 120, 220, alpha]
+    }
+
+    #[test]
+    fn a_rounded_square_brings_its_own_plate_and_a_round_logo_does_not() {
+        let plate = bitmap(red_plate_with_white_card);
+        let bounds = visible_bounds(&plate, SIDE).unwrap();
+        assert_eq!(bounds, [0, 0, SIDE, SIDE]);
+        assert!(has_own_plate(&plate, SIDE, bounds));
+        let logo = bitmap(disc);
+        assert!(!has_own_plate(
+            &logo,
+            SIDE,
+            visible_bounds(&logo, SIDE).unwrap()
+        ));
+    }
+
+    #[test]
+    fn a_wide_bar_does_not_count_as_a_plate() {
+        let bar = bitmap(|_, y| [0, 0, 0, if (5..15).contains(&y) { 255 } else { 0 }]);
+        assert!(!has_own_plate(
+            &bar,
+            SIDE,
+            visible_bounds(&bar, SIDE).unwrap()
+        ));
+    }
+
+    #[test]
+    fn the_plate_color_is_the_most_common_one_and_only_what_is_drawn_on_it_stays() {
+        let plate = bitmap(red_plate_with_white_card);
+        let bounds = [0, 0, SIDE, SIDE];
+        let colors = plate_colors(&plate, SIDE, bounds).unwrap();
+        assert_eq!(colors.0.to_rgba8(), [255, 84, 43, 255]);
+        assert_eq!(colors.1.to_rgba8(), [255, 84, 43, 255]);
+        let drawn = without_plate(&plate, SIDE, bounds, colors);
+        let alpha = |x: usize, y: usize| drawn[(y * SIDE + x) * 4 + 3];
+        assert_eq!(alpha(10, 10), 255);
+        assert_eq!(alpha(3, 10), 0);
+    }
 }
