@@ -61,6 +61,10 @@ impl ControlStyle for ToolGroupStyle {
                 ShapeStyle::Color(toolgroup.palette.rim),
             )
         };
+        let (background, rim) = match crate::titlebar::palette_cell() {
+            Some(cell) => (ShapeStyle::Color(cell), ShapeStyle::Clear),
+            None => (background, rim),
+        };
         let compact = crate::compact::toolbar_style() == Some(WindowToolbarStyle::UnifiedCompact);
         let slim = crate::compact::slim_toolbar_items();
         let height = TOOLGROUP.height as f32;

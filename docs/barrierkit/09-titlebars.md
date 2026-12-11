@@ -334,8 +334,9 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
 
 - `ToolbarSpacer::flexible()` ends the left side: the `Automatic` items before
   it go next to the `Navigation` items and the ones after it go to the right
-  zone. `ToolbarSpacer::fixed()` adds one gap (`TitlebarStyle::item_gap`)
-  to the zone where it falls.
+  zone. `ToolbarSpacer::fixed()` ends the glass group where it falls and adds
+  no width, as the spaces of Finder's default set: its capsules stay `item_gap`
+  apart either way (Fushi's `docs/finder-window.md`, macOS 27.2).
 - Items in a zone are `item_gap` (`SETTINGS.toolbar_item_gap`, 6, as NSToolbar spaces Finder's capsules) apart; the bar's ends keep `sidebar_padding_x` (7). A `.left` view comes first in
   the left zone and replaces the sidebar toggle.
 - A bar with toolbar items is the unified one.
@@ -390,8 +391,8 @@ The recipe is [`toolbar_items.rs`](../../crates/bk/examples/toolbar_items.rs).
   in the center, and `.primaryAction` and `.automatic` items trail in the order
   declared. Apple's page for `primaryAction` says "leading edge" for macOS; the
   probe disagrees and the kit follows the probe. The same probe showed no effect
-  of `ToolbarSpacer` in a plain `.toolbar { }`, so the spacer follows Apple's
-  description of it (a gap, or a push).
+  of `ToolbarSpacer` in a plain `.toolbar { }`: a fixed one only parts the
+  glass, a flexible one pushes.
 - `.shared_background_visibility(Visibility::Hidden)`, SwiftUI's
   `sharedBackgroundVisibility(.hidden)`, draws one item without the toolbar's
   glass and apart from the group of its neighbours. Finder's Quick Look panel
@@ -439,8 +440,19 @@ Customize Toolbar… in that menu, or `titlebar::run_customization_palette()`
 Toolbar…), opens Finder's palette under the bar: each item with a
 `ToolbarItem::id(_)` (AppKit's `itemIdentifier`) is a cell with its label,
 its picture at `TOOLBAR_PALETTE_IN_BAR_OPACITY` and its label in the disabled
-ink while it is in the bar, then Space and Flexible Space; below them the
-default set drawn as a bar; then Show with the display mode, and OK. The cells
+ink while it is in the bar, then Space and Flexible Space. The cells follow
+`Titlebar::toolbar_allowed_items(ids)` (AppKit's
+`toolbarAllowedItemIdentifiers`) when the app gives it, the spaces named
+`ToolbarSpacer::SPACE` and `FLEXIBLE_SPACE`, since Finder's palette order is
+not its bar's. Below them the default set is drawn as a bar, spaces as boxes
+with their label; then Show with the display mode, and OK.
+
+Each picture is the item's enabled view without glass: a button, group or
+segmented control sits on Finder's near-black cell (`TOOLBAR_PALETTE_CELL_DARK`,
+measured on Finder's palette in Dark; in Light the reduced-transparency white),
+a segmented control shows no chosen segment, a `ToolbarSearch` shows its open
+field with its placeholder, and a label wraps to two lines under the cell's
+`TOOLBAR_PALETTE_CELL_WIDTH`, as Finder's «Obtener información». The cells
 fill rows as Finder's: at least `TOOLBAR_PALETTE_CELL_GAP` apart,
 `TOOLBAR_PALETTE_ITEMS_INSET` in from the edges, every row but the last spread
 to the width. The palette is Finder's width, `TOOLBAR_PALETTE_SHEET_WIDTH`

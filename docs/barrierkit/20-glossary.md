@@ -725,6 +725,9 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `CircleBadge2` | `circlebadge.2` | 2026-11-27 |
 | `RotateLeft` | `rotate.left` | 2026-12-01 |
 | `RotateRight` | `rotate.right` | 2026-12-01 |
+| `Info` | `info` | 2026-12-11 |
+| `ListBulletIndent` | `list.bullet.indent` | 2026-12-11 |
+| `FolderBadgePlus` | `folder.badge.plus` | 2026-12-11 |
 
 ## Helpers
 
@@ -1460,6 +1463,8 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `titlebar::Titlebar::title_draggable`, `title_drop_destination` | method | `navigationDocument(_:)` | `NSWindow.representedURL`'s proxy icon drag | — | The title's icon drags a payload instead of moving the window; files dropped on the title | [9](09-titlebars.md) |
 | `titlebar::Titlebar::title_menu` | method | — | `NSWindow.representedURL`'s document path pop-up | — | The menu a secondary click or a Command click on the title opens, as Finder's folder path menu | [9](09-titlebars.md#titlebar) |
 | `titlebar::Titlebar::toolbar_id` | method | `.toolbar(id:)` | `NSToolbar(identifier:)`, `autosavesConfiguration` | — | The user changes the bar from its context menu; the choice is kept under the id | [9](09-titlebars.md#display-modes-and-the-context-menu) |
+| `titlebar::Titlebar::toolbar_allowed_items` | method | — | `toolbarAllowedItemIdentifiers(_:)` | — | The Customize Toolbar palette's cells in this order, spaces included | [9](09-titlebars.md#customize-toolbar) |
+| `views::toolbar::ToolbarSpacer::SPACE`, `FLEXIBLE_SPACE` | const | — | `NSToolbarItem.Identifier.space`, `.flexibleSpace` | — | The two spaces' ids in `toolbar_allowed_items` | [9](09-titlebars.md#customize-toolbar) |
 | `titlebar::run_customization_palette` | fn | — | `NSToolbar.runCustomizationPalette(_:)` | — | Opens the active window's Customize Toolbar sheet, for View ▸ Customize Toolbar… | [9](09-titlebars.md#customize-toolbar) |
 | `views::toolbar::ToolbarItem::id` | method | the `id` of `ToolbarItem(id:placement:showsByDefault:content:)` | `NSToolbarItem.itemIdentifier` | — | Names the item so the user can add, move and remove it with Customize Toolbar | [9](09-titlebars.md#customize-toolbar) |
 | `views::toolbar::ToolbarItem::shows_by_default` | method | `showsByDefault` of `ToolbarItem(id:placement:showsByDefault:content:)` | `toolbarDefaultItemIdentifiers(_:)` | — | `false` leaves the item out of the default set, in the palette until the user adds it | [9](09-titlebars.md#customize-toolbar) |
@@ -1468,7 +1473,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `views::toolbar::ToolbarItem::collapsed` | method | — | `NSToolbarItemGroup.ControlRepresentation.collapsed` | — | The view the item shows instead while the unified bar lacks room for its own, as Finder's View segments becoming a pop-up | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarItem::menu_form` | method | — | `NSToolbarItem.menuFormRepresentation` | — | The rows the item becomes in the overflow «»» menu when the unified bar runs out of room | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarItemPlacement` | enum | `ToolbarItemPlacement` | — | — | Where an item goes: `Automatic`, `Principal`, `Navigation`, `PrimaryAction`, `Status` | [9](09-titlebars.md#toolbar-items) |
-| `views::toolbar::ToolbarSpacer` | struct | `ToolbarSpacer` (`SpacerSizing` as `fixed()` and `flexible()`) | `NSToolbarItem.Identifier.space`, `.flexibleSpace` | `UIBarButtonItem.SystemItem.fixedSpace`, `.flexibleSpace` | A gap of one padding or the split between the navigation side and the trailing side | [9](09-titlebars.md#toolbar-items) |
+| `views::toolbar::ToolbarSpacer` | struct | `ToolbarSpacer` (`SpacerSizing` as `fixed()` and `flexible()`) | `NSToolbarItem.Identifier.space`, `.flexibleSpace` | `UIBarButtonItem.SystemItem.fixedSpace`, `.flexibleSpace` | The end of a glass group, or the split between the navigation side and the trailing side | [9](09-titlebars.md#toolbar-items) |
 | `views::toolbar::ToolbarContent` | enum | `ToolbarContent` | — | — | What `Titlebar::toolbar` accepts: an item or a spacer | [9](09-titlebars.md#toolbar-items) |
 | `traffic::TrafficLights` | struct | — | `≈ NSWindow.standardWindowButton(_:)` | — | Close, minimize and zoom buttons | [9](09-titlebars.md#traffic-lights) |
 | `traffic::TrafficLights::utility` | method | — | `NSWindow.StyleMask.utilityWindow` | — | The close button alone, as a utility panel's | [8](08-windows.md#utility-windows) |

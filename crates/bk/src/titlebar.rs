@@ -10,6 +10,7 @@ use crate::buttons::MenuButton;
 use crate::compact::{SearchRoom, SearchSlot};
 use crate::controls::ToolGroup;
 use crate::drag::{DragPayload, use_drag_source};
+use crate::environment::{use_environment, use_provide_environment};
 use crate::i18n::text;
 use crate::menu::CheckState;
 use crate::menu::MenuItem;
@@ -79,6 +80,7 @@ pub struct Titlebar {
     left: Option<Element>,
     sidebar_toggle: bool,
     toolbar_id: Option<&'static str>,
+    allowed_items: Vec<&'static str>,
     title_menu: Option<(Vec<MenuItem>, Callback<String, ()>)>,
     title_icon: Option<Element>,
     title_drag: Option<Callback<(), DragPayload>>,
@@ -114,6 +116,7 @@ impl Titlebar {
             left: None,
             sidebar_toggle: true,
             toolbar_id: None,
+            allowed_items: Vec::new(),
             title_menu: None,
             title_icon: None,
             title_drag: None,
@@ -180,6 +183,13 @@ impl Titlebar {
     /// under `id` across launches, as AppKit's `NSToolbar(identifier:)` with `autosavesConfiguration`.
     pub fn toolbar_id(mut self, id: &'static str) -> Self {
         self.toolbar_id = Some(id);
+        self
+    }
+
+    /// AppKit's `toolbarAllowedItemIdentifiers`: the Customize Toolbar palette's cells in this order, spaces as
+    /// `ToolbarSpacer::SPACE` and `FLEXIBLE_SPACE`; without it, each item with an id in the bar's order, then the spaces.
+    pub fn toolbar_allowed_items(mut self, ids: &[&'static str]) -> Self {
+        self.allowed_items = ids.to_vec();
         self
     }
 
@@ -778,9 +788,11 @@ impl Component for Titlebar {
                 let toolbar = self.toolbar.clone();
                 let title = self.title.clone().unwrap_or_default();
                 let customizing = *host.customizing.read();
+                let allowed = allowed_ids(&self.toolbar, &self.allowed_items);
                 host.attach(rect().width(Size::fill()).child(bar))
                     .maybe_child(customizing.then(|| CustomizationOverlay {
                         toolbar,
+                        allowed,
                         title,
                         host,
                         bar_height: height,
@@ -1154,8 +1166,8 @@ struct ToolbarConfig {
     items: Option<Vec<String>>,
 }
 
-const SPACE: &str = "space";
-const FLEXIBLE_SPACE: &str = "flexible-space";
+const SPACE: &str = ToolbarSpacer::SPACE;
+const FLEXIBLE_SPACE: &str = ToolbarSpacer::FLEXIBLE_SPACE;
 
 // The bar the user arranged: items without an id first, as declared, then each id in the user's order (unknown ids
 // dropped); without an arrangement, every declared item that shows by default.
@@ -1194,6 +1206,21 @@ fn default_ids(toolbar: &[ToolbarContent]) -> Vec<String> {
             ToolbarContent::Spacer(_) => Some(SPACE.to_string()),
             ToolbarContent::Item(_) => None,
         })
+        .collect()
+}
+
+// The palette's cells in order: the app's, or each item with an id as declared, then the two spaces.
+fn allowed_ids(toolbar: &[ToolbarContent], allowed: &[&'static str]) -> Vec<&'static str> {
+    if !allowed.is_empty() {
+        return allowed.to_vec();
+    }
+    toolbar
+        .iter()
+        .filter_map(|content| match content {
+            ToolbarContent::Item(item) => item.id,
+            ToolbarContent::Spacer(_) => None,
+        })
+        .chain([SPACE, FLEXIBLE_SPACE])
         .collect()
 }
 
@@ -1258,6 +1285,7 @@ fn dropped(
 #[derive(PartialEq)]
 struct CustomizationPalette {
     toolbar: Vec<ToolbarContent>,
+    allowed: Vec<&'static str>,
     title: Cow<'static, str>,
     host: ToolbarHost,
     width: f32,
@@ -1288,15 +1316,17 @@ impl Component for CustomizationPalette {
         let cell = |view: Element, label: Cow<'static, str>, in_bar: bool, id: &'static str| {
             // An item already in the bar fades its picture and labels it in the disabled ink, as Finder's.
             let body = move |in_bar: bool| {
+                // Pictures share one band, so the labels line up and a long one wraps below, as Finder's.
                 rect()
                     .min_width(Size::px(TOOLBAR_PALETTE_CELL_WIDTH))
                     .height(Size::px(TOOLBAR_PALETTE_CELL_HEIGHT))
                     .direction(Direction::Vertical)
                     .cross_align(Alignment::Center)
-                    .main_align(Alignment::Center)
                     .spacing(TOOLBAR_LABEL_GAP)
                     .child(
                         rect()
+                            .height(Size::px(TOOLGROUP.height as f32))
+                            .center()
                             .interactive(false)
                             .opacity(if in_bar {
                                 TOOLBAR_PALETTE_IN_BAR_OPACITY
@@ -1305,7 +1335,12 @@ impl Component for CustomizationPalette {
                             })
                             .child(view.clone()),
                     )
-                    .child(crate::compact::toolbar_label(label.clone(), !in_bar))
+                    .child(
+                        crate::compact::toolbar_label(label.clone(), !in_bar)
+                            .max_lines(2)
+                            .width(Size::px(TOOLBAR_PALETTE_CELL_WIDTH))
+                            .text_align(TextAlign::Center),
+                    )
             };
             let ghost = ToolbarLook(body(false).into_element()).into_element();
             body(in_bar)
@@ -1317,33 +1352,32 @@ impl Component for CustomizationPalette {
                 .into_element()
         };
         let separator = theme::color(paints.color(&ShapeStyle::Role(Role::Separator)));
-        let items = self.toolbar.iter().filter_map(|content| match content {
-            ToolbarContent::Item(item) => {
-                let id = item.id?;
-                let label = item.label.clone().or(form_title(item).0)?;
-                let in_bar = arranged.iter().any(|shown| shown == id);
-                Some(cell(capsule(item), label, in_bar, id))
-            }
-            ToolbarContent::Spacer(_) => None,
-        });
-        let spaces = [
-            cell(
+        let items = self.allowed.iter().filter_map(|&id| match id {
+            SPACE => Some(cell(
                 space_box(false, separator),
                 text!("toolbar-space").into(),
                 false,
                 SPACE,
-            ),
-            cell(
+            )),
+            FLEXIBLE_SPACE => Some(cell(
                 space_box(true, separator),
                 text!("toolbar-flexible-space").into(),
                 false,
                 FLEXIBLE_SPACE,
-            ),
-        ];
+            )),
+            id => {
+                let item = self.toolbar.iter().find_map(|content| match content {
+                    ToolbarContent::Item(item) if item.id == Some(id) => Some(item),
+                    _ => None,
+                })?;
+                let label = item.label.clone().or(form_title(item).0)?;
+                let in_bar = arranged.iter().any(|shown| shown == id);
+                Some(cell(capsule(item), label, in_bar, id))
+            }
+        });
         // Each cell reports its width, so the rows break as Finder's do whatever an item's view measures.
         let mut widths = use_state(Vec::<f32>::new);
         let cells: Vec<Element> = items
-            .chain(spaces)
             .enumerate()
             .map(|(index, cell)| {
                 rect()
@@ -1382,6 +1416,20 @@ impl Component for CustomizationPalette {
                         .into_element();
                     Some(crate::compact::toolbar_labeled(view, label, true))
                 }
+                ToolbarContent::Spacer(spacer) => Some(crate::compact::toolbar_labeled(
+                    rect()
+                        .height(Size::px(TOOLGROUP.height as f32))
+                        .center()
+                        .child(space_box(spacer.flexible, separator))
+                        .into_element(),
+                    if spacer.flexible {
+                        text!("toolbar-flexible-space")
+                    } else {
+                        text!("toolbar-space")
+                    }
+                    .into(),
+                    true,
+                )),
                 _ => None,
             })
             .collect();
@@ -1498,15 +1546,31 @@ impl Component for CustomizationPalette {
     }
 }
 
-// The palette's cells and default set draw as the bar does (glass capsules, toolbar metrics); Show and OK do not.
+// The palette's cells and default set draw as the bar does (toolbar metrics), each item enabled on Finder's dark cell
+// instead of its glass; Show and OK do not.
 #[derive(PartialEq)]
 struct ToolbarLook(Element);
 
 impl Component for ToolbarLook {
     fn render(&self) -> impl IntoElement {
         crate::compact::use_toolbar_items(Some(WindowToolbarStyle::Unified));
+        use_provide_environment(PalettePicture(true));
         self.0.clone()
     }
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) struct PalettePicture(pub(crate) bool);
+
+// Finder's palette cell under an item's picture (macOS 27.2 Dark capture, toolbar-customize.md); `None` outside it.
+pub(crate) fn palette_cell() -> Option<ctdesign::Rgba> {
+    use_environment::<PalettePicture>().0.then(|| {
+        crate::styles::per_scheme([
+            ctdesign::GLASS_TOOLGROUP_REDUCED_LIGHT,
+            ctdesign::TOOLBAR_PALETTE_CELL_DARK,
+            ctdesign::TOOLBAR_PALETTE_CELL_DARK,
+        ])
+    })
 }
 
 fn capsule(item: &ToolbarItem) -> Element {
@@ -1568,6 +1632,7 @@ fn stretch_glyph(width: f32, ink: Color) -> Rect {
 #[derive(PartialEq)]
 struct CustomizationOverlay {
     toolbar: Vec<ToolbarContent>,
+    allowed: Vec<&'static str>,
     title: Cow<'static, str>,
     host: ToolbarHost,
     bar_height: f32,
@@ -1595,7 +1660,11 @@ impl Component for CustomizationOverlay {
         });
         use_drop(move || covered.request_focus());
         let window = *Platform::get().current_window().root_size.read();
-        let content = (self.toolbar.clone(), self.title.clone());
+        let content = (
+            self.toolbar.clone(),
+            self.allowed.clone(),
+            self.title.clone(),
+        );
         let mut shared = use_hook(|| State::create_global(content.clone()));
         shared.set_if_modified(content);
         let placed = use_hook(|| State::create_global(palette_origin(window.width, bar_height)));
@@ -1657,7 +1726,7 @@ impl Component for CustomizationOverlay {
 
 #[derive(PartialEq)]
 struct PalettePopup {
-    shared: State<(Vec<ToolbarContent>, Cow<'static, str>)>,
+    shared: State<(Vec<ToolbarContent>, Vec<&'static str>, Cow<'static, str>)>,
     host: ToolbarHost,
     // The popup's top left in the bar's window, where a drag over the bar is measured.
     origin: State<(f32, f32)>,
@@ -1667,13 +1736,14 @@ struct PalettePopup {
 impl Component for PalettePopup {
     fn render(&self) -> impl IntoElement {
         let host = self.host;
-        let (toolbar, title) = self.shared.read().clone();
+        let (toolbar, allowed, title) = self.shared.read().clone();
         let (origin, mut placed) = (*self.origin.read(), self.origin);
         let handle = use_hook(PopupHandle::get);
         let mut height = self.height;
         let sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
         let palette = CustomizationPalette {
             toolbar,
+            allowed,
             title,
             host,
             width: TOOLBAR_PALETTE_SHEET_WIDTH - 2.0 * sheet.padding,
@@ -2281,7 +2351,7 @@ impl Titlebar {
     ) -> ToolbarSlots {
         let gap = style.item_gap;
         let toolbar = self.fitted_toolbar(toolbar, overflow);
-        let sections = lay_out(&toolbar, gap);
+        let sections = lay_out(&toolbar);
         if self.shows_title {
             ToolbarSlots {
                 navigation: row(sections.navigation, gap),

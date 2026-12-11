@@ -104,10 +104,14 @@ impl ControlStyle for SegmentedControlStyle {
                 ..BODY
             },
         };
-        if crate::compact::toolbar_glass() {
-            style.on_glass()
-        } else {
-            style
+        match crate::titlebar::palette_cell() {
+            _ if crate::compact::toolbar_glass() => style.on_glass(),
+            Some(cell) => Self {
+                background: StateValue::new(ShapeStyle::Color(cell)),
+                selected: StateValue::new(ShapeStyle::Clear),
+                ..style.on_glass()
+            },
+            None => style,
         }
     }
 }

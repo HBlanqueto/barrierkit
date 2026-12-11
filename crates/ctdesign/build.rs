@@ -150,6 +150,8 @@ TOOLBAR_PALETTE_SHEET_HEIGHT f32 components.toolbar-palette.sheet-height
 TOOLBAR_PALETTE_SPACE f32 components.toolbar-palette.space
 TOOLBAR_PALETTE_FLEXIBLE_SPACE_WIDTH f32 components.toolbar-palette.flexible-space-width
 TOOLBAR_PALETTE_IN_BAR_OPACITY f32 components.toolbar-palette.in-bar-opacity
+TOOLBAR_PALETTE_CELL_DARK Rgba components.toolbar-palette.cell-dark
+TOOLBAR_PALETTE_SEARCH_WIDTH f32 components.toolbar-palette.search-width
 TOOLBAR_ICON_AND_LABEL_HEIGHT f32 components.toolbar-display.icon-and-label-height
 TOOLBAR_LABEL_SIZE f32 components.toolbar-display.label-size
 TOOLBAR_LABEL_GAP f32 components.toolbar-display.label-gap

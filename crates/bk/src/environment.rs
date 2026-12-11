@@ -69,6 +69,7 @@ pub fn use_is_enabled() -> bool {
     use_environment::<IsEnabled>().0
 }
 
+// A palette picture shows the item enabled, as Finder's palette, whatever the item's state in the bar.
 pub(crate) fn use_disabled(disabled: bool) -> bool {
-    disabled || !use_is_enabled()
+    (disabled || !use_is_enabled()) && !use_environment::<crate::titlebar::PalettePicture>().0
 }

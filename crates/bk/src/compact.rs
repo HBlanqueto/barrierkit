@@ -1,9 +1,9 @@
 use ctdesign::{
-    ControlSize, GLASS_CONTROL, TOOLBAR_LABEL_GAP, TOOLBAR_LABEL_SIZE, TOOLBAR_PILL_HEIGHT,
-    TOOLBAR_PILL_PADDING_X, TOOLBAR_SEARCH_COLLAPSE_BOUNCE, TOOLBAR_SEARCH_COLLAPSE_MS,
-    TOOLBAR_SEARCH_EXPAND_BOUNCE, TOOLBAR_SEARCH_EXPAND_MS, TOOLBAR_SEARCH_GLYPH_BOUNCE,
-    TOOLBAR_SEARCH_GLYPH_MS, TOOLBAR_SEARCH_INK_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH,
-    TOOLBAR_SEARCH_RING_MS, TOOLGROUP,
+    ControlSize, GLASS_CONTROL, TOOLBAR_LABEL_GAP, TOOLBAR_LABEL_SIZE,
+    TOOLBAR_PALETTE_SEARCH_WIDTH, TOOLBAR_PILL_HEIGHT, TOOLBAR_PILL_PADDING_X,
+    TOOLBAR_SEARCH_COLLAPSE_BOUNCE, TOOLBAR_SEARCH_COLLAPSE_MS, TOOLBAR_SEARCH_EXPAND_BOUNCE,
+    TOOLBAR_SEARCH_EXPAND_MS, TOOLBAR_SEARCH_GLYPH_BOUNCE, TOOLBAR_SEARCH_GLYPH_MS,
+    TOOLBAR_SEARCH_INK_WIDTH, TOOLBAR_SEARCH_OPEN_WIDTH, TOOLBAR_SEARCH_RING_MS, TOOLGROUP,
 };
 use freya_core::prelude::*;
 use std::borrow::Cow;
@@ -663,7 +663,10 @@ impl Component for ToolbarSearch {
             .unwrap_or_default();
         let full = room.full.filter(|_| self.collapsed);
         let tokens_held = self.tokens.is_some_and(|tokens| !tokens.read().is_empty());
+        // Finder's palette pictures the search as its open field.
+        let cell = crate::titlebar::palette_cell();
         let open = !self.collapsed
+            || cell.is_some()
             || full.is_some()
             || *opened.read()
             || !self.value.read().is_empty()
@@ -683,6 +686,7 @@ impl Component for ToolbarSearch {
         );
         let circle = TOOLGROUP.height as f32;
         let rest = match (self.collapsed, full) {
+            _ if cell.is_some() => TOOLBAR_PALETTE_SEARCH_WIDTH,
             (_, Some(full)) => full,
             (true, None) => TOOLBAR_SEARCH_OPEN_WIDTH,
             (false, None) => style.width,
@@ -761,20 +765,27 @@ impl Component for ToolbarSearch {
             .maybe(self.on_choose.is_some(), |field| {
                 field.on_navigate(on_navigate)
             })
-            .auto_focus(self.collapsed && full.is_none())
+            .auto_focus(self.collapsed && full.is_none() && cell.is_none())
             .on_focus_change(move |now: bool| {
                 focused.set(now);
                 if !now {
                     opened.set(false);
                 }
             })
-            .maybe(on_glass, |field| {
+            .maybe(on_glass || cell.is_some(), |field| {
                 field.style(move |style| SearchFieldStyle {
                     height,
                     padding_x: GLASS_CONTROL.search_padding_x,
                     icon_gap: GLASS_CONTROL.search_gap,
                     background: StateValue::new(ShapeStyle::Clear),
                     border: StateValue::new(ShapeStyle::Clear),
+                    ..style
+                })
+            })
+            .maybe(cell.is_some(), |field| {
+                field.style(|style| SearchFieldStyle {
+                    placeholder: StateValue::new(ShapeStyle::Role(Role::Label)),
+                    icon: StateValue::new(ShapeStyle::Role(Role::Label)),
                     ..style
                 })
             });
@@ -803,6 +814,7 @@ impl Component for ToolbarSearch {
             .height(Size::px(circle))
             .corner_radius(circle / 2.0)
             .overflow(Overflow::Clip)
+            .map(cell, |el, cell| el.background(crate::theme::color(cell)))
             .on_sized(move |event: Event<SizedEventData>| field_area.set_if_modified(event.area))
             .on_global_key_down(move |event: Event<KeyboardEventData>| {
                 if event.key == Key::Named(NamedKey::Escape) && *focused.peek() {
@@ -943,7 +955,7 @@ impl ToolbarSearch {
 }
 
 // The text of a toolbar item in `IconAndLabel` and `LabelOnly` modes: AppKit's 11 pt toolbar label (Finder, macOS 27.2).
-pub(crate) fn toolbar_label(text: Cow<'static, str>, enabled: bool) -> Element {
+pub(crate) fn toolbar_label(text: Cow<'static, str>, enabled: bool) -> Label {
     let ink = if enabled {
         Role::SecondaryLabel
     } else {
@@ -964,7 +976,6 @@ pub(crate) fn toolbar_label(text: Cow<'static, str>, enabled: bool) -> Element {
         .color(
             Paints::current(ControlState::default()).fill(&StateValue::new(ShapeStyle::Role(ink))),
         )
-        .into_element()
 }
 
 // A toolbar item in `IconAndLabel` mode: its capsule with the label under it.

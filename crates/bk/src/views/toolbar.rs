@@ -1,7 +1,7 @@
 use freya_core::prelude::*;
 use std::any::TypeId;
 use std::borrow::Cow;
-use torin::prelude::{Alignment, Direction, Size};
+use torin::prelude::{Alignment, Direction};
 
 use crate::buttons::MenuButton;
 use crate::compact::{IconButton, WithoutSharedBackground};
@@ -141,6 +141,11 @@ pub struct ToolbarSpacer {
 }
 
 impl ToolbarSpacer {
+    /// `NSToolbarItem.Identifier.space`, for `Titlebar::toolbar_allowed_items`.
+    pub const SPACE: &'static str = "space";
+    /// `NSToolbarItem.Identifier.flexibleSpace`, for `Titlebar::toolbar_allowed_items`.
+    pub const FLEXIBLE_SPACE: &'static str = "flexible-space";
+
     pub fn flexible() -> Self {
         Self { flexible: true }
     }
@@ -222,7 +227,7 @@ fn section(placement: ToolbarItemPlacement, automatic: Section) -> Section {
     }
 }
 
-pub(crate) fn lay_out(content: &[ToolbarContent], gap: f32) -> Sections {
+pub(crate) fn lay_out(content: &[ToolbarContent]) -> Sections {
     let flexible = |content: &ToolbarContent| matches!(content, ToolbarContent::Spacer(spacer) if spacer.flexible);
     let mut automatic = if content.iter().any(flexible) {
         Section::Navigation
@@ -243,9 +248,8 @@ pub(crate) fn lay_out(content: &[ToolbarContent], gap: f32) -> Sections {
                 pieces[at(automatic)].close();
                 automatic = Section::Trailing;
             }
-            ToolbarContent::Spacer(_) => {
-                pieces[at(automatic)].push(rect().width(Size::px(gap)).into_element(), false)
-            }
+            // A space only parts the glass, as Finder's default set in macOS 27 (docs/barrierkit/09-titlebars.md).
+            ToolbarContent::Spacer(_) => pieces[at(automatic)].close(),
         }
     }
     let [navigation, center, trailing] = pieces.map(Pieces::finish);
