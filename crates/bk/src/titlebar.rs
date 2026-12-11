@@ -2193,7 +2193,10 @@ fn overflow_item(
             .on_sized(move |event: Event<SizedEventData>| {
                 overflow.measure_button(event.area.width())
             })
-            .child(ToolGroup::new().child(menu)),
+            .child(crate::environment::EnvironmentScope::new(
+                crate::controls::OverflowGlass(true),
+                ToolGroup::new().child(menu),
+            )),
     ))
 }
 

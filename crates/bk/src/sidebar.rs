@@ -916,8 +916,8 @@ impl Component for SidebarSection {
         };
 
         let measured = use_state(|| 0.0f32);
-        let progress =
-            crate::animation::use_animated(f32::from(u8::from(*expanded.read())), style.animation);
+        let target = f32::from(u8::from(*expanded.read()));
+        let progress = crate::animation::use_animated(target, style.animation);
         let inserts = self.on_insert.is_some();
         use_hook(|| inserts.then(|| provide_context(DropsBetween)));
         let mut rows_area = use_state(Area::default);
@@ -988,7 +988,8 @@ impl Component for SidebarSection {
                                 paints.color(style.chevron.resolve(state)),
                                 SECTION_CHEVRON_LOOK,
                             ),
-                            progress,
+                            // Finder's chevron flips in the motion's first frame; only the rows move.
+                            target,
                             (0.0, 0.0),
                             (0.0, 0.0),
                         ))

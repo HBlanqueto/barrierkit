@@ -281,6 +281,8 @@ pub struct WindowControls {
     pub toolbar_on_hover: bool,
     pub(crate) standard_window_buttons_hidden: bool,
     pub ime_preedit: State<String>,
+    // The extra height `grow_height` asked for, which the window's root animates toward.
+    pub(crate) growth: State<f32>,
     pub(crate) primary: Clipboard,
 }
 
@@ -337,6 +339,7 @@ impl WindowControls {
                 == WindowToolbarFullScreenVisibility::OnHover,
             standard_window_buttons_hidden: options.standard_window_buttons_hidden,
             ime_preedit: State::create_global(String::new()),
+            growth: State::create_global(0.0),
             primary,
         }
     }
@@ -505,6 +508,17 @@ impl WindowControls {
         self.send(WindowCommand::Fit(size));
     }
 
+    /// AppKit's `setFrame(_:display:animate:)` for a bar the window adds at its foot, as Finder's status bar: the
+    /// window grows by `height` points (shrinks when negative) with its top edge fixed, on Finder's measured curve.
+    pub fn grow_height(&self, height: f32) {
+        let mut growth = self.growth;
+        *growth.write() += height;
+    }
+
+    pub(crate) fn grow(&self, height: i32) {
+        self.send(WindowCommand::Grow(height));
+    }
+
     // A split view needs `width` for its sidebar, detail and inspector, so the window keeps at least that and its scene's minimum, as Finder's.
     pub(crate) fn require_min_width(&self, width: u32) {
         if self.fixed || self.status.peek().fixed {
@@ -606,6 +620,7 @@ pub(crate) enum WindowCommand {
     MoveTabToNewWindow,
     MergeAllWindows,
     Fit((u32, u32)),
+    Grow(i32),
     MinWidth(u32),
     ImeCursor((i32, i32, i32, i32)),
     FieldCursor((i32, i32, i32, i32)),

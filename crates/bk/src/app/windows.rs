@@ -576,7 +576,12 @@ fn content_top(
 fn fitted(options: &WindowOptions, top: f32, content: AppComponent) -> Element {
     let inset = rect().padding(Gaps::new(top, 0.0, 0.0, 0.0));
     if options.window_resizability != WindowResizability::ContentSize {
-        return inset.expanded().center().child(content).into_element();
+        return inset
+            .expanded()
+            .center()
+            .child(Growth)
+            .child(content)
+            .into_element();
     }
     let controls = WindowControls::get();
     inset
@@ -586,6 +591,35 @@ fn fitted(options: &WindowOptions, top: f32, content: AppComponent) -> Element {
         })
         .child(content)
         .into_element()
+}
+
+// Follows `WindowControls::grow_height` frame by frame, so the window's foot moves on Finder's status bar curve.
+#[derive(PartialEq)]
+struct Growth;
+
+impl Component for Growth {
+    fn render(&self) -> impl IntoElement {
+        let controls = WindowControls::get();
+        let shown = crate::animation::use_animated(
+            *controls.growth.read(),
+            crate::styles::Animation::Custom {
+                duration_ms: u64::from(ctdesign::GLASS_STATUS_BAR_RESIZE_MS),
+                curve: status_bar_resize,
+            },
+        );
+        let applied = use_hook(|| Rc::new(Cell::new(0)));
+        let step = shown.round() as i32 - applied.get();
+        if step != 0 {
+            applied.set(applied.get() + step);
+            controls.grow(step);
+        }
+        rect().position(Position::new_absolute())
+    }
+}
+
+fn status_bar_resize(progress: f32) -> f32 {
+    let [x1, y1, x2, y2] = ctdesign::GLASS_STATUS_BAR_RESIZE_CURVE;
+    ctdesign::cubic_bezier(x1, y1, x2, y2, progress)
 }
 
 #[derive(Clone)]

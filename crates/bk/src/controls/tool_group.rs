@@ -2,6 +2,10 @@ use super::*;
 use crate::elements::forward_key;
 use crate::titlebar::WindowToolbarStyle;
 
+// The toolbar's «»» group, whose glass the compositor moves on Finder's overflow spring.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) struct OverflowGlass(pub(crate) bool);
+
 #[derive(PartialEq)]
 pub struct ToolGroup {
     children: Vec<Element>,
@@ -68,6 +72,7 @@ impl Component for ToolGroup {
     forward_key!();
 
     fn render(&self) -> impl IntoElement {
+        let overflow = crate::environment::use_environment::<OverflowGlass>().0;
         crate::compact::use_toolbar_items_or(WindowToolbarStyle::Unified);
         crate::compact::use_toolbar_item_alone(self.children.len() == 1);
         let style: ToolGroupStyle = resolve(&self.style);
@@ -172,6 +177,7 @@ impl Component for ToolGroup {
                     (HAIRLINE, HAIRLINE),
                     crate::platform::backdrop::GlassLook {
                         toolbar: true,
+                        overflow,
                         ..Default::default()
                     },
                 ))

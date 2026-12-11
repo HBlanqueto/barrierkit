@@ -66,7 +66,8 @@ token with its own duration (`SWITCH.transition_ms`,
 | Element | Duration | Curve |
 |---|---|---|
 | `Switch` knob | `SWITCH.transition_ms` | `Spring`, bounce `SWITCH.transition_bounce` (ω0 15, ζ 0.75, [measured](../research/macos-motion-controls.md#2-animated)) |
-| `DisclosureGroup` and `SidebarSection`, expanding and collapsing: the rows unroll and the chevron turns 90 degrees | `DURATION_DISCLOSURE_MS` | `ease_default`, Core Animation's default Bézier (0.25, 0.1, 0.25, 1); a click animates, the child rows stay mounted until the end (measured on SwiftUI's `DisclosureGroup`, `List(children:)` and `Section(isExpanded:)`) |
+| `SidebarSection`, expanding and collapsing: the rows unroll and the chevron flips at once (Finder's sidebar, measured on macOS 27.2) | `DURATION_OUTLINE_EXPAND_MS` | `ease_out_appkit` (0, 0, 0.58, 1) both ways |
+| `DisclosureGroup`, expanding and collapsing: the rows unroll and the chevron turns 90 degrees | `DURATION_DISCLOSURE_MS` | `ease_default`, Core Animation's default Bézier (0.25, 0.1, 0.25, 1); a click animates, the child rows stay mounted until the end (measured on SwiftUI's `DisclosureGroup`, `List(children:)` and `Section(isExpanded:)`) |
 | `OutlineView` expanding a row | `DURATION_OUTLINE_EXPAND_MS` | `ease_out_appkit`, Core Animation's `easeOut` (0, 0, 0.58, 1); collapsing and the chevron are instant, as `NSOutlineView` (`OutlineViewStyle.animation`) |
 | Showing or hiding the sidebar by the toggle (button, shortcut, menu) or inside `with_animation`; the inspector always | `DURATION_BASE` | `ease_in_ease_out`, Core Animation's `easeInEaseOut` (measured on the sidebar of a SwiftUI `NavigationSplitView`) |
 | Sidebar width while dragging, by keys or by a double click on the divider | none | One frame, as AppKit |

@@ -427,7 +427,7 @@ Animations:
 | Present, `runModal` | About the screen centre: scale 0.03 → 1.19 (+268 ms) → 1.005 (+410); alpha linear over 420 ms; 430 ms | measured | MP §2 |
 | Dismiss, `runModal` | One frame | measured | MP §2 |
 
-Token: `CORNER_ALERT` (`components.dialog.radius` 26), `DIALOG_ALERT_WIDTH` (260) and the other `DIALOG_ALERT_*` metrics. None for the motion (`SPRING_ALERT_MS` is not in ctdesign) and the shadow. Added for the compositor: `GLASS_ALERT_*` (scales, present, fade, dismiss), `GLASS_ALERT_*_SHADOW` (modal and sheet).
+Token: `CORNER_ALERT` (`components.dialog.radius` 26), `DIALOG_ALERT_WIDTH` (260) and the other `DIALOG_ALERT_*` metrics. None for the motion (`SPRING_ALERT_MS` is not in ctdesign) and the shadow. Added for the compositor: `GLASS_ALERT_*` (scales, present, fade, dismiss), `GLASS_ALERT_*_SHADOW` (modal and sheet). The scale runs from `START_SCALE` at `SCALE_START_MS` (21) to `PEAK_SCALE` at `PEAK_MS` (161) on `SCALE_IN_CURVE` (0.35, 0, 0.6, 0.15), fitted to the three samples between them within 0.002, then settles to 1 by `PRESENT_MS`. The sheet's parent dim has no curve of its own: it moves with the sheet's y, on `GLASS_SHEET_SLIDE_IN_CURVE` and `_SLIDE_OUT_CURVE`.
 
 ## 12. Tooltips
 

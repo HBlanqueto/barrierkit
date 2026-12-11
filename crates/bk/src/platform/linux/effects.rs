@@ -51,7 +51,7 @@ pub(crate) struct Effects {
 impl Effects {
     pub(crate) fn bind(globals: &GlobalList, queue: &QueueHandle<Runtime>) -> Option<Self> {
         let manager = globals
-            .bind::<LimitlessEffectsV1, _, _>(queue, 1..=2, ())
+            .bind::<LimitlessEffectsV1, _, _>(queue, 1..=3, ())
             .ok()?;
         Some(Self {
             manager,
@@ -132,6 +132,16 @@ impl Backdrop {
         }
     }
 
+    // Version 3 lets the compositor tell a capsule that keeps living from one that splits off, and spot the «»» one.
+    fn set_ids(&self, ids: &[u32], overflow: u32) {
+        if let Kind::Glass(glass, _) = &self.kind
+            && glass.version() >= 3
+        {
+            glass.set_ids(ids.iter().flat_map(|id| id.to_ne_bytes()).collect());
+            glass.set_overflow(overflow);
+        }
+    }
+
     fn destroy(self) {
         match self.kind {
             Kind::Visual(visual) => visual.destroy(),
@@ -193,6 +203,7 @@ impl Applied {
         }
         if let Some(open) = &self.backdrop {
             open.set_shape(new.backdrop.radius, packed(&new.backdrop.rects));
+            open.set_ids(&new.backdrop.ids, new.backdrop.overflow);
         }
     }
 

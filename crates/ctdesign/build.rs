@@ -214,6 +214,9 @@ GLASS_SHEET_RESIZE_MS u32 components.glass.sheet.resize-ms
 GLASS_SHEET_RESIZE_CURVE [f32;4] components.glass.sheet.resize-curve
 GLASS_ALERT_START_SCALE f32 components.glass.alert.start-scale
 GLASS_ALERT_PEAK_SCALE f32 components.glass.alert.peak-scale
+GLASS_ALERT_SCALE_START_MS u32 components.glass.alert.scale-start-ms
+GLASS_ALERT_PEAK_MS u32 components.glass.alert.peak-ms
+GLASS_ALERT_SCALE_IN_CURVE [f32;4] components.glass.alert.scale-in-curve
 GLASS_ALERT_PRESENT_MS u32 components.glass.alert.present-ms
 GLASS_ALERT_FADE_IN_MS u32 components.glass.alert.fade-in-ms
 GLASS_ALERT_FADE_IN_CURVE [f32;4] components.glass.alert.fade-in-curve

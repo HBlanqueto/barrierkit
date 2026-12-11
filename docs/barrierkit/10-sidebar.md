@@ -189,7 +189,7 @@ window the selection turns gray.
 ### `SidebarSection`
 
 A titled group of rows. It mounts open; a press on its title collapses or
-opens it over `DURATION_DISCLOSURE_MS` (248 ms) on `ease_default`, as SwiftUI's `Section(isExpanded:)`: the rows unroll and the chevron turns 90 degrees. `SidebarSectionStyle::animation` changes it. A chevron appears on the title on hover
+opens and closes it over `DURATION_OUTLINE_EXPAND_MS` (200 ms) on `ease_out_appkit`, as Finder's sidebar: the rows unroll and the chevron flips in the first frame, without turning. `SidebarSectionStyle::animation` changes it. A chevron appears on the title on hover
 or with the keyboard focus.
 
 | Method | Effect |

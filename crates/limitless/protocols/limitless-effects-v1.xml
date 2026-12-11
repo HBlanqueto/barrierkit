@@ -13,7 +13,7 @@
     The compositor serves it only to BarrierKit clients.
   </description>
 
-  <interface name="limitless_effects_v1" version="2">
+  <interface name="limitless_effects_v1" version="3">
     <request name="destroy" type="destructor"/>
 
     <request name="create_visual_effect">
@@ -50,7 +50,7 @@
     </request>
   </interface>
 
-  <interface name="limitless_visual_effect_v1" version="2">
+  <interface name="limitless_visual_effect_v1" version="3">
     <enum name="blending_mode">
       <description summary="as NSVisualEffectView.BlendingMode"/>
       <entry name="behind_window" value="0" summary="the wallpaper and the windows below the toplevel"/>
@@ -103,7 +103,7 @@
     </request>
   </interface>
 
-  <interface name="limitless_glass_effect_v1" version="2">
+  <interface name="limitless_glass_effect_v1" version="3">
     <enum name="style">
       <entry name="regular" value="0" summary="NSGlassEffectView.Style.regular"/>
       <entry name="clear" value="1" summary="NSGlassEffectView.Style.clear"/>
@@ -151,9 +151,29 @@
       </description>
       <arg name="place" type="uint" enum="place"/>
     </request>
+
+    <request name="set_ids" since="3">
+      <description summary="a stable id for each rect of set_shape">
+        One uint32 per rect of the last set_shape, in the same order; 0 is no
+        id. A rect keeps its id while its capsule lives, so when a capsule's
+        width changes the compositor moves its edges on the springs of
+        ctdesign's GLASS_TOOLGROUP_MORPH_MS and _BOUNCE in place of a jump,
+        and a new id beside a known one is a capsule splitting off. Pending
+        state, applied on wl_surface.commit with set_shape.
+      </description>
+      <arg name="ids" type="array"/>
+    </request>
+    <request name="set_overflow" since="3">
+      <description summary="which rect is the toolbar's overflow capsule">
+        The id, from set_ids, of the toolbar's «»» capsule, whose edge moves
+        on GLASS_OVERFLOW_EDGE_MS and _BOUNCE as it splits off; 0 when the
+        toolbar has none. Pending state, applied on wl_surface.commit.
+      </description>
+      <arg name="id" type="uint"/>
+    </request>
   </interface>
 
-  <interface name="limitless_glass_container_v1" version="2">
+  <interface name="limitless_glass_container_v1" version="3">
     <request name="destroy" type="destructor"/>
     <request name="set_spacing">
       <description summary="GlassEffectContainer spacing in logical pixels"/>
@@ -161,7 +181,7 @@
     </request>
   </interface>
 
-  <interface name="limitless_scroll_edge_effect_v1" version="2">
+  <interface name="limitless_scroll_edge_effect_v1" version="3">
     <enum name="edge">
       <description summary="as SwiftUI's Edge, with physical sides"/>
       <entry name="top" value="0"/>

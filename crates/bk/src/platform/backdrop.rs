@@ -54,6 +54,9 @@ pub(crate) enum Effect {
         tint: Option<Rgba>,
         rim: Option<Rgba>,
         toolbar: bool,
+        // The layout node that declares it, stable while its capsule lives; 0 until `collect` reads it.
+        id: u32,
+        overflow: bool,
     },
     // The platform's own pane glass lies under the container, so the content beside it shows through the glass.
     Pane,
@@ -73,6 +76,8 @@ pub(crate) struct GlassLook {
     pub(crate) tint: Option<Rgba>,
     // A capsule of the window's toolbar, which the compositor draws in Finder's toolbar look.
     pub(crate) toolbar: bool,
+    // The toolbar's «»» capsule, whose edge the compositor moves on Finder's overflow spring.
+    pub(crate) overflow: bool,
 }
 
 #[derive(PartialEq)]
@@ -177,6 +182,8 @@ impl Declared {
                 rim: (!crate::platform::SYSTEM_GLASS_RIM)
                     .then(|| crate::theme::resolved().toolgroup.palette.rim),
                 toolbar: look.toolbar,
+                id: 0,
+                overflow: look.overflow,
             },
             layout: crate::glass::layout(
                 Size::px(width),
@@ -280,8 +287,12 @@ pub(crate) fn collect(tree: &Tree, window: Size2D) -> Vec<Chrome> {
             continue;
         }
         let leaf = leaf.visible_area();
+        let mut effect = declared.effect;
+        if let Effect::Glass { id: glass, .. } = &mut effect {
+            *glass = u32::try_from(id.0.get()).unwrap_or(0);
+        }
         match chromes.iter_mut().find(|chrome| chrome.root == root) {
-            Some(chrome) => chrome.effects.push((declared.effect, leaf)),
+            Some(chrome) => chrome.effects.push((effect, leaf)),
             None => {
                 let nodes = subtree(tree, root);
                 let ancestors = tree
@@ -296,7 +307,7 @@ pub(crate) fn collect(tree: &Tree, window: Size2D) -> Vec<Chrome> {
                     root,
                     nodes: nodes.into(),
                     area: holder.visible_area(),
-                    effects: vec![(declared.effect, leaf)],
+                    effects: vec![(effect, leaf)],
                 });
             }
         }
@@ -367,7 +378,11 @@ pub(crate) struct Backdrop {
     pub(crate) material: Option<WireMaterial>,
     pub(crate) radius: u32,
     pub(crate) rects: Rects,
+    // One id per rect, 0 where it has none (`limitless_glass_effect_v1.set_ids`).
+    pub(crate) ids: Vec<u32>,
     pub(crate) toolbar: bool,
+    // The id of the toolbar's «»» capsule among `ids`, 0 when it has none.
+    pub(crate) overflow: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -422,13 +437,15 @@ impl Requests {
                     }
                 }
                 Effect::Material { material, radius } => {
-                    requests.add_backdrop(wire(material), radius, area, (x, y), scale);
+                    requests.add_backdrop(wire(material), radius, (area, 0), (x, y), scale);
                 }
                 Effect::Glass {
                     radius,
                     clear,
                     spacing,
                     toolbar,
+                    id,
+                    overflow,
                     ..
                 } => {
                     let material = if clear {
@@ -438,13 +455,18 @@ impl Requests {
                     };
                     let first = requests.backdrop.material.is_none();
                     let same_place = first || requests.backdrop.toolbar == toolbar;
-                    if same_place && requests.add_backdrop(material, radius, area, (x, y), scale) {
+                    if same_place
+                        && requests.add_backdrop(material, radius, (area, id), (x, y), scale)
+                    {
                         requests.backdrop.toolbar = toolbar;
+                        if overflow {
+                            requests.backdrop.overflow = id;
+                        }
                         requests.glass_spacing = requests.glass_spacing.max(spacing);
                     }
                 }
                 Effect::Inspector => {
-                    requests.add_backdrop(WireMaterial::Inspector, 0, area, (x, y), scale);
+                    requests.add_backdrop(WireMaterial::Inspector, 0, (area, 0), (x, y), scale);
                 }
                 Effect::ScrollEdge { .. } | Effect::Pane | Effect::Titlebar | Effect::Layer => {}
             }
@@ -456,7 +478,7 @@ impl Requests {
         &mut self,
         material: WireMaterial,
         radius: u32,
-        area: &Area,
+        (area, id): (&Area, u32),
         (x, y): (i32, i32),
         scale: f32,
     ) -> bool {
@@ -466,6 +488,7 @@ impl Requests {
         if same {
             backdrop.radius = radius;
             backdrop.rects.push(strip_rect(area, (x, y), scale));
+            backdrop.ids.push(id);
         }
         same
     }

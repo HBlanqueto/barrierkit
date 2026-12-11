@@ -1,4 +1,4 @@
-use ctdesign::{BODY, DURATION_DISCLOSURE_MS, Font, SIDEBAR, ease_default};
+use ctdesign::{BODY, DURATION_OUTLINE_EXPAND_MS, Font, SIDEBAR, ease_out_appkit};
 
 use crate::styles::{Animation, ControlStyle, ShapeStyle, StateValue};
 
@@ -16,7 +16,7 @@ pub struct SidebarSectionStyle {
     pub chevron: StateValue<ShapeStyle>,
     /// Tengen: `font`: `BODY` at `SIDEBAR.section_size` with `SIDEBAR.section_weight`.
     pub font: Font,
-    /// Tengen: `Custom { duration_ms: DURATION_DISCLOSURE_MS, curve: ease_default }`, SwiftUI's `Section(isExpanded:)`: the rows unroll and the chevron turns on the same curve; `None` makes them jump.
+    /// Tengen: `Custom { duration_ms: DURATION_OUTLINE_EXPAND_MS, curve: ease_out_appkit }`, Finder's sidebar both ways: the rows unroll while the chevron flips at once; `None` makes them jump.
     pub animation: Animation,
 }
 
@@ -41,8 +41,8 @@ impl ControlStyle for SidebarSectionStyle {
                 ..BODY
             },
             animation: Animation::Custom {
-                duration_ms: DURATION_DISCLOSURE_MS,
-                curve: ease_default,
+                duration_ms: DURATION_OUTLINE_EXPAND_MS,
+                curve: ease_out_appkit,
             },
         }
     }

@@ -454,6 +454,13 @@
   --bk-glass-sheet-resize-curve-3: 0.9;
   --bk-glass-alert-start-scale: 0.9;
   --bk-glass-alert-peak-scale: 1.017;
+  --bk-glass-alert-scale-start-ms: 21;
+  --bk-glass-alert-peak-ms: 161;
+  --bk-glass-alert-scale-in-curve: 0.35 0 0.6 0.15;
+  --bk-glass-alert-scale-in-curve-0: 0.35;
+  --bk-glass-alert-scale-in-curve-1: 0;
+  --bk-glass-alert-scale-in-curve-2: 0.6;
+  --bk-glass-alert-scale-in-curve-3: 0.15;
   --bk-glass-alert-present-ms: 245;
   --bk-glass-alert-fade-in-ms: 118;
   --bk-glass-alert-fade-in-curve: 0 0.1 0.05 0.2;

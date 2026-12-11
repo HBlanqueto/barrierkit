@@ -114,6 +114,7 @@ in.
 | `minimize()` | Minimizes it |
 | `toggle_maximize()` | Maximizes or restores it |
 | `toggle_fullscreen()` | Enters or leaves full screen |
+| `grow_height(points)` | Grows the window by that height (shrinks it when negative) with its top edge fixed, on Finder's status bar curve (`GLASS_STATUS_BAR_RESIZE_MS`, `_CURVE`): a bar added at the window's foot. On Linux a maximized, full-screen or tiled window keeps its size |
 | `move_window()` | Starts a compositor move (`xdg_toplevel.move`) with the last pointer press; on macOS it moves only a `Plain` window ([Window style](#window-style)) |
 | `resize(WindowEdge)` | Starts a compositor resize from that edge with the last pointer press; macOS ignores it |
 | `set_title(title)` | Changes the title the compositor and the menu bar show |

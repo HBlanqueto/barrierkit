@@ -200,7 +200,10 @@ the HAIRLINE. The kit tells it which glass is a toolbar capsule
 look there (`GLASS_TOOLGROUP_*`); under Reduce Transparency that capsule is
 Finder's opaque one, `GLASS_TOOLGROUP_REDUCED_*`: `#191919` with a `#121212`
 outline outside and a `#282828` line inside in dark, `#ffffff` with a `#dadada`
-outline in light. The sidebar stays
+outline in light. From version 3 each capsule also carries the id of the layout
+node that declares it, stable while the capsule lives, and the «»» capsule is
+marked (`set_ids`, `set_overflow`), so the compositor can move a capsule's edges
+on Finder's springs instead of jumping. The sidebar stays
 the kit's own `behind_window` panel: no split view of the system draws it on
 Linux (`NATIVE_PANES`). The inspector's pane does not: a chrome of its own
 holds the effects protocol's `inspector` material over its rect (version 2;

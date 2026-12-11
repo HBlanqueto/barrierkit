@@ -816,6 +816,7 @@ enum Native {
     Title(String),
     Subtitle(String),
     Size(u32, u32),
+    Grow(i32),
     MinWidth(u32),
     Toolbar(TitlebarBar, Option<WindowToolbarStyle>),
     Movable(bool),
@@ -897,6 +898,12 @@ fn native(id: u64, command: Native) {
                 frame.size.width += min.width - content.size.width;
                 window.setFrame_display(frame, true);
             }
+        }
+        Native::Grow(height) => {
+            let mut frame = window.frame();
+            frame.size.height += f64::from(height);
+            frame.origin.y -= f64::from(height);
+            window.setFrame_display(frame, true);
         }
         Native::Size(width, height) => {
             let size = NSSize::new(f64::from(width), f64::from(height));
@@ -2119,6 +2126,7 @@ impl Runtime {
                         later(id, Native::Subtitle(subtitle.to_string()))
                     }
                     WindowCommand::Fit((width, height)) => later(id, Native::Size(width, height)),
+                    WindowCommand::Grow(height) => later(id, Native::Grow(height)),
                     WindowCommand::MinWidth(width) => later(id, Native::MinWidth(width)),
                     WindowCommand::Bar(bar, style) => later(id, Native::Toolbar(bar, style)),
                     WindowCommand::ImeCursor(area) | WindowCommand::FieldCursor(area) => {
