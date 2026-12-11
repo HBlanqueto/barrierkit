@@ -445,7 +445,8 @@ fill rows as Finder's: at least `TOOLBAR_PALETTE_CELL_GAP` apart,
 `TOOLBAR_PALETTE_ITEMS_INSET` in from the edges, every row but the last spread
 to the width. The palette is Finder's width, `TOOLBAR_PALETTE_SHEET_WIDTH`
 (1069), and as tall as its rows need (Finder's three rows make 500), centred
-under the bar and past a narrower window's edges, on the sheet material.
+under the bar and past a narrower window's edges, on the popover material, which
+blurs the window under it as Finder's sheet does.
 
 | Drag | Effect |
 |---|---|

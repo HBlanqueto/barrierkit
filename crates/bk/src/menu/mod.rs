@@ -166,6 +166,24 @@ impl MenuView {
         let icon_column = icon_column(items, m);
 
         for item in items.iter() {
+            if let MenuItem::Header {
+                label,
+                icon,
+                detail,
+            } = item
+                && (icon.is_some() || detail.is_some())
+            {
+                let title = measure_text_weight(label, m.font_size, m.header_weight.into());
+                let detail = detail
+                    .as_deref()
+                    .map_or(0.0, |detail| measure_text(detail, m.header_font_size));
+                let picture = icon
+                    .as_ref()
+                    .map_or(0.0, |_| m.summary_icon + m.chevron_gap);
+                content_width =
+                    content_width.max(2.0 * m.item_padding_x + picture + title.max(detail));
+                continue;
+            }
             let Some(label) = item.label() else {
                 continue;
             };

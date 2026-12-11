@@ -444,7 +444,7 @@ Popups::get().close(id);
 | `size` | `(100, 100)` | The popup size in logical pixels |
 | `constraint_adjustment` | all off | What the compositor may do when the popup does not fit |
 | `grab` | `false` | Takes the pointer and keyboard grab. A click outside then dismisses it |
-| `sheet` | `false` | On macOS the panel draws AppKit's sheet material and a sheet's corners, as the toolbar's customization palette; elsewhere the content paints its surface |
+| `sheet` | `false` | A sheet's corners over the popover material, which blurs what lies behind it as Finder's Customize Toolbar sheet does (AppKit's sheet material does not blur): AppKit's on macOS, Malaysia's on Linux, as the toolbar's customization palette; elsewhere the content paints its surface |
 | `on_dismissed` | `None` | Called when the popup closes, by `close` or by the compositor |
 
 `PopupAnchor` and `PopupGravity` have the same eight values: `TopLeft`,
@@ -479,6 +479,7 @@ Inside the popup's content, `PopupHandle::get()` gives the popup itself:
 | `reposition(spec)` | Moves it with a new `PopupSpec` (`xdg_popup.reposition`) |
 | `open_child(spec, content)` | Opens a child popup |
 | `opens_left()` | `true` when the compositor placed it to the left of its anchor (a flipped submenu) |
+| `placed()` | Its top left in the parent window as the system placed it, after a slide that keeps it on screen (the toolbar's customization palette measures drags from it) |
 | `scroll_shift()`, `set_scroll_shift(f32)` | How far its content is scrolled, so children anchor to the visible row |
 
 ## Timers

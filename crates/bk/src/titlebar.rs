@@ -49,8 +49,8 @@ use torin::prelude::{Alignment, Area, Content, CursorPoint, Direction, Gaps, Pos
 use crate::ProbeExt;
 use crate::app::DefaultsRevision;
 use crate::platform::{
-    Bar, DecorationResponse, PopupAnchor, PopupGravity, PopupSpec, Popups, WindowControls,
-    WindowStatus,
+    Bar, DecorationResponse, PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupHandle,
+    PopupSpec, Popups, WindowControls, WindowStatus,
 };
 use crate::style::{text_style, with_font};
 use crate::styles::{
@@ -1453,7 +1453,7 @@ impl Component for CustomizationPalette {
                     .on_pointer_down(move |event: Event<PointerEventData>| {
                         host.press(Dragged::DefaultSet, default_ghost.clone(), &event, origin)
                     })
-                    .child(with_font(label(), HEADLINE).text(self.title.clone()))
+                    .child(crate::prelude::Text::new(self.title.clone()).font(HEADLINE))
                     .child(
                         rect()
                             .width(Size::flex(1.0))
@@ -1583,13 +1583,22 @@ impl Component for CustomizationOverlay {
             controls
         });
         use_drop(move || controls.set_movable(true));
+        // A sheet holds the keyboard, as AppKit's: Return and Escape answer it, not the view it covers.
+        let keys = use_hook(AccessibilityId::new_unique);
+        let covered = use_hook(|| {
+            let covered = *Platform::get()
+                .current_window()
+                .focused_accessibility_id
+                .peek();
+            keys.request_focus();
+            covered
+        });
+        use_drop(move || covered.request_focus());
         let window = *Platform::get().current_window().root_size.read();
         let content = (self.toolbar.clone(), self.title.clone());
         let mut shared = use_hook(|| State::create_global(content.clone()));
         shared.set_if_modified(content);
-        let origin = palette_origin(window.width, bar_height);
-        let mut placed = use_hook(|| State::create_global(origin));
-        placed.set_if_modified(origin);
+        let placed = use_hook(|| State::create_global(palette_origin(window.width, bar_height)));
         // The palette's surface reports its height once laid out.
         let height = use_hook(|| State::create_global(TOOLBAR_PALETTE_SHEET_HEIGHT));
         let spec = palette_spec(window.width, bar_height, *height.read());
@@ -1630,8 +1639,11 @@ impl Component for CustomizationOverlay {
             })
             .on_global_pointer_up(move |_| host.drop())
             // The palette takes no keys without a grab: its window answers its OK.
-            .on_global_key_down(move |event: Event<KeyboardEventData>| {
+            .a11y_id(keys)
+            .a11y_focusable(true)
+            .on_key_down(move |event: Event<KeyboardEventData>| {
                 if matches!(event.key, Key::Named(NamedKey::Enter | NamedKey::Escape)) {
+                    event.stop_propagation();
                     customizing.set(false);
                 }
             })
@@ -1656,7 +1668,8 @@ impl Component for PalettePopup {
     fn render(&self) -> impl IntoElement {
         let host = self.host;
         let (toolbar, title) = self.shared.read().clone();
-        let origin = *self.origin.read();
+        let (origin, mut placed) = (*self.origin.read(), self.origin);
+        let handle = use_hook(PopupHandle::get);
         let mut height = self.height;
         let sheet: crate::styles::SheetStyle = resolve(&Theme::tengen());
         let palette = CustomizationPalette {
@@ -1685,6 +1698,10 @@ impl Component for PalettePopup {
                 if pointer_left(at) {
                     return;
                 }
+                // The system may slide the palette to keep it on screen, as Finder moves its window for its sheet.
+                let (x, y) = handle.placed();
+                let origin = (x as f32, y as f32);
+                placed.set_if_modified(origin);
                 let in_window =
                     CursorPoint::new(at.x + f64::from(origin.0), at.y + f64::from(origin.1));
                 host.drag_to(in_window, origin.1)
@@ -1764,6 +1781,10 @@ fn palette_spec(window_width: f32, bar_height: f32, height: f32) -> PopupSpec {
             height.ceil().max(1.0) as u32,
         ),
         sheet: true,
+        constraint_adjustment: PopupConstraintAdjustment {
+            slide_x: true,
+            ..PopupConstraintAdjustment::default()
+        },
         ..PopupSpec::default()
     }
 }

@@ -92,7 +92,8 @@ pub struct Popups {
     pub(crate) last_serial: Rc<Cell<u32>>,
     pub(crate) owner: ObjectId,
     pub(crate) current: Option<PopupId>,
-    pub(crate) opens_left: Rc<Cell<bool>>,
+    // The popup's top left in its parent, as the system placed it.
+    pub(crate) placed: Rc<Cell<(i32, i32)>>,
     pub(crate) scroll_shift: Rc<Cell<f32>>,
     pub(crate) glass_luma: State<Option<f32>>,
 }
@@ -192,7 +193,12 @@ impl PopupHandle {
     }
 
     pub fn opens_left(&self) -> bool {
-        self.popups.opens_left.get()
+        self.popups.placed.get().0 < 0
+    }
+
+    /// The popup's top left in its parent's window, after the system kept it on screen.
+    pub fn placed(&self) -> (i32, i32) {
+        self.popups.placed.get()
     }
 
     pub fn scroll_shift(&self) -> f32 {

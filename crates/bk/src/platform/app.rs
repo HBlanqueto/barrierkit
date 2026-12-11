@@ -132,7 +132,7 @@ pub enum InstanceRole {
     },
     Popup {
         id: PopupId,
-        opens_left: Rc<Cell<bool>>,
+        placed: Rc<Cell<(i32, i32)>>,
         frame: Option<super::popup::PopupFrame>,
     },
     #[cfg(feature = "shell")]
@@ -157,13 +157,9 @@ impl AppInstance {
                 theme,
                 resolved,
             } => (Some(*controls), None, menu, theme, resolved),
-            InstanceRole::Popup {
-                id,
-                opens_left,
-                frame,
-            } => (
+            InstanceRole::Popup { id, placed, frame } => (
                 None,
-                Some((id, opens_left, frame)),
+                Some((id, placed, frame)),
                 None,
                 Theme::tengen(),
                 host.resolved,
@@ -187,9 +183,9 @@ impl AppInstance {
             last_serial: host.last_input_serial.clone(),
             owner,
             current: popup.as_ref().map(|(id, ..)| *id),
-            opens_left: popup
+            placed: popup
                 .as_ref()
-                .map_or_else(Rc::default, |(_, left, _)| left.clone()),
+                .map_or_else(Rc::default, |(_, placed, _)| placed.clone()),
             scroll_shift: Rc::default(),
             glass_luma,
         };

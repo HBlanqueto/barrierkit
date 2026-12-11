@@ -31,7 +31,7 @@ pub(super) struct PopupState {
     parent: Option<PopupId>,
     pub(super) owner: u64,
     on_dismissed: Option<Rc<dyn Fn()>>,
-    opens_left: Rc<Cell<bool>>,
+    placed: Rc<Cell<(i32, i32)>>,
     grabbed: bool,
     arrowed: Option<Retained<NSVisualEffectView>>,
     popover: Option<(Retained<NSPopover>, Retained<PopoverDelegate>)>,
@@ -288,7 +288,7 @@ impl Runtime {
         }
     }
 
-    fn frame_of(parent: &Parent, spec: &PopupSpec, primary: f64) -> (NSRect, bool, Rect) {
+    fn frame_of(parent: &Parent, spec: &PopupSpec, primary: f64) -> (NSRect, Rect) {
         let placed = place(spec, parent.bounds);
         let top = parent.origin.1 + Self::drop_of(parent, spec) + f64::from(placed.y);
         let frame = NSRect::new(
@@ -298,7 +298,7 @@ impl Runtime {
             ),
             NSSize::new(f64::from(placed.width), f64::from(placed.height)),
         );
-        (frame, placed.x < 0, placed)
+        (frame, placed)
     }
 
     fn open_popup(
@@ -314,7 +314,7 @@ impl Runtime {
             return;
         };
         let primary = primary_height(self.mtm);
-        let (frame, opens_left, placed) = Self::frame_of(&parent_window, &spec, primary);
+        let (frame, placed) = Self::frame_of(&parent_window, &spec, primary);
         let window_id = self.next_window;
         self.next_window += 1;
 
@@ -356,7 +356,8 @@ impl Runtime {
             panel.setHasShadow(true);
             panel.setLevel(NSPopUpMenuWindowLevel);
             let (material, corner) = match PopupSurface::of(&spec, popover) {
-                PopupSurface::Sheet => (NSVisualEffectMaterial::Sheet, ctdesign::CORNER_SHEET),
+                // Finder's Customize Toolbar sheet blurs what lies behind it; the sheet material does not.
+                PopupSurface::Sheet => (NSVisualEffectMaterial::Popover, ctdesign::CORNER_SHEET),
                 PopupSurface::Tooltip => {
                     (NSVisualEffectMaterial::ToolTip, ctdesign::CORNER_TOOLTIP)
                 }
@@ -416,7 +417,7 @@ impl Runtime {
             (frame.size.width * scale) as u32,
             (frame.size.height * scale) as u32,
         );
-        let opens_left_flag = Rc::new(Cell::new(opens_left));
+        let placed_cell = Rc::new(Cell::new((placed.x, placed.y)));
         let app = AppInstance::new(
             &self.host(),
             ObjectId::from_raw(window_id),
@@ -425,7 +426,7 @@ impl Runtime {
             physical,
             InstanceRole::Popup {
                 id,
-                opens_left: opens_left_flag.clone(),
+                placed: placed_cell.clone(),
                 frame: PopupFrame::new(true, PopupSurface::of(&spec, popover)),
             },
             |_| {},
@@ -454,7 +455,7 @@ impl Runtime {
                 parent,
                 owner: owner.raw(),
                 on_dismissed: spec.on_dismissed,
-                opens_left: opens_left_flag,
+                placed: placed_cell,
                 grabbed,
                 arrowed,
                 popover: shown,
@@ -489,12 +490,12 @@ impl Runtime {
             return;
         };
         let primary = primary_height(self.mtm);
-        let (frame, opens_left, placed) = Self::frame_of(&parent, spec, primary);
+        let (frame, placed) = Self::frame_of(&parent, spec, primary);
         let drop = Self::drop_of(&parent, spec);
         let owner_view = self.window(owner).map(|window| window.view.clone());
         if let Some(window) = self.window(window_id) {
             if let Some(popup) = &window.popup {
-                popup.opens_left.set(opens_left);
+                popup.placed.set((placed.x, placed.y));
             }
             if let (Some(shown), Some(owner_view)) = (
                 window

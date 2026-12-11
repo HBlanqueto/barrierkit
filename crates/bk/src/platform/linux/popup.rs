@@ -35,7 +35,7 @@ pub(crate) struct PopupInfo {
     pub(crate) id: PopupId,
     parent: Option<PopupId>,
     on_dismissed: Option<Rc<dyn Fn()>>,
-    opens_left: Rc<Cell<bool>>,
+    placed: Rc<Cell<(i32, i32)>>,
     grabbed: bool,
     owner: ObjectId,
     /// The clear band the kit's shadow takes around the popup's window geometry; 0 when the system frames it.
@@ -92,9 +92,9 @@ fn within_geometry(spec: PopupSpec, parent_margin: u32) -> PopupSpec {
 fn material_of(kind: PopupSurface) -> Material {
     match kind {
         PopupSurface::Menu => Material::Menu,
-        PopupSurface::Popover => Material::Popover,
+        // Finder's Customize Toolbar sheet blurs what lies behind it; the sheet material does not.
+        PopupSurface::Popover | PopupSurface::Sheet => Material::Popover,
         PopupSurface::Tooltip => Material::ToolTip,
-        PopupSurface::Sheet => Material::Sheet,
     }
 }
 
@@ -268,7 +268,7 @@ impl Runtime {
         }
         wl_surface.commit();
 
-        let opens_left = Rc::new(Cell::new(false));
+        let placed = Rc::new(Cell::new((0, 0)));
         let app = AppInstance::new(
             &self.host(),
             wl_surface.id(),
@@ -277,7 +277,7 @@ impl Runtime {
             buffer_size(size, scale),
             InstanceRole::Popup {
                 id,
-                opens_left: opens_left.clone(),
+                placed: placed.clone(),
                 frame,
             },
             |runner| self.provide_extension_contexts(runner),
@@ -300,7 +300,7 @@ impl Runtime {
             id,
             parent,
             on_dismissed: spec.on_dismissed,
-            opens_left,
+            placed,
             grabbed,
             owner,
             margin,
@@ -441,7 +441,7 @@ impl PopupHandler for Runtime {
         let scale = self.surfaces[index].scale;
         let mut size = (config.width.max(0) as u32, config.height.max(0) as u32);
         if let Some(info) = self.surfaces[index].popup.as_ref() {
-            info.opens_left.set(config.position.0 < 0);
+            info.placed.set(config.position);
             size = (size.0 + 2 * info.margin, size.1 + 2 * info.margin);
         }
         self.surfaces[index].configure(size, scale);
