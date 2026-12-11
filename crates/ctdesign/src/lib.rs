@@ -1801,6 +1801,8 @@ pub struct MenuPopoverMetrics {
     pub separator_margin: f32,
     pub separator_inset: f32,
     pub palette_inset: f32,
+    // Finder's tag row (11 + a 241 pt radio group + 11), which sets its context menu's width; measured on macOS 27.2.
+    pub palette_width: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

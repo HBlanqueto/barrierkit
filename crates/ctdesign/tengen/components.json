@@ -1808,6 +1808,7 @@
       "leading-column": 17,
       "separator-inset": 11,
       "palette-inset": 9,
+      "palette-width": 263,
       "swatch-grid-size": 16,
       "swatch-grid-dot": 12,
       "swatch-grid-gap": 4,

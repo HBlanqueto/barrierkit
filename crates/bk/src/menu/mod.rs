@@ -154,7 +154,14 @@ impl MenuView {
         let max_width = m.max_width.max(min_width);
         let max_content_width = (max_width - inset * 2.0).max(0.0);
         let min_content_width = (min_width - inset * 2.0).clamp(0.0, max_content_width);
-        let mut content_width = min_content_width;
+        let palette_width = match items
+            .iter()
+            .any(|item| matches!(item, MenuItem::Palette { .. }))
+        {
+            true => ctdesign::MENU_POPOVER.palette_width - inset * 2.0,
+            false => 0.0,
+        };
+        let mut content_width = min_content_width.max(palette_width.min(max_content_width));
         let text_inset = row_text_inset(items, m);
         let icon_column = icon_column(items, m);
 

@@ -539,7 +539,8 @@ fn palette_view(installed: &Installed, swatches: &[Swatch]) -> Retained<NSView> 
     let (cell, inset) = (f64::from(menu.item_height), f64::from(menu.item_padding_x));
     // Finder's row is a point taller than an item, below its dots (separator to separator: 60 against 59).
     let size = NSSize::new(
-        inset * 2.0 + cell * swatches.len() as f64,
+        (inset * 2.0 + cell * swatches.len() as f64)
+            .max(f64::from(ctdesign::MENU_POPOVER.palette_width)),
         cell + PALETTE_FOOT,
     );
     let view = NSView::initWithFrame(
