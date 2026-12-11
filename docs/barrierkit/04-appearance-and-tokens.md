@@ -215,7 +215,7 @@ The tables were measured on macOS 27.2.1 with SwiftUI's `ImageRenderer` ([Icons 
 | Group | Variants |
 |---|---|
 | Navigation | `ChevronRight`, `ChevronLeft`, `ChevronUp`, `ChevronDown`, `ChevronUpDown`, `ChevronDoubleRight`, `GoBackward`, `GoForward` |
-| Actions | `MagnifyingGlass`, `XMark`, `Plus`, `Minus`, `Ellipsis`, `Checkmark`, `Expand`, `QuestionMark` |
+| Actions | `MagnifyingGlass`, `XMark`, `Plus`, `Minus`, `Ellipsis`, `Checkmark`, `Expand`, `Contract`, `QuestionMark` |
 | Media | `Play`, `Pause`, `Shuffle`, `ChevronLeftForwardSlashChevronRight`, `Backward`, `Forward`, `SpeakerWave`, `Captions`, `Film`, `Tv` |
 | Layout | `ListBullet`, `SquareGrid`, `SquareGrid3x1BelowLineGrid1x2`, `SlidersVertical`, `SidebarLeft`, `SquaresBelowRectangle` |
 | Places and things | `House`, `Folder`, `Document`, `Star`, `StarFill`, `Clock`, `Bookmark`, `CircleHalf`, `Accessibility`, `Display`, `MenubarDockRectangle`, `Photo`, `Flower`, `Moon`, `Bell`, `Bed`, `Person`, `Person2`, `Person2Fill`, `Briefcase`, `Printer`, `Phone`, `SquareOnSquare`, `Keyboard`, `OpticalDisc`, `Pc`, `CircleBadge2` |

@@ -1876,10 +1876,9 @@ pub const SIDEBAR_GLASS_SELECTION_DARK: GlassSelection = GlassSelection {
     inactive: Rgba::rgba8(255, 255, 255, 0.063),
 };
 
-// The gray disc of a panel's close and full-screen buttons (Quick Look), light, dark and dark tint; dark measured on macOS 27.2.
-// shortcut: light is dark's gray at its alpha on black, unmeasured; measure it in a light Quick Look panel.
+// The gray disc of a panel's close and full-screen buttons (Quick Look), light, dark and dark tint; measured on macOS 27.2.
 pub const PANEL_WINDOW_BUTTON: [Rgba; 3] = [
-    Rgba::rgba8(0, 0, 0, 0.44),
+    Rgba::rgb8(0x34, 0x34, 0x34),
     Rgba::rgb8(0x9c, 0x9c, 0x9c),
     Rgba::rgb8(0x9c, 0x9c, 0x9c),
 ];

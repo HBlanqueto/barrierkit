@@ -586,6 +586,10 @@ fn fitted(options: &WindowOptions, top: f32, content: AppComponent) -> Element {
     let controls = WindowControls::get();
     inset
         .on_sized(move |event: Event<SizedEventData>| {
+            // In full screen the system sizes the window; it fits its content again once it leaves.
+            if controls.status.peek().fullscreen {
+                return;
+            }
             let size = event.area.size;
             controls.fit((size.width.ceil() as u32, size.height.ceil() as u32));
         })

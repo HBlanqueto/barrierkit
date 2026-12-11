@@ -836,7 +836,17 @@ fn native(id: u64, command: Native) {
         }
         Native::Minimize => window.miniaturize(None),
         Native::Zoom => window.zoom(None),
-        Native::FullScreen => window.toggleFullScreen(None),
+        Native::FullScreen => {
+            // AppKit centres a fixed window in full screen at its size; a window fitted to its content takes the screen there,
+            // and its next fit, once it leaves, fixes it again.
+            let entering = !window.styleMask().contains(NSWindowStyleMask::FullScreen);
+            if entering && window.contentMinSize() == window.contentMaxSize() {
+                window.setStyleMask(window.styleMask() | NSWindowStyleMask::Resizable);
+                window.setContentMinSize(NSSize::new(0.0, 0.0));
+                window.setContentMaxSize(NSSize::new(f64::from(f32::MAX), f64::from(f32::MAX)));
+            }
+            window.toggleFullScreen(None);
+        }
         Native::Front => window.makeKeyAndOrderFront(None),
         Native::Present => {
             window.makeKeyAndOrderFront(None);
@@ -905,9 +915,12 @@ fn native(id: u64, command: Native) {
             frame.origin.y -= f64::from(height);
             window.setFrame_display(frame, true);
         }
+        // The screen sizes a window in full screen, from the start of AppKit's transition.
+        Native::Size(..) if window.styleMask().contains(NSWindowStyleMask::FullScreen) => {}
         Native::Size(width, height) => {
             let size = NSSize::new(f64::from(width), f64::from(height));
             let refit = window.contentMinSize() == window.contentMaxSize();
+            window.setStyleMask(window.styleMask() - NSWindowStyleMask::Resizable);
             window.setContentMinSize(size);
             window.setContentMaxSize(size);
             // `setContentSize:` keeps the bottom edge; a window that fits its content keeps its top and animates a refit, as a preferences window does.

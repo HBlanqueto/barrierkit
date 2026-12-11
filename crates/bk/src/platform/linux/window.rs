@@ -603,6 +603,12 @@ impl Runtime {
                                 if controls.status.read().fullscreen {
                                     window.unset_fullscreen();
                                 } else {
+                                    // A window fitted to its content holds a fixed size; the output sizes it in full
+                                    // screen, and its next fit, once it leaves, fixes it again.
+                                    if controls.status.read().fixed {
+                                        window.set_min_size(None);
+                                        window.set_max_size(None);
+                                    }
                                     window.set_fullscreen(None);
                                 }
                             }
@@ -783,7 +789,9 @@ impl Runtime {
         let Some(index) = self.surface_index_by_id(surface_id) else {
             return;
         };
-        if self.surfaces[index].logical_size == size {
+        // shortcut: a fit asked while the compositor sizes the window is dropped, and the window comes back at its
+        // size from before; keep the fitted size if a panel must come back fitted to content that changed meanwhile.
+        if self.surfaces[index].sized_by_compositor {
             return;
         }
         if let SurfaceRole::Window(window) = &self.surfaces[index].role {
@@ -796,15 +804,15 @@ impl Runtime {
             if let Some(context) = &self.surfaces[index].context {
                 let mut status = context.controls.status;
                 let shown = *status.peek();
-                status.set(WindowStatus {
-                    fixed: true,
-                    ..shown
-                });
+                if !shown.fixed {
+                    status.set(WindowStatus {
+                        fixed: true,
+                        ..shown
+                    });
+                }
             }
         }
-        // shortcut: a fit asked while the compositor sizes the window is dropped, and the window comes back at its
-        // size from before; keep the fitted size if a panel must come back fitted to content that changed meanwhile.
-        if self.surfaces[index].sized_by_compositor {
+        if self.surfaces[index].logical_size == size {
             return;
         }
         self.apply_size(index, size);

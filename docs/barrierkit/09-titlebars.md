@@ -608,7 +608,7 @@ A window that hides its traffic lights
 (`WindowOptions::standard_window_buttons_hidden`) can put
 `WindowButton::close()` and `WindowButton::full_screen()` in its bar, as
 Finder's Quick Look panel does. Each is a 14 pt gray disc,
-`PANEL_WINDOW_BUTTON` (`#9c9c9c` in dark, measured on macOS 27.2), with the
+`PANEL_WINDOW_BUTTON` (`#9c9c9c` in dark, `#343434` in light, measured on macOS 27.2), with the
 traffic light's glyph cut out of it, and it closes the window or toggles its
 full screen by itself.
 
