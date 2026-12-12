@@ -476,6 +476,8 @@
       "plate-key-from": 0.08,
       "plate-key-to": 0.2,
       "plate-seed-ring": 0.08,
+      "dark-mark-from": 0.12,
+      "dark-mark-to": 0.3,
       "lobe-dark": {
         "top-lightness": 0.29,
         "top-chroma-scale": 0.5,

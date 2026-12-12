@@ -772,6 +772,8 @@ pub struct IconPlateMetrics {
     pub plate_key_from: f32,
     pub plate_key_to: f32,
     pub plate_seed_ring: f32,
+    pub dark_mark_from: f32,
+    pub dark_mark_to: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

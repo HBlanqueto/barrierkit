@@ -416,7 +416,10 @@ full-bleed rounded square does and a round logo does not.
 3. Default keeps its colors. Dark, clear and tinted draw the kit's plate and only
    what the icon draws on its own: pixels near the plate's color that reach the
    ring through that color fade out between `plate_key_from` and `plate_key_to`
-   of difference, so a mark in the plate's color inside the art stays. Dark keeps
+   of difference, so a mark in the plate's color inside the art stays. A dark
+   mark drawn on the plate (luma under `dark_mark_to`, wholly under
+   `dark_mark_from`) turns white where the nearest pixel that is not dark is
+   plate, so it stays readable; inside an opaque shape it keeps its color. Dark keeps
    the colors and gives near-white parts (`dark_white`) the plate's color, as
    macOS darkens Finder; clear and tinted recolor the rest as a logo.
 

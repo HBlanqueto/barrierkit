@@ -1,10 +1,10 @@
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 
 use ctappearance::icon_plate::{Logo, Plate, logo_matrix, plate};
 use ctappearance::icon_style::IconStyle;
-use ctdesign::{ICON_PLATE, Rgba};
+use ctdesign::{ICON_PLATE, Rgba, smoothstep};
 use freya_core::elements::image::{ImageHandle, SamplingMode};
 use freya_core::prelude::{Bytes, Platform};
 use freya_engine::prelude::{
@@ -246,21 +246,13 @@ fn without_plate(bytes: &[u8], width: usize, bounds: Bounds, colors: (Rgba, Rgba
         })
         .collect();
     let plate_like = |index: usize| kept[index] < 1.0 && pixels[index][3] >= OPAQUE;
-    let height = pixels.len() / width;
     let mut reached = vec![false; pixels.len()];
     let mut queue: Vec<usize> = (0..pixels.len())
         .filter(|&index| in_ring(index % width, index / width, bounds) && plate_like(index))
         .collect();
     queue.iter().for_each(|&index| reached[index] = true);
     while let Some(index) = queue.pop() {
-        let (x, y) = (index % width, index / width);
-        let neighbours = [
-            (x > 0).then(|| index - 1),
-            (x + 1 < width).then(|| index + 1),
-            (y > 0).then(|| index - width),
-            (y + 1 < height).then(|| index + width),
-        ];
-        for next in neighbours.into_iter().flatten() {
+        for next in neighbours(index, width, pixels.len()) {
             if !reached[next] && plate_like(next) {
                 reached[next] = true;
                 queue.push(next);
@@ -273,6 +265,69 @@ fn without_plate(bytes: &[u8], width: usize, bounds: Bounds, colors: (Rgba, Rgba
         .flat_map(|(index, &[r, g, b, a])| {
             let kept = if reached[index] { kept[index] } else { 1.0 };
             [r, g, b, (f32::from(a) * kept).round() as u8]
+        })
+        .collect()
+}
+
+/// The 4-connected neighbours of pixel `index` in an image `width` pixels wide with `len` pixels.
+fn neighbours(index: usize, width: usize, len: usize) -> impl Iterator<Item = usize> {
+    let (x, y) = (index % width, index / width);
+    [
+        (x > 0).then(|| index - 1),
+        (x + 1 < width).then(|| index + 1),
+        (y > 0).then(|| index - width),
+        (index + width < len).then(|| index + width),
+    ]
+    .into_iter()
+    .flatten()
+}
+
+/// `drawn` is `bytes` without its plate. Its dark pixels, luma under `dark_mark_to` and wholly white under
+/// `dark_mark_from`, turn white where the nearest pixel that is not dark is removed plate: a mark drawn on the plate
+/// stays readable without it, and a mark inside an opaque shape, or the part of one that runs into it, keeps its color.
+fn dark_on_plate_as_white(bytes: &[u8], drawn: &[u8], width: usize) -> Vec<u8> {
+    let (before, pixels) = (bytes.as_chunks::<4>().0, drawn.as_chunks::<4>().0);
+    let span = ICON_PLATE.dark_mark_to - ICON_PLATE.dark_mark_from;
+    let whiteness: Vec<f32> = pixels
+        .iter()
+        .map(|&[r, g, b, a]| {
+            let luma = Rgba::rgb8(r, g, b).luma();
+            let dark = ((ICON_PLATE.dark_mark_to - luma) / span).clamp(0.0, 1.0);
+            if a >= OPAQUE { smoothstep(dark) } else { 0.0 }
+        })
+        .collect();
+    let keyed = |index: usize| pixels[index][3] < before[index][3];
+    // A blend of mark and plate along a mark's edge is kept by the key, yet it lies on the plate.
+    let mut on_plate: Vec<Option<bool>> = (0..pixels.len())
+        .map(|index| {
+            (keyed(index) || whiteness[index] == 0.0)
+                .then(|| keyed(index) || neighbours(index, width, pixels.len()).any(keyed))
+        })
+        .collect();
+    let mut queue: VecDeque<usize> = (0..pixels.len())
+        .filter(|&index| on_plate[index].is_some())
+        .collect();
+    while let Some(index) = queue.pop_front() {
+        for next in neighbours(index, width, pixels.len()) {
+            if on_plate[next].is_none() {
+                on_plate[next] = on_plate[index];
+                queue.push_back(next);
+            }
+        }
+    }
+    pixels
+        .iter()
+        .zip(whiteness.iter().zip(on_plate))
+        .flat_map(|(&[r, g, b, a], (&whiteness, on_plate))| {
+            let white = if on_plate == Some(true) {
+                whiteness
+            } else {
+                0.0
+            };
+            let lift = |channel: u8| {
+                (f32::from(channel) + (255.0 - f32::from(channel)) * white).round() as u8
+            };
+            [lift(r), lift(g), lift(b), a]
         })
         .collect()
 }
@@ -337,6 +392,7 @@ pub(crate) fn plated(
         ),
         Some(colors) if matches!(style, IconStyle::Clear | IconStyle::Tinted) || dark => {
             let drawn = without_plate(bytes, width, bounds, colors);
+            let drawn = dark_on_plate_as_white(bytes, &drawn, width);
             let drawn = if dark && matrix.is_none() {
                 white_as_plate(&drawn, width, bounds, colors)
             } else {
@@ -786,5 +842,25 @@ mod tests {
         let alpha = |x: usize, y: usize| drawn[(y * SIDE + x) * 4 + 3];
         assert_eq!(alpha(10, 10), 255);
         assert_eq!(alpha(3, 10), 0);
+    }
+
+    #[test]
+    fn a_dark_mark_on_the_removed_plate_turns_white_and_one_inside_a_card_stays_dark() {
+        let ink = [20, 20, 23, 255];
+        let plate = bitmap(|x, y| match (x, y) {
+            (4, 10) | (11, 10) => ink,
+            _ => red_plate_with_white_card(x, y),
+        });
+        let bounds = [0, 0, SIDE, SIDE];
+        let drawn = without_plate(
+            &plate,
+            SIDE,
+            bounds,
+            plate_colors(&plate, SIDE, bounds).unwrap(),
+        );
+        let lit = dark_on_plate_as_white(&plate, &drawn, SIDE);
+        let pixel = |x: usize, y: usize| lit[(y * SIDE + x) * 4..][..4].to_vec();
+        assert_eq!(pixel(4, 10), [255, 255, 255, 255]);
+        assert_eq!(pixel(11, 10), ink);
     }
 }
