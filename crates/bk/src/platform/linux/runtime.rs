@@ -11,10 +11,10 @@ use crate::platform::{
     linux::seat::{RepeatState, cursor_shape_from_icon},
     main_menu_export::MainMenuAddress,
     popup::{PopupCommand, closing},
-    timer::{TimerQueue, Wake},
+    timer::{PingWake, TimerQueue, Wake},
     window::WindowControls,
 };
-use freya_core::prelude::{AccessibilityFocusStrategy, CursorIcon, Key, State};
+use freya_core::prelude::{AccessibilityFocusStrategy, CursorIcon, GlobalTasks, Key, State};
 use torin::prelude::CursorPoint;
 
 use std::{
@@ -391,6 +391,7 @@ fn insert_ping(event_loop: &mut EventLoop<Runtime>, shell: &mut Runtime) -> Resu
             shell.process_pending_menu_addresses();
             shell.process_menu_actions();
             shell.process_windowless_menu();
+            GlobalTasks::get().poll();
             shell.poll_all();
             shell.redraw_all();
         })
@@ -484,6 +485,9 @@ impl Runtime {
             calloop::ping::make_ping().map_err(|_| RunError::EventLoop("calloop ping failed"))?;
         let (wake_ping, wake_source) = calloop::ping::make_ping()
             .map_err(|_| RunError::EventLoop("calloop wake ping failed"))?;
+        contexts.insert_context(GlobalTasks::new(futures_util::task::waker(Arc::new(
+            PingWake(wake_ping.clone()),
+        ))));
         system::read_settings();
         let resolved = State::create_global(resolve(
             &system::appearance(),
