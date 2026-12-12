@@ -383,15 +383,20 @@ current color scheme. The icon keeps its art; the plate comes from its colors.
    dark icon takes the lightest lobe. A bright gray icon gets the silver plate
    (`ICON_PLATE_SILVER`).
 3. `icon_style` and `icon_dark` pick the plate: the icon's hue by default,
-   near black for a dark `Dark`, translucent white for `Clear`, the icon color
-   for `Tinted`, and translucent black for a dark `Clear` or `Tinted`.
-4. The plate gets its edge. A light runs along the top and the bottom edge,
-   turns each corner and ends in a point a little way down the side
-   (`light_reach`, `light_side`): white on default and dark plates, the
-   plate's own color lifted on tinted ones. Clear and tinted plates also get a
-   closed outline, whole on the sides and at `outline_ends` on the top and the
-   bottom, with the light just inside it.
-5. The icon is scaled to `logo_scale` of the plate's body, centered on what it
+   macOS's dark gray for a dark `Dark`, the opaque grays of `Clear` and the
+   icon color for `Tinted`, all measured on the renders of macOS 27
+   (`ictool`, NSWorkspace) for the same icon.
+4. The plate is cut as macOS cuts an icon: a square with continuous corners
+   (`ICON_PLATE.corner` of its side) under a blurred drop shadow
+   (`shadow_blur`, `shadow_offset`, `shadow_opacity`).
+5. The plate gets its rim. On default and dark plates white light is added
+   along the top and the bottom edge (`light_top`, `light_bottom`); it fades
+   from the edge over `rim_decay` and with the `rim_power` of the edge's slope,
+   and the sides lose `shade` of gray. Clear and tinted plates lay their own
+   color, lifted by `light_tone`, over a band of `light_band` that fades to
+   `rim_tail` past `rim_band_fade` and keeps whole from `rim_angle_to` degrees
+   of slope.
+6. The icon is scaled to `logo_scale` of the plate's body, centered on what it
    draws, with a soft shadow, and recolored by `Clear` or `Tinted`.
 
 ```rust
@@ -404,12 +409,16 @@ An icon that brings its own plate gets no second one. An icon counts as one when
 pixels cover `ICON_PLATE.own_plate_coverage` of the square around what it draws, as a
 full-bleed rounded square does and a round logo does not.
 
-1. The icon fills the plate's body and is clipped to the squircle.
-2. Default and dark keep its colors; the plate under its corners takes the most
-   common color of its top and bottom halves.
-3. Clear and tinted draw the kit's plate and only what the icon draws on its own
-   plate: pixels near the plate's color fade out between `plate_key_from` and
-   `plate_key_to` of difference, and the rest is recolored as a logo.
+1. The icon fills the plate's body and is clipped to it.
+2. The plate's color is read on the ring along its edge (`plate_seed_ring` of
+   its side): the most common color with its neighbours, so that a gradient
+   counts as one, averaged in the top and the bottom half.
+3. Default keeps its colors. Dark, clear and tinted draw the kit's plate and only
+   what the icon draws on its own: pixels near the plate's color that reach the
+   ring through that color fade out between `plate_key_from` and `plate_key_to`
+   of difference, so a mark in the plate's color inside the art stays. Dark keeps
+   the colors and gives near-white parts (`dark_white`) the plate's color, as
+   macOS darkens Finder; clear and tinted recolor the rest as a logo.
 
 The plate and the ends of the icon's color ramp are the `ICON_PLATE*` and `ICON_LOGO_*`
 tokens. `app_icon` works on SVG and on PNG and is cached with the icon style.
@@ -418,17 +427,36 @@ tokens. `app_icon` works on SVG and on PNG and is cached with the icon style.
 
 `Image::contents_of_file(path)` opens a picture file, or an Icon Composer `.icon`
 document: a folder with `icon.json` and its layers' SVG or PNG files in `Assets`.
-`.app_icon()` draws a document as macOS 26 draws it, on the kit's plate.
+`.app_icon()` draws a document as macOS 27 draws it (`ictool`'s renders, measured
+per property in `fushi-lab/scratch/icon-research/glass-1to1/`), on the kit's plate.
 
 1. The appearance is light, dark (`icon_dark`) or, for `Clear` and `Tinted`, the
    document's tinted (mono) look. Each property takes its specialization for that
    appearance on the Mac, else the one without an appearance, else its own value.
-2. In light and dark the document's solid or gradient fill is the plate. `automatic`,
-   `none` and the system fills leave the kit's plate for the style.
+2. In light the document's fill covers the plate, always top to bottom: a solid,
+   a gradient, `automatic-gradient` (its color with `automatic_top` times the
+   light at the top) or `system-light` and `system-dark` (`system_*` grays).
+   `automatic` and `none` leave the kit's plate. Dark takes the fill's own dark
+   specialization, else `system-dark`; then a layer's near-white pixels
+   (`dark_white`) take the light fill, unless it has a gradient.
 3. The groups and their layers draw back to front on the 1024-point canvas, which
-   fills the plate's body. A layer's solid or gradient fill paints its shape; its
-   opacity, position and hidden state apply, and so do a group's.
-4. Clear and tinted drop the fill: the layers are recolored as a logo on the kit's
+   fills the plate's body. A layer's fill paints its shape, eased (smoothstep) from
+   its orientation's start to its stop across the layer's bounds; its opacity,
+   position, hidden state and `blend-mode` apply inside its group, and so do a
+   group's opacity and position.
+4. Liquid Glass applies to layers with `glass`, as macOS draws it:
+   - the group's `shadow` falls `layer_shadow_offset` down, blurred by
+     `layer_shadow_blur`, at `layer_shadow_opacity` of its opacity: black for
+     `neutral`, the layer's colors multiplied at `layer_shadow_chromatic` times
+     for `layer-color`;
+   - `translucency` lets `smoothstep(value × depth)` of what lies under show
+     through, from the layer's top (0) to its bottom (1);
+   - `specular` dodges the layer's edges that face up or down
+     (`specular_strength`, blurred by `specular_blur`, with the
+     `specular_power` of the slope) and takes `specular_shade` from just outside
+     the edges that face the sides.
+5. The plate's rim draws over the layers, as on every app icon.
+6. Clear and tinted drop the fill: the layers are recolored as a logo on the kit's
    clear or tinted plate.
 
 ```rust
@@ -437,13 +465,15 @@ Image::contents_of_file("/usr/share/icons/hicolor/scalable/apps/org.example.App.
     .size(64.0)
 ```
 
-The kit skips what it does not draw: Liquid Glass (`glass`, `specular`, `lighting`,
-`translucency`, `blur-material`, `refractivity`), group and layer shadows (the kit's
-own logo shadow stands in), `blend-mode`, `automatic-gradient` (drawn as its solid
-color), gradient orientations of the background (drawn top to bottom),
-`asset-mirroring`, localizations and the watchOS circles. A layer's gradient runs
-across the canvas, not its own bounds. Without `.app_icon()` a document draws its
-light layers without a fill.
+The kit skips what macOS 27's renders do not show or what it cannot draw:
+`lighting` (combined and individual draw alike), `blur-material` (it blurs only
+what lies under the icon on screen; the renders change by under 1 ΔE),
+`refractivity` (no visible change in the renders), the caustic that brightens
+the plate just under a glass layer's shadow, `asset-mirroring`, localizations
+and the watchOS circles. Non-glass layers take no shadow, translucency or
+specular, as in macOS. A shadow under a tinted or clear layer is neutral, since
+the kit recolors the layers after it draws them. Without `.app_icon()` a document
+draws its light layers without a fill.
 
 Dark icons suit `Clear` best: the plate has the low luminance that becomes
 the transparency. The ends of the tint and the clear gray are the

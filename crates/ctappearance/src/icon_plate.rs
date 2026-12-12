@@ -22,9 +22,11 @@ pub struct Plate {
     pub bottom: Rgba,
     /// Along the top edge and along the bottom edge.
     pub light: (Rgba, Rgba),
-    /// Closed round clear and tinted plates; transparent on the others.
-    pub outline: Rgba,
-    pub glass: bool,
+    /// Taken from the sides, as a gray subtracted from the plate.
+    pub shade: f32,
+    /// The width, a share of the plate's side, of the band the light keeps whole on clear and tinted plates; with
+    /// none it is added to the plate and fades from the edge.
+    pub band: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -209,23 +211,22 @@ pub fn tile(style: IconStyle, dark: bool, tint: Rgba, color: Rgba) -> (Plate, Op
     }
 }
 
-// The Dock's toned rim: the colour scaled per channel to `lift` more luma, with its own chroma.
+// The toned rim of clear and tinted plates: the colour scaled per channel to `lift` more luma, clipped as macOS 27 clips it.
 fn lifted(color: Rgba, lift: f32) -> Rgba {
     let luma = color.luma().max(0.001);
     let gain = (luma + lift) / luma;
-    let scaled = Rgba {
+    Rgba {
         r: (color.r * gain).min(1.0),
         g: (color.g * gain).min(1.0),
         b: (color.b * gain).min(1.0),
         a: 1.0,
-    };
-    let (_, chroma, hue) = lch(color);
-    fit(Oklab::from_rgba(scaled).l, chroma, hue)
+    }
 }
 
 fn unlit(plate: Plate) -> Plate {
     Plate {
         light: (Rgba::TRANSPARENT, Rgba::TRANSPARENT),
+        shade: 0.0,
         ..plate
     }
 }
@@ -239,16 +240,12 @@ fn edged(look: &IconPlateLook, top: Rgba, bottom: Rgba) -> Plate {
         };
         Rgba { a, ..light }
     };
-    let (lightness, chroma, hue) = lch(top);
     Plate {
         top,
         bottom,
-        light: (light(top, look.light_top), light(bottom, look.light_bottom)),
-        outline: Rgba {
-            a: look.outline_alpha,
-            ..fit(lightness * look.outline_lightness, chroma, hue)
-        },
-        glass: look.opacity_top < 1.0,
+        light: (light(top, look.light_top), light(top, look.light_bottom)),
+        shade: look.shade,
+        band: look.light_band,
     }
 }
 
@@ -262,7 +259,7 @@ fn ends(ends: &IconLogoEnds, hue: f32, chroma: f32) -> (Rgba, Rgba) {
         fit(
             ends.light_lightness,
             (chroma * ends.light_chroma_scale).min(ends.light_chroma_cap),
-            hue,
+            hue + ends.light_hue_shift,
         ),
     )
 }

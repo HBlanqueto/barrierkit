@@ -183,7 +183,7 @@ inner = minimum                                           otherwise
 | Dock at every size and position | the `dock-small`, `dock-large`, `dock-left`, `dock-right`, `dock-nomagnify` and `dock-autohide` states (their `30-dock-corners.sh` reads the shell blur captures of the same state) |
 | Light, Reduce Transparency and Increase Contrast cells of popovers, menus and sheets | the `light`, `rt-on`, `ic-on` and `rt-ic-on` states (`50-corners.sh`) |
 | The rendered shape of an alert and of other glass windows (the API says 26) | a capture that sees glass: a region of the screen over a white and a black backdrop, as `shellblur` does |
-| Menu bar items and the open pill (`components.shell.menubar.title-open.radius` 12), Mission Control thumbnails and the Spaces bar, Launchpad and app icon masks, lock screen elements | the `bar`, `mc` and `apps` pairs of `shellblur`, with geometry files that the shell session has not written for them; the icon plate is `components.icon-plate.corner` (0.2245), measured by the icons session |
+| Menu bar items and the open pill (`components.shell.menubar.title-open.radius` 12), Mission Control thumbnails and the Spaces bar, Launchpad and app icon masks, lock screen elements | the `bar`, `mc` and `apps` pairs of `shellblur`, with geometry files that the shell session has not written for them; the icon plate is `components.icon-plate.corner` (0.2585, continuous), measured on `ictool` and NSWorkspace renders |
 | Stage Manager strips | Stage Manager is not enabled; changing that is a global setting |
 | Toolbar items (platter, capsule, group), tab bar of a tabbed window, large title | the glass platter radius is 18 and a capsule (control metrics); not captured in pixels |
 | Table rows, cards, group boxes in pixels | the corner of a row selection is 7 (control metrics, the lists session); not remeasured |
@@ -235,7 +235,7 @@ Existing tokens that changed, and why Malaysia's drawing changes with them:
 | `table.row-radius`, `disclosure.row-radius` | 7, 7 | kit | measured in the lists session (control metrics); not remeasured |
 | `tab-view.strip-radius`, `small`, `mini`, `pill-radius`, `box-radius`; `toolbar-tabs.tab.radius` | 6, 5, 4, 5, 5; 8 | kit | measured in the tab session; not remeasured |
 | `date-picker.day-radius`, `segment-radius`, `token-field.token-radius`, `color-picker.expanded-radius`, `wheel-radius`, `media.button-radius` | 4.5, 3, 2, 5, 6, 10 | kit | the color well layers are 6 (expanded) and 8: not compared |
-| `icon-plate.corner` | 0.2245 of the plate | kit, Malaysia (`dock/mod.rs:1124`) | not remeasured (icons session) |
+| `icon-plate.corner` | 0.2585 of the plate, continuous (was 0.2245) | kit, Malaysia (`dock/mod.rs:1124`) | agrees: `ictool` 1024 renders fit a continuous corner of 266 pt, NSWorkspace's Finder 212 of 824 |
 | `window.corner.titlebar` | 16 (`radius.lg`) | Malaysia `window_style.rs:509`; the kit's `WindowGlass` hole is `CORNER_WINDOW.fitted` | agrees (API); the silhouette is 16.8 |
 | `window.corner.unified-compact`, `unified`, `utility` | 20, 26, 15 | Malaysia `window_style.rs:509-516` | **wrong**: 16, 16, 16 |
 | `window.corner.expansion`, `exponent` | 1.52866, 3.34 | kit `style::continuous_corner`; Malaysia `window_style.rs:522`, `scene_elements.rs:492,532,766` | agree with an on-screen continuous layer (rms 0.008 to 0.015); a window needs `CORNER_WINDOW.fitted` |

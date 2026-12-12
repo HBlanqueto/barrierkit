@@ -8,37 +8,70 @@ use ctdesign::{ICON_PLATE, Rgba};
 use freya_core::elements::image::{ImageHandle, SamplingMode};
 use freya_core::prelude::{Bytes, Platform};
 use freya_engine::prelude::{
-    AlphaType, BlendMode, Canvas, ClipOp, Color, ColorType, Data, ImageInfo, Paint, PaintStyle,
-    Path, PathBuilder, RRect, Rect as SkRect, RuntimeEffect, SkImage, color_filters,
+    AlphaType, BlendMode, BlurStyle, Canvas, ClipOp, Color, ColorType, Data, ImageInfo, MaskFilter,
+    Paint, Path, PathBuilder, RRect, Rect as SkRect, RuntimeEffect, Shader, SkImage, color_filters,
     raster_from_data, raster_n32_premul,
 };
+use skia_safe::{Blender, blenders};
 
 use crate::icon_document::{Appearance, IconDocument};
 use crate::style::linear;
 use crate::theme::color;
 
-// The Settings icon's body on the 1024 grid.
+// The body of a macOS icon on the 1024 grid.
 const GRID: f32 = 1024.0;
 const BODY_FROM: f32 = 100.0;
 const BODY_TO: f32 = 924.0;
-const CORNER_TO: f32 = 300.0;
 const TILE_PLATE_CAPACITY: usize = 64;
 const OPAQUE: u8 = 128;
 const VISIBLE: u8 = 25;
+// The points of a continuous corner (SwiftUI `RoundedRectangle(style: .continuous)`), in radii from its vertex.
+const CONTINUOUS: [f32; 7] = [
+    1.52866, 1.08849, 0.86840, 0.63149, 0.37282, 0.16906, 0.07491,
+];
 
-fn squircle(scale: f32) -> Path {
-    let p = |x: f32, y: f32| (x * scale, y * scale);
+/// A square `side` wide from `origin` with continuous corners of `radius`, as macOS 27 cuts an icon.
+fn continuous_square(origin: (f32, f32), side: f32, radius: f32) -> Path {
+    let [end, k1, k2, k3, k4, k5, k6] = CONTINUOUS.map(|k| (k * radius).min(side / 2.0));
+    let top_left = [
+        (0.0, end),
+        (0.0, k1),
+        (0.0, k2),
+        (k6, k3),
+        (k5, k4),
+        (k4, k5),
+        (k3, k6),
+        (k2, 0.0),
+        (k1, 0.0),
+        (end, 0.0),
+    ];
     let mut body = PathBuilder::new();
-    body.move_to(p(100.0, 724.0))
-        .line_to(p(100.0, 300.0))
-        .cubic_to(p(100.0, 185.0), p(170.0, 100.0), p(300.0, 100.0))
-        .line_to(p(724.0, 100.0))
-        .cubic_to(p(854.0, 100.0), p(924.0, 185.0), p(924.0, 300.0))
-        .line_to(p(924.0, 724.0))
-        .cubic_to(p(924.0, 839.0), p(854.0, 924.0), p(724.0, 924.0))
-        .line_to(p(300.0, 924.0))
-        .cubic_to(p(170.0, 924.0), p(100.0, 839.0), p(100.0, 724.0))
-        .close();
+    body.move_to((origin.0 + end, origin.1));
+    let corners: [(bool, bool, bool); 4] = [
+        (true, false, true),
+        (true, true, false),
+        (false, true, true),
+        (false, false, false),
+    ];
+    for (mirror_x, mirror_y, reversed) in corners {
+        let mut points: Vec<(f32, f32)> = top_left
+            .iter()
+            .map(|&(x, y)| {
+                (
+                    origin.0 + if mirror_x { side - x } else { x },
+                    origin.1 + if mirror_y { side - y } else { y },
+                )
+            })
+            .collect();
+        if reversed {
+            points.reverse();
+        }
+        body.line_to(points[0]);
+        for curve in points[1..].chunks(3) {
+            body.cubic_to(curve[0], curve[1], curve[2]);
+        }
+    }
+    body.close();
     body.detach()
 }
 
@@ -126,59 +159,139 @@ fn has_own_plate(bytes: &[u8], width: usize, [left, top, right, bottom]: Bounds)
     opaque as f32 >= ICON_PLATE.own_plate_coverage * (extent * extent) as f32
 }
 
-/// An own plate's colors in its top and bottom halves: the mean of each half's most common opaque color.
-fn plate_colors(
-    bytes: &[u8],
-    width: usize,
-    [left, top, right, bottom]: Bounds,
-) -> Option<(Rgba, Rgba)> {
-    let dominant = |rows: Range<usize>| {
-        let pixels = || {
-            rows.clone()
-                .flat_map(|y| (left..right).map(move |x| (y * width + x) * 4))
-                .filter(|&at| bytes[at + 3] >= OPAQUE)
-        };
-        let bin = |at: usize| [bytes[at] >> 5, bytes[at + 1] >> 5, bytes[at + 2] >> 5];
-        let counts = pixels().fold(HashMap::new(), |mut counts, at| {
-            *counts.entry(bin(at)).or_insert(0_usize) += 1;
-            counts
-        });
-        let (mode, count) = counts.into_iter().max_by_key(|&(_, count)| count)?;
-        let sum = pixels()
-            .filter(|&at| bin(at) == mode)
-            .fold([0.0_f32; 3], |sum, at| {
-                std::array::from_fn(|channel| sum[channel] + f32::from(bytes[at + channel]))
-            });
-        let [r, g, b] = sum.map(|total| total / count as f32 / 255.0);
-        Some(Rgba { r, g, b, a: 1.0 })
-    };
-    let middle = (top + bottom) / 2;
-    Some((dominant(top..middle)?, dominant(middle..bottom)?))
+/// Whether a pixel lies in the ring along the edge of `bounds`, where an own plate shows.
+fn in_ring(x: usize, y: usize, [left, top, right, bottom]: Bounds) -> bool {
+    let ring = (ICON_PLATE.plate_seed_ring * (right - left).max(bottom - top) as f32) as usize;
+    x < left + ring || y < top + ring || x + ring >= right || y + ring >= bottom
 }
 
-/// The pixels in the plate's color, which runs from `top` to `bottom` down `bounds`, made transparent: only what is drawn on the plate stays.
-fn without_plate(
-    bytes: &[u8],
-    width: usize,
-    bounds: Bounds,
-    (top, bottom): (Rgba, Rgba),
-) -> Vec<u8> {
+/// An own plate's colors in its top and bottom halves of the ring along its edge: the mean of each half's pixels near
+/// the ring's most common color, counted with its neighbours so that a gradient stays one color.
+fn plate_colors(bytes: &[u8], width: usize, bounds: Bounds) -> Option<(Rgba, Rgba)> {
+    let [left, top, right, bottom] = bounds;
+    let ring = |rows: Range<usize>| {
+        rows.flat_map(move |y| (left..right).map(move |x| (x, y)))
+            .filter(move |&(x, y)| in_ring(x, y, bounds))
+            .map(move |(x, y)| (y * width + x) * 4)
+            .filter(|&at| bytes[at + 3] >= OPAQUE)
+    };
+    let bin = |at: usize| [bytes[at] >> 5, bytes[at + 1] >> 5, bytes[at + 2] >> 5].map(i16::from);
+    let near =
+        |a: [i16; 3], b: [i16; 3]| (0..3).all(|channel| (a[channel] - b[channel]).abs() <= 1);
+    let counts = ring(top..bottom).fold(HashMap::new(), |mut counts, at| {
+        *counts.entry(bin(at)).or_insert(0_usize) += 1;
+        counts
+    });
+    let mode = counts
+        .keys()
+        .max_by_key(|&&candidate| {
+            counts
+                .iter()
+                .filter(|&(&other, _)| near(candidate, other))
+                .map(|(_, count)| count)
+                .sum::<usize>()
+        })
+        .copied()?;
+    let mean = |rows: Range<usize>| {
+        let (sum, count) = ring(rows).filter(|&at| near(bin(at), mode)).fold(
+            ([0.0_f32; 3], 0_usize),
+            |(sum, count), at| {
+                let sum =
+                    std::array::from_fn(|channel| sum[channel] + f32::from(bytes[at + channel]));
+                (sum, count + 1)
+            },
+        );
+        (count > 0).then(|| {
+            let [r, g, b] = sum.map(|total| total / count as f32 / 255.0);
+            Rgba { r, g, b, a: 1.0 }
+        })
+    };
+    let middle = (top + bottom) / 2;
+    match (mean(top..middle), mean(middle..bottom)) {
+        (Some(upper), Some(lower)) => Some((upper, lower)),
+        (one, other) => one.or(other).map(|color| (color, color)),
+    }
+}
+
+/// The plate's color at `row`: `top` and `bottom` are the colors of the halves of `bounds`, so they sit at a quarter
+/// and three quarters of its height and the gradient runs on past them.
+fn plate_at(row: usize, bounds: Bounds, (top, bottom): (Rgba, Rgba)) -> Rgba {
     let span = (bounds[3] - bounds[1]).max(1) as f32;
+    let along = 2.0 * (row as f32 - bounds[1] as f32) / span - 0.5;
+    let channel = |top: f32, bottom: f32| (top + (bottom - top) * along).clamp(0.0, 1.0);
+    Rgba {
+        r: channel(top.r, bottom.r),
+        g: channel(top.g, bottom.g),
+        b: channel(top.b, bottom.b),
+        a: 1.0,
+    }
+}
+
+/// The plate made transparent: the pixels in its color, which runs from `top` to `bottom` down `bounds`, that reach
+/// `in_ring` through pixels of that color. A mark in the plate's color inside the art stays.
+fn without_plate(bytes: &[u8], width: usize, bounds: Bounds, colors: (Rgba, Rgba)) -> Vec<u8> {
+    let pixels = bytes.as_chunks::<4>().0;
     let key = ICON_PLATE.plate_key_to - ICON_PLATE.plate_key_from;
+    let kept: Vec<f32> = pixels
+        .iter()
+        .enumerate()
+        .map(|(index, &[r, g, b, _])| {
+            let plate = plate_at(index / width, bounds, colors);
+            let distance = [(r, plate.r), (g, plate.g), (b, plate.b)]
+                .iter()
+                .map(|&(channel, plate)| (f32::from(channel) / 255.0 - plate).abs())
+                .fold(0.0, f32::max);
+            let kept = ((distance - ICON_PLATE.plate_key_from) / key).clamp(0.0, 1.0);
+            kept * kept * (3.0 - 2.0 * kept)
+        })
+        .collect();
+    let plate_like = |index: usize| kept[index] < 1.0 && pixels[index][3] >= OPAQUE;
+    let height = pixels.len() / width;
+    let mut reached = vec![false; pixels.len()];
+    let mut queue: Vec<usize> = (0..pixels.len())
+        .filter(|&index| in_ring(index % width, index / width, bounds) && plate_like(index))
+        .collect();
+    queue.iter().for_each(|&index| reached[index] = true);
+    while let Some(index) = queue.pop() {
+        let (x, y) = (index % width, index / width);
+        let neighbours = [
+            (x > 0).then(|| index - 1),
+            (x + 1 < width).then(|| index + 1),
+            (y > 0).then(|| index - width),
+            (y + 1 < height).then(|| index + width),
+        ];
+        for next in neighbours.into_iter().flatten() {
+            if !reached[next] && plate_like(next) {
+                reached[next] = true;
+                queue.push(next);
+            }
+        }
+    }
+    pixels
+        .iter()
+        .enumerate()
+        .flat_map(|(index, &[r, g, b, a])| {
+            let kept = if reached[index] { kept[index] } else { 1.0 };
+            [r, g, b, (f32::from(a) * kept).round() as u8]
+        })
+        .collect()
+}
+
+/// Near-white pixels, each channel at `dark_white` or more, in the plate's color down `bounds`: macOS darkens an icon
+/// by giving its white parts the color of the plate it takes away.
+fn white_as_plate(bytes: &[u8], width: usize, bounds: Bounds, colors: (Rgba, Rgba)) -> Vec<u8> {
+    let white = (ICON_PLATE.dark_white * 255.0) as u8;
     bytes
         .as_chunks::<4>()
         .0
         .iter()
         .enumerate()
         .flat_map(|(index, &[r, g, b, a])| {
-            let plate = top.mix(bottom, ((index / width) as f32 - bounds[1] as f32) / span);
-            let distance = [(r, plate.r), (g, plate.g), (b, plate.b)]
-                .iter()
-                .map(|&(channel, plate)| (f32::from(channel) / 255.0 - plate).abs())
-                .fold(0.0, f32::max);
-            let kept = ((distance - ICON_PLATE.plate_key_from) / key).clamp(0.0, 1.0);
-            let kept = kept * kept * (3.0 - 2.0 * kept);
-            [r, g, b, (f32::from(a) * kept).round() as u8]
+            if r.min(g).min(b) < white {
+                return [r, g, b, a];
+            }
+            let [r, g, b, _] = plate_at(index / width, bounds, colors).to_rgba8();
+            [r, g, b, a]
         })
         .collect()
 }
@@ -216,18 +329,24 @@ pub(crate) fn plated(
         None => on_plate(
             raster,
             pixels.frame(),
-            false,
+            Art::Logo,
             &plate,
             side,
             matrix,
             glass_plate,
         ),
-        Some(colors) if matches!(style, IconStyle::Clear | IconStyle::Tinted) => {
-            let drawn = image(&without_plate(bytes, width, bounds, colors), width)?;
+        Some(colors) if matches!(style, IconStyle::Clear | IconStyle::Tinted) || dark => {
+            let drawn = without_plate(bytes, width, bounds, colors);
+            let drawn = if dark && matrix.is_none() {
+                white_as_plate(&drawn, width, bounds, colors)
+            } else {
+                drawn
+            };
+            let drawn = image(&drawn, width)?;
             on_plate(
                 &drawn,
                 pixels.frame(),
-                true,
+                Art::OwnPlate,
                 &plate,
                 side,
                 matrix,
@@ -243,7 +362,7 @@ pub(crate) fn plated(
             on_plate(
                 raster,
                 pixels.frame(),
-                true,
+                Art::OwnPlate,
                 &plate,
                 side,
                 matrix,
@@ -253,8 +372,8 @@ pub(crate) fn plated(
     }
 }
 
-/// An Icon Composer document as an app icon, drawn as `plated` draws an icon with its own plate: its fill is the
-/// plate and its layers the art; clear and tinted draw the layers' tinted look on their own plate.
+/// An Icon Composer document as an app icon, drawn as `plated` draws an icon with its own plate: its fill and layers
+/// cover the plate; clear and tinted draw the layers' tinted look on their own plate.
 pub(crate) fn icon_plated(
     document: &IconDocument,
     side: u32,
@@ -275,74 +394,76 @@ pub(crate) fn icon_plated(
         tint,
         &Logo::from_colors(&read(&layers)?.opaque),
     );
-    let plate = match document.fill(appearance) {
-        Some((top, bottom)) if appearance != Appearance::Tinted => Plate {
-            top,
-            bottom,
+    let plate = if document.background(appearance).is_some() {
+        Plate {
+            top: Rgba::TRANSPARENT,
+            bottom: Rgba::TRANSPARENT,
             ..plate
-        },
-        _ => plate,
+        }
+    } else {
+        plate
     };
     let frame = Frame {
         center: (side as f32 / 2.0, side as f32 / 2.0),
         extent: side as f32,
     };
     let matrix = logo_matrix(style, dark, tint);
-    on_plate(&layers, frame, true, &plate, side, matrix, glass_plate)
+    on_plate(
+        &layers,
+        frame,
+        Art::Layers,
+        &plate,
+        side,
+        matrix,
+        glass_plate,
+    )
 }
 
-/// `art` centered on `frame`'s center over the plate: `logo_scale` of the body, or the whole body clipped to it with
-/// `fills_body`.
+#[derive(Clone, Copy, PartialEq)]
+enum Art {
+    Logo,
+    OwnPlate,
+    // An Icon Composer document's layers, which cast their own shadows.
+    Layers,
+}
+
+/// `art` centered on `frame`'s center over the plate: a logo at `logo_scale` of the body under the kit's shadow, or
+/// the whole body clipped to it.
 fn on_plate(
     art: &SkImage,
     frame: Frame,
-    fills_body: bool,
+    kind: Art,
     plate: &Plate,
     side: u32,
     matrix: Option<[f32; 20]>,
     glass_plate: bool,
 ) -> Option<ImageHandle> {
+    let fills_body = kind != Art::Logo;
     let side = side as f32;
     let scale = side / GRID;
-    let body = squircle(scale);
+    let body_side = (BODY_TO - BODY_FROM) * scale;
+    let origin = (BODY_FROM * scale, BODY_FROM * scale);
+    let radius = ICON_PLATE.corner * body_side;
+    let body = continuous_square(origin, body_side, radius);
     let mut surface = raster_n32_premul((side as i32, side as i32))?;
     let canvas = surface.canvas();
-    let glass = if plate.glass {
-        ICON_PLATE.glass_shadow_factor
-    } else {
-        1.0
-    };
-    let lit = || {
-        edge(
-            canvas,
-            &body,
-            (BODY_FROM * scale, BODY_FROM * scale),
-            (BODY_TO - BODY_FROM) * scale,
-            (CORNER_TO - BODY_FROM) * scale,
-            plate,
-        )
-    };
+    let lit = || edge(canvas, &body, origin, body_side, radius, plate);
     if !glass_plate {
         let mut shadow = Paint::default();
         shadow.set_anti_alias(true);
-        for (offset, opacity) in [
-            (ICON_PLATE.shadow_far_offset, ICON_PLATE.shadow_far_opacity),
-            (
-                ICON_PLATE.shadow_near_offset,
-                ICON_PLATE.shadow_near_opacity,
-            ),
-        ] {
-            shadow.set_color(color(Rgba {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: opacity * glass,
-            }));
-            canvas.save();
-            canvas.translate((0.0, offset * side));
-            canvas.draw_path(&body, &shadow);
-            canvas.restore();
-        }
+        shadow.set_color(color(Rgba {
+            a: ICON_PLATE.shadow_opacity,
+            ..Rgba::TRANSPARENT
+        }));
+        shadow.set_mask_filter(MaskFilter::blur(
+            BlurStyle::Normal,
+            ICON_PLATE.shadow_blur * side,
+            false,
+        ));
+        canvas.save();
+        canvas.translate((0.0, ICON_PLATE.shadow_offset * side));
+        canvas.draw_path(&body, &shadow);
+        canvas.restore();
         let mut fill = Paint::default();
         fill.set_anti_alias(true);
         fill.set_shader(linear(
@@ -377,11 +498,13 @@ fn on_plate(
         canvas.save();
         canvas.clip_path(&body, ClipOp::Intersect, true);
     }
-    let mut cast = Paint::default();
-    cast.set_anti_alias(true);
-    cast.set_color_filter(color_filters::blend(Color::BLACK, BlendMode::SrcIn));
-    cast.set_alpha_f(ICON_PLATE.logo_shadow_opacity * glass);
-    draw(&cast, ICON_PLATE.logo_shadow_offset * side);
+    if kind != Art::Layers {
+        let mut cast = Paint::default();
+        cast.set_anti_alias(true);
+        cast.set_color_filter(color_filters::blend(Color::BLACK, BlendMode::SrcIn));
+        cast.set_alpha_f(ICON_PLATE.logo_shadow_opacity);
+        draw(&cast, ICON_PLATE.logo_shadow_offset * side);
+    }
     let mut logo = Paint::default();
     logo.set_anti_alias(true);
     if let Some(matrix) = matrix {
@@ -400,29 +523,84 @@ fn on_plate(
     Some(ImageHandle::new(surface.image_snapshot(), Bytes::new()))
 }
 
-// shape = (light reach, sharpness, outline on the top and bottom, 1 for the outline); ramp = the
-// angles over which the outline grows to whole; side_reach = degrees per px past a corner.
+// The light of a plate's rim at its distance d from the edge and the angle of the edge, from macOS 27's renders:
+// rim = (decay, power, band, band fade); tail = (share, decay, angle from, angle to); a band keeps the light whole
+// for its width over the angles of the ramp, else it falls off exponentially and with the power of the edge's slope.
+// With `side_shade` the shader gives the gray taken from the sides instead.
 const EDGE: &str = "
 uniform float4 frame;
-uniform float4 shape;
+uniform float radius;
+uniform float4 rim;
+uniform float4 tail;
 uniform half4 top;
 uniform half4 bottom;
-uniform float2 ramp;
-uniform float corner;
-uniform float side_reach;
+uniform float side_shade;
 
 half4 main(float2 p) {
-    float2 local = p - frame.xy;
-    float2 near = min(local, frame.zw - local);
-    float angle = near.x >= corner ? 0.0
-        : near.y >= corner ? 90.0 + (near.y - corner) * side_reach
-        : degrees(atan(corner - near.x, corner - near.y));
-    float strength = shape.w < 0.5
-        ? exp(-pow(angle / shape.x, shape.y))
-        : shape.z + (1.0 - shape.z) * clamp((min(angle, 90.0) - ramp.x) / (ramp.y - ramp.x), 0.0, 1.0);
-    return (local.y < frame.w * 0.5 ? top : bottom) * half(strength);
+    float2 half_side = frame.zw * 0.5;
+    float2 local = p - frame.xy - half_side;
+    float2 q = abs(local) - (half_side - radius);
+    float d;
+    float2 normal;
+    if (q.x > 0.0 && q.y > 0.0) {
+        float reach = length(q);
+        d = radius - reach;
+        normal = q / max(reach, 0.0001);
+    } else if (q.x > q.y) {
+        d = half_side.x - abs(local.x);
+        normal = float2(1.0, 0.0);
+    } else {
+        d = half_side.y - abs(local.y);
+        normal = float2(0.0, 1.0);
+    }
+    d = max(d, 0.0);
+    if (side_shade > 0.0) {
+        half shade = half(side_shade * normal.x * exp(-d / rim.x));
+        return half4(shade, shade, shade, 0.0);
+    }
+    float radial;
+    float angular;
+    if (rim.z > 0.0) {
+        float past = d - rim.z - rim.w;
+        radial = past > 0.0 ? tail.x * exp(-past / tail.y)
+            : mix(1.0, tail.x, clamp((d - rim.z) / rim.w, 0.0, 1.0));
+        angular = smoothstep(tail.z, tail.w, degrees(asin(clamp(normal.y, 0.0, 1.0))));
+    } else {
+        radial = exp(-d / rim.x);
+        angular = pow(normal.y, rim.y);
+    }
+    return (local.y < 0.0 ? top : bottom) * half(radial * angular);
 }
 ";
+
+fn edge_shader(frame: [f32; 4], radius: f32, plate: &Plate, side_shade: f32) -> Option<Shader> {
+    let side = frame[3];
+    let premultiplied = |c: Rgba| [c.r * c.a, c.g * c.a, c.b * c.a, c.a];
+    let mut values = frame.to_vec();
+    values.push(radius);
+    values.extend([
+        ICON_PLATE.rim_decay * side,
+        ICON_PLATE.rim_power,
+        plate.band * side,
+        ICON_PLATE.rim_band_fade * side,
+        ICON_PLATE.rim_tail,
+        ICON_PLATE.rim_tail_decay * side,
+        ICON_PLATE.rim_angle_from,
+        ICON_PLATE.rim_angle_to,
+    ]);
+    values.extend(premultiplied(plate.light.0));
+    values.extend(premultiplied(plate.light.1));
+    values.push(side_shade);
+    let bytes: Vec<u8> = values
+        .iter()
+        .flat_map(|value| value.to_ne_bytes())
+        .collect();
+    EDGE_EFFECT.with(|effect| {
+        effect
+            .as_ref()?
+            .make_shader(Data::new_copy(&bytes), &[], None)
+    })
+}
 
 thread_local! {
     static EDGE_EFFECT: Option<RuntimeEffect> = RuntimeEffect::make_for_shader(EDGE, None)
@@ -430,79 +608,42 @@ thread_local! {
         .ok();
 }
 
-fn edge_paint(
-    frame: [f32; 4],
-    corner: f32,
-    outline: bool,
-    (top, bottom): (Rgba, Rgba),
-    width: f32,
-) -> Option<Paint> {
-    let premultiplied = |c: Rgba| [c.r * c.a, c.g * c.a, c.b * c.a, c.a];
-    let mut values = frame.to_vec();
-    values.extend([
-        ICON_PLATE.light_reach,
-        ICON_PLATE.light_sharpness,
-        ICON_PLATE.outline_ends,
-        f32::from(u8::from(outline)),
-    ]);
-    values.extend(premultiplied(top));
-    values.extend(premultiplied(bottom));
-    values.extend([
-        ICON_PLATE.outline_from,
-        ICON_PLATE.outline_to,
-        corner,
-        ICON_PLATE.light_side / frame[3],
-    ]);
-    let bytes: Vec<u8> = values
-        .iter()
-        .flat_map(|value| value.to_ne_bytes())
-        .collect();
-    let shader = EDGE_EFFECT.with(|effect| {
-        effect
-            .as_ref()?
-            .make_shader(Data::new_copy(&bytes), &[], None)
-    })?;
-    let mut paint = Paint::default();
-    paint.set_anti_alias(true);
-    paint.set_style(PaintStyle::Stroke);
-    paint.set_stroke_width(width);
-    paint.set_shader(shader);
-    Some(paint)
-}
-
-/// A plate's light along its top and bottom edges, which turns each corner and ends in a point
-/// down the side, and the closed outline of clear and tinted plates; both inside `body`, whose
-/// square frame starts at `origin`, measures `side` and turns its corners on radius `corner`.
+/// A plate's rim inside `body`, whose square frame starts at `origin`, measures `side` and turns its corners on
+/// `radius`: the light along its top and bottom edges, added to the plate or laid over it in a band, and the shade
+/// of its sides.
 pub(crate) fn edge(
     canvas: &Canvas,
     body: &Path,
     origin: (f32, f32),
     side: f32,
-    corner: f32,
+    radius: f32,
     plate: &Plate,
 ) {
     let frame = [origin.0, origin.1, side, side];
-    let width = ICON_PLATE.edge_width * side;
-    let outlined = plate.outline.a > 0.0;
     canvas.save();
     canvas.clip_path(body, ClipOp::Intersect, true);
-    // The light sits just inside the outline, so with one it is drawn twice as deep.
-    let light = if outlined { 4.0 } else { 2.0 } * width;
-    if let Some(paint) = edge_paint(frame, corner, false, plate.light, light) {
+    if let Some(shader) = edge_shader(frame, radius, plate, 0.0) {
+        let mut paint = Paint::default();
+        paint.set_shader(shader);
+        if plate.band == 0.0 {
+            paint.set_blend_mode(BlendMode::Plus);
+        }
         canvas.draw_path(body, &paint);
     }
-    if outlined
-        && let Some(paint) = edge_paint(
-            frame,
-            corner,
-            true,
-            (plate.outline, plate.outline),
-            2.0 * width,
-        )
+    if plate.shade > 0.0
+        && let Some(shader) = edge_shader(frame, radius, plate, plate.shade)
     {
+        let mut paint = Paint::default();
+        paint.set_shader(shader);
+        paint.set_blender(subtract());
         canvas.draw_path(body, &paint);
     }
     canvas.restore();
+}
+
+/// The blender that takes the source's color from the destination.
+pub(crate) fn subtract() -> Option<Blender> {
+    blenders::arithmetic(0.0, -1.0, 1.0, 0.0, true)
 }
 
 type TilePlateKey = (u32, u32, [[u32; 4]; 5]);
@@ -523,7 +664,11 @@ pub(crate) fn tile_plate(plate: &Plate, size: f32, radius: f32) -> Option<ImageH
         plate.bottom,
         plate.light.0,
         plate.light.1,
-        plate.outline,
+        Rgba {
+            r: plate.shade,
+            g: plate.band,
+            ..Rgba::TRANSPARENT
+        },
     ];
     let key = (side.to_bits(), radius.to_bits(), colors.map(bits));
     TILE_PLATES.with_borrow_mut(|cache| {
@@ -608,6 +753,26 @@ mod tests {
             SIDE,
             visible_bounds(&bar, SIDE).unwrap()
         ));
+    }
+
+    #[test]
+    fn a_mark_in_the_plate_color_inside_the_art_stays() {
+        let white = [255, 255, 255, 255];
+        let plate = bitmap(|x, y| {
+            let reach = (x as f32 - 10.0).hypot(y as f32 - 10.0);
+            if (3.0..6.0).contains(&reach) {
+                [20, 90, 220, 255]
+            } else {
+                white
+            }
+        });
+        let bounds = [0, 0, SIDE, SIDE];
+        let colors = (Rgba::rgb8(255, 255, 255), Rgba::rgb8(255, 255, 255));
+        let drawn = without_plate(&plate, SIDE, bounds, colors);
+        let alpha = |x: usize, y: usize| drawn[(y * SIDE + x) * 4 + 3];
+        assert_eq!(alpha(10, 10), 255);
+        assert_eq!(alpha(14, 10), 255);
+        assert_eq!(alpha(1, 10), 0);
     }
 
     #[test]
