@@ -29,6 +29,7 @@ pub struct PopUpButton {
     items: Vec<(Cow<'static, str>, Option<MenuIcon>)>,
     section_headers: Vec<(usize, Cow<'static, str>)>,
     separators: Vec<usize>,
+    disabled_items: Vec<usize>,
     selected: State<usize>,
     pulls_down: bool,
     disabled: bool,
@@ -44,6 +45,7 @@ impl PopUpButton {
             items: Vec::new(),
             section_headers: Vec::new(),
             separators: Vec::new(),
+            disabled_items: Vec::new(),
             selected: selection,
             pulls_down: false,
             disabled: false,
@@ -73,6 +75,12 @@ impl PopUpButton {
     pub fn icon_item(mut self, label: impl Into<Cow<'static, str>>, icon: MenuIcon) -> Self {
         self.items.push((label.into(), Some(icon)));
         self
+    }
+
+    /// An item drawn dimmed that cannot be chosen, as an `NSMenuItem` whose `isEnabled` is false.
+    pub fn disabled_item(mut self, label: impl Into<Cow<'static, str>>) -> Self {
+        self.disabled_items.push(self.items.len());
+        self.item(label)
     }
 
     pub fn section_header(mut self, title: impl Into<Cow<'static, str>>) -> Self {
@@ -120,7 +128,10 @@ impl Component for PopUpButton {
         let items = self.items.clone();
         let section_headers = self.section_headers.clone();
         let separators = self.separators.clone();
-        let selects: Vec<_> = (0..items.len()).map(|i| choice.select(i)).collect();
+        // A disabled item has no select callback, so the menu draws it dimmed.
+        let selects: Vec<_> = (0..items.len())
+            .map(|i| (!self.disabled_items.contains(&i)).then(|| choice.select(i)))
+            .collect();
         let size = style.indicator_size;
         let leading_padding = style.leading_padding;
         let indicator_radius =
@@ -270,7 +281,7 @@ fn open_menu(
     separators: &[usize],
     current: usize,
     area: Area,
-    selects: Vec<Callback<(), ()>>,
+    selects: Vec<Option<Callback<(), ()>>>,
     pulls_down: bool,
 ) {
     let mut entries = Vec::new();
@@ -294,6 +305,7 @@ fn open_menu(
         entries.push(
             MenuItem::action(index.to_string(), label.clone())
                 .with_check(CheckState::Checkbox(!pulls_down && index == current))
+                .with_enabled(selects.get(index).is_some_and(Option::is_some))
                 .with_icon(icon.clone()),
         );
     }
@@ -307,7 +319,7 @@ fn open_menu(
         crate::platform::anchor_rect(area),
         (!pulls_down).then_some(current_entry),
         move |id| {
-            if let Some(select) = id.parse::<usize>().ok().and_then(|i| selects.get(i)) {
+            if let Some(Some(select)) = id.parse::<usize>().ok().and_then(|i| selects.get(i)) {
                 select.call(());
             }
         },

@@ -368,12 +368,11 @@ impl Component for Slider {
         } else {
             (length, knob_thickness)
         };
-        // AppKit fills no part of a track with tick marks, as Finder's View Options sliders.
         let band = rect()
             .width(Size::px(band_width))
             .height(Size::px(band_height))
             .children(ticks)
-            .child(track_rect.maybe_child((marks == 0).then_some(fill_rect)))
+            .child(track_rect.child(fill_rect))
             .child(knob_rect);
         let band = match self.value_labels.clone() {
             (None, None) => band,

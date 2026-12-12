@@ -466,7 +466,7 @@ Each takes in `new` the `State` of the chosen index and writes it when the user 
 |---|---|---|
 | `RadioGroup` | `choices` | `RadioGroup::new(label, State<usize>)`, `.option(text)`, `.disabled(bool)`, `.tint(Tint)`, `.style(\|s\| ..)` |
 | `SegmentedControl` | `controls` | `SegmentedControl::new(label, State<usize>)`, `.segment(text)`, `.segment_image(symbol, label)`, `.disabled(bool)`, `.style(\|s\| ..)` |
-| `PopUpButton` | `popup_button` | `PopUpButton::new(label, State<usize>)`, `.pulls_down(bool)` (the first item is the title and the chevron points down; the chosen item is still written to the `State`; for actions use [`MenuButton`](#menu-buttons)), `.item(text)`, `.icon_item(text, MenuIcon)`, `.section_header(title)` (a separator and a title before the next item), `.separator()` (a line before the next item), `.disabled(bool)`, `.style(\|s\| ..)` |
+| `PopUpButton` | `popup_button` | `PopUpButton::new(label, State<usize>)`, `.pulls_down(bool)` (the first item is the title and the chevron points down; the chosen item is still written to the `State`; for actions use [`MenuButton`](#menu-buttons)), `.item(text)`, `.icon_item(text, MenuIcon)`, `.disabled_item(text)` (dimmed, cannot be chosen), `.section_header(title)` (a separator and a title before the next item), `.separator()` (a line before the next item), `.disabled(bool)`, `.style(\|s\| ..)` |
 | `ColorWell` | `choices` | `ColorWell::new(label, swatches, State<Option<usize>>)` (`None`: no swatch chosen), `.multicolor(name)`, `.disabled(bool)`, `.style(\|s\| ..)` |
 | `ChoiceCards` | `choices` | `ChoiceCards::new(label, State<usize>)`, `.option(caption, preview)`, `.disabled(bool)`, `.style(\|s\| ..)` |
 | `IconPicker` | `choices` | `IconPicker::new(label, State<Option<usize>>)` (`None`: no image chosen), `.group(title, [(name, Image)])`, `.disabled(bool)`, `.style(\|s\| ..)` |
@@ -554,8 +554,9 @@ RadioGroup::new("Size", size).option("Small").option("Large")
   and stays where you drop it. `.number_of_tick_marks(n)` spreads `n` ticks evenly and
   `.labels(&[..])` puts captions under the track (literals, `tr!` results or `String`s; the
   slider copies them); neither snaps the knob, as `NSSlider` with
-  `allowsTickMarkValuesOnly` off. A track with tick marks has no fill, as AppKit
-  draws it. `.minimum_value_label(image)` and `.maximum_value_label(image)`
+  `allowsTickMarkValuesOnly` off. A track with tick marks takes its fill too; in a
+  panel that never takes the keyboard, such as Finder's View Options, the fill is grey: give it
+  `Role::AccentInactive`. `.minimum_value_label(image)` and `.maximum_value_label(image)`
   put an image at each end of the track, `label_gap` from it, as SwiftUI's
   `minimumValueLabel` and Finder's small and large icon beside its size slider. ← ↓ and → ↑ move 5% of the range (`SLIDER_KEY_STEP`).
 - `Slider::stepped` is for a choice among a few options. Its value is the step, from 0 to

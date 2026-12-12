@@ -509,7 +509,7 @@ AI agent ([`.claude/skills/barrierkit-app/SKILL.md`](../../.claude/skills/barrie
 
 | BarrierKit | Kind | SwiftUI | AppKit | UIKit | What it is | Chapter |
 |---|---|---|---|---|---|---|
-| `symbol::Symbol` | enum | ≈ `Image(systemName:)` names | ≈ `NSImage(systemSymbolName:accessibilityDescription:)` names | ≈ `UIImage` | Name of a built-in line icon; 171 variants, listed with their Apple names in [Symbol variants](#symbol-variants) | [4](04-appearance-and-tokens.md#symbols) |
+| `symbol::Symbol` | enum | ≈ `Image(systemName:)` names | ≈ `NSImage(systemSymbolName:accessibilityDescription:)` names | ≈ `UIImage` | Name of a built-in line icon; 183 variants, listed with their Apple names in [Symbol variants](#symbol-variants) | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::Symbol::name`, `symbol::Symbol::from_name` | method | — | — | — | The variant's name and back, from the one list that declares the enum; Linux's menu bar sends it as `x-bk-symbol` | [13](13-app.md#menu-bar-menu) |
 | `symbol::SymbolWeight` | enum | `Font.Weight` | `NSFont.Weight` | `UIFont.Weight` | The nine weights of a symbol: `UltraLight` to `Black`; `Regular` by default. Named after UIKit's `UIImage.SymbolWeight`: Freya's `FontWeight` is a number the prelude must not shadow; named `FontWeight` on 2026-11-21 only | [4](04-appearance-and-tokens.md#symbols) |
 | `symbol::ImageScale` | enum | `Image.Scale` | `NSImage.SymbolScale` | `UIImage.SymbolScale` | `Small`, `Medium` (default) or `Large`: the size of a symbol next to its text | [4](04-appearance-and-tokens.md#symbols) |
@@ -575,6 +575,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `Forward` | `forward.fill` | before 2026-11-20; redrawn 2026-11-22 |
 | `ListBullet` | `list.bullet` | before 2026-11-20; redrawn 2026-11-27 |
 | `SquareGrid` | `square.grid.2x2` | before 2026-11-20; redrawn 2026-11-27 |
+| `SquareGrid3x3` | `square.grid.3x3` | 2026-12-12 |
 | `SquareGrid3x1BelowLineGrid1x2` | `square.grid.3x1.below.line.grid.1x2` | 2026-11-27 |
 | `SlidersVertical` | `slider.vertical.3` | before 2026-11-20; redrawn 2026-11-22 |
 | `SidebarLeft` | `sidebar.left` | before 2026-11-20; redrawn 2026-11-22 |
@@ -594,6 +595,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `StarFill` | `star.fill` | before 2026-11-20 |
 | `Folder` | `folder` | before 2026-11-20; redrawn 2026-11-22 |
 | `Document` | `doc` | before 2026-11-20; redrawn 2026-11-22 |
+| `DocumentFill` | `doc.fill` | 2026-12-12 |
 | `ChevronDoubleRight` | `chevron.forward.2` | before 2026-11-20; redrawn 2026-11-22 |
 | `Accessibility` | `accessibility` | before 2026-11-20 |
 | `Display` | `display` | before 2026-11-20; redrawn 2026-11-22 |
@@ -1123,6 +1125,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `controls::SegmentedControl` | struct | `PickerStyle.segmented` | `NSSegmentedControl` | `UISegmentedControl` | Segments filling the width; one is chosen | [5](05-controls.md#choices) |
 | `popup_button::PopUpButton` | struct | `PickerStyle.menu` | `NSPopUpButton` | ≈ `UIButton.changesSelectionAsPrimaryAction` | Shows the chosen item; opens the list as a menu | [5](05-controls.md#choices) |
 | `popup_button::PopUpButton::section_header` | method | `Section(_:)` in a `Picker` | `NSMenuItem.sectionHeader(title:)` | `UIMenu.Options.displayInline` | Titles the items that follow, after a separator | [5](05-controls.md#choices) |
+| `popup_button::PopUpButton::disabled_item` | method | `.disabled(true)` on an item of a `Picker` | `NSMenuItem.isEnabled` | `UIMenuElement.Attributes.disabled` | An item drawn dimmed that cannot be chosen | [5](05-controls.md#choices) |
 | `popup_button::PopUpButton::separator` | method | `Divider()` in a `Picker` | `NSMenuItem.separator()` | `UIMenu.Options.displayInline` | A line before the items that follow | [5](05-controls.md#choices) |
 | `choices::ColorWell` | struct | `≈ PickerStyle.palette` | — | `UIColorWell` | Row of preset color swatches; edits the chosen index, the `State<Option<usize>>` of `new` | [5](05-controls.md#choices) |
 | `choices::ColorWell::accents` | fn | — | ≈ the accent picker of System Settings | — | A `ColorWell` of `ACCENT_SWATCHES` that draws each swatch in the `control` of the current appearance | [5](05-controls.md#choices) |
