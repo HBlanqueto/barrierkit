@@ -573,6 +573,14 @@ DOCK_LABEL_ARROW_FILLET f32 components.shell.dock.label-arrow-fillet
 DOCK_MENU_ARROW_TIP_RADIUS f32 components.shell.dock.menu-arrow-tip-radius
 DOCK_MENU_ARROW_FILLET f32 components.shell.dock.menu-arrow-fillet
 DOCK_REDUCED_MIX_DARK [f32;3] components.shell.dock.reduced-mix-dark
+DOCK_REDUCED_MIX_LIGHT [f32;3] components.shell.dock.reduced-mix-light
+DOCK_REDUCED_OUTLINE_DARK Rgba components.shell.dock.reduced-outline-dark
+DOCK_REDUCED_OUTLINE_LIGHT Rgba components.shell.dock.reduced-outline-light
+DOCK_REDUCED_RIM_DARK [f32;3] components.shell.dock.reduced-rim-dark
+DOCK_REDUCED_RIM_LIGHT [f32;3] components.shell.dock.reduced-rim-light
+DOCK_REDUCED_RIM_GLOW_DEPTH f32 components.shell.dock.reduced-rim-glow-depth
+DOCK_REDUCED_SEPARATOR_DARK f32 components.shell.dock.reduced-separator-dark
+DOCK_REDUCED_SEPARATOR_LIGHT f32 components.shell.dock.reduced-separator-light
 SETTINGS SettingsMetrics components.settings account_name_font=account.name
     account_detail_font=account.detail card_caption_font=card.caption
 HAIRLINE f32 components.hairline

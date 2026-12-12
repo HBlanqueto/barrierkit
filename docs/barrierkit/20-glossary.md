@@ -1058,6 +1058,7 @@ Each `Symbol` with its SwiftUI name (`Image(systemName:)`) and the AppKit name o
 | `ctdesign::MENUBAR_ITEM_PADDING_X` | constant | — | — | — | The space on each side of a menu-bar title | [4](04-appearance-and-tokens.md#shell) |
 | `ctdesign::MENUBAR_MENU_GAP` | constant | — | — | — | The space between the menu bar and a menu it opens | [4](04-appearance-and-tokens.md#shell) |
 | `ctdesign::DOCK_LABEL_RADIUS`, `DOCK_LABEL_ARROW_*`, `DOCK_MENU_ARROW_TIP_RADIUS`, `DOCK_MENU_ARROW_FILLET` | constant | — | — | — | The label and menu shapes of the Dock the kit draws | [4](04-appearance-and-tokens.md#shell) |
+| `ctdesign::DOCK_REDUCED_MIX_*`, `DOCK_REDUCED_OUTLINE_*`, `DOCK_REDUCED_RIM_*`, `DOCK_REDUCED_SEPARATOR_*` | constant | — | — | — | Fill, outline, rim and separator of the Dock under Reduce Transparency, for the compositor | [4](04-appearance-and-tokens.md#shell) |
 
 ## Buttons
 

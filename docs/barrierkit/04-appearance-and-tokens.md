@@ -1015,7 +1015,7 @@ A color, size or duration never goes into `bk`. It goes into Tengen:
 | `FocusPair` | A color for the focused window and one for the unfocused. |
 | `PanelLine` | Inner line of a focused panel, menu or dialog: `sides`, `edges` (top and bottom) and the `glow` under the edges. |
 | `TrafficLooks` | The traffic lights of a scheme: `close`, `minimize`, `zoom`, `inactive` (`TrafficLook`: `base`, `fill`, `ring`, `glyph`), the `halo` (`TrafficHalo`: `color`, `blur`, `dy`) and the `backdrop` that a pressed light brightens against. `TRAFFIC_LIGHTS_*` and `TRAFFIC_LIGHTS_CONTRAST_*`. |
-| `ShellPalette` | Menu bar and Dock: `bar`, `full_screen_bar`, `dock`, `text`, `full_screen_text`, `tile`, `tile_active`, `tile_text_active`. Its `_OPAQUE` twin is what macOS 27.2.1 shows under Reduce Transparency: a solid menu bar (`#dadada` light, `#202020` dark), in dark a Dock the shell leaves clear, which the compositor fills with `DOCK_REDUCED_MIX_DARK`, and a white veil at 53 % in light; dark tint borrows the dark values, not measured. Over a full screen window the menu bar is black with white text in light and dark alike. |
+| `ShellPalette` | Menu bar and Dock: `bar`, `full_screen_bar`, `dock`, `text`, `full_screen_text`, `tile`, `tile_active`, `tile_text_active`. Its `_OPAQUE` twin is what macOS 27.2.1 shows under Reduce Transparency: a solid menu bar (`#dadada` light, `#202020` dark), a Dock the shell leaves clear, which the compositor fills from its blurred backdrop with `DOCK_REDUCED_MIX_DARK` or `DOCK_REDUCED_MIX_LIGHT`; dark tint borrows the dark values, not measured. Over a full screen window the menu bar is black with white text in light and dark alike. |
 | `MenuPalette` | Colors and metrics of a menu: background, padding, item size, inks, inks over glass, hover, separator, check mark, header and search field. |
 | `SidebarPalette` | Sidebar inks: item, icon, selection, inactive selection, section, section chevron, count, line. |
 | `ToolgroupPalette` | Toolbar group: `separator`, `rim`. |
@@ -1343,7 +1343,10 @@ shell's own tokens are not part of the kit.
 | `DOCK_LABEL_RADIUS` | The corner of the name label over a Dock icon |
 | `DOCK_LABEL_ARROW_WIDTH`, `DOCK_LABEL_ARROW_HEIGHT`, `DOCK_LABEL_ARROW_TIP_RADIUS`, `DOCK_LABEL_ARROW_FILLET` | The arrow of that label, a popover with the `Label` shape |
 | `DOCK_MENU_ARROW_TIP_RADIUS`, `DOCK_MENU_ARROW_FILLET` | The arrow of an icon's menu: tip and fillet of the `Menu` shape |
-| `DOCK_REDUCED_MIX_DARK` | The dark Dock under Reduce Transparency, drawn by the compositor over its blurred backdrop: per channel `out = [0] c + [1] (R + G + B) + [2]`, fitted on macOS 27.2.1 (`#0a`, `#05`, `#02` over black, gray and white) |
+| `DOCK_REDUCED_MIX_DARK`, `DOCK_REDUCED_MIX_LIGHT` | The Dock fill under Reduce Transparency, drawn by the compositor over its blurred backdrop in sRGB: per channel `out = [0] c + [1] luma + [2]`, with the Rec. 709 luma of the backdrop. Fitted on macOS 27.2.1 over red, green, striped and gradient wallpapers ([Reduce Transparency](../research/reduce-transparency.md)) |
+| `DOCK_REDUCED_OUTLINE_DARK`, `DOCK_REDUCED_OUTLINE_LIGHT` | The 1 pt line round the top and sides of that Dock, over the wallpaper itself, outside the wash |
+| `DOCK_REDUCED_RIM_DARK`, `DOCK_REDUCED_RIM_LIGHT` | Its inner rim, added to the washed fill: `[0]` on the first row inside the top, `[1]` on the last row inside the bottom, `[2]` on the next row in from each, fading to 0 over `DOCK_REDUCED_RIM_GLOW_DEPTH` pt. macOS draws them additively, so a colour over the fill cannot match them |
+| `DOCK_REDUCED_SEPARATOR_DARK`, `DOCK_REDUCED_SEPARATOR_LIGHT` | The 1 pt separator before the Trash, added to the washed fill (negative in light), so the wallpaper's hue stays in it |
 
 ## Helpers
 
