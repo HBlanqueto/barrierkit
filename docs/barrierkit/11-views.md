@@ -704,7 +704,9 @@ name of an item while it is being edited, drawn by `.editing` of
 Return runs `on_commit`, Escape runs `on_cancel`, and losing the focus (a
 click elsewhere) runs `on_commit`, as Finder's rename field. The `selection`
 characters start selected; without it, the whole name. The view ignores its
-own keys while a name is edited.
+own keys while a name is edited. `.text_input_suggestions(names)` lists
+`names` in a drop-down under the field, as macOS 27's Suggest File Names; a
+choice puts the name in the field, which keeps the keyboard and stays open.
 
 ### `select`
 

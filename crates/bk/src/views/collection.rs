@@ -21,6 +21,7 @@ use crate::drag::{DragPayload, DragPicture, DragTile, StartDrag};
 use crate::elements::{Overrides, forward_overrides};
 use crate::interaction::{Interaction, track_modifiers, use_held_modifiers, use_interaction};
 use crate::menu::{MenuItem, measure_face, truncate_middle};
+use crate::patterns::search_popover::{Entry, SearchResults, use_search_popover};
 use crate::platform::{KitSender, OwnedTimers, Timer, use_owned_timers, window_activated};
 use crate::scroll::{ScrollController, ScrollView, use_scroll_controller};
 use crate::style::text;
@@ -216,6 +217,7 @@ pub struct FieldEditor {
     selection: Range<usize>,
     on_commit: Callback<(), ()>,
     on_cancel: Callback<(), ()>,
+    suggestions: Vec<String>,
 }
 
 impl FieldEditor {
@@ -230,11 +232,19 @@ impl FieldEditor {
             selection,
             on_commit: on_commit.into(),
             on_cancel: on_cancel.into(),
+            suggestions: Vec::new(),
         }
     }
 
     pub fn selection(mut self, characters: Range<usize>) -> Self {
         self.selection = characters;
+        self
+    }
+
+    /// macOS 27's Suggest File Names: a drop-down under the field lists `names`, and choosing one puts it in the field,
+    /// still being edited; the field keeps the keyboard.
+    pub fn text_input_suggestions(mut self, names: Vec<String>) -> Self {
+        self.suggestions = names;
         self
     }
 
@@ -289,7 +299,70 @@ impl FieldEditor {
                     }
                 }),
             )
+            .maybe_child((!self.suggestions.is_empty()).then(|| NameSuggestions {
+                names: self.suggestions.clone(),
+                value: self.value,
+            }))
             .into_element()
+    }
+}
+
+// The field's drop-down of suggested names: a line under the text anchors the search pop-over, which takes no grab.
+// shortcut: rows are chosen with the pointer only; route ↑, ↓ and Return from the field if the keyboard is wanted.
+#[derive(PartialEq)]
+struct NameSuggestions {
+    names: Vec<String>,
+    value: State<String>,
+}
+
+impl Component for NameSuggestions {
+    fn render(&self) -> impl IntoElement {
+        let mut anchor = use_state(Frame::default);
+        let dismissed = use_state(|| false);
+        let entries = self
+            .names
+            .iter()
+            .map(|name| {
+                let (name, mut value, mut dismissed) = (name.clone(), self.value, dismissed);
+                Entry::Result {
+                    tile: None,
+                    title: name.clone().into(),
+                    subtitle: None,
+                    on_select: Callback::new(move |()| {
+                        value.set(name.clone());
+                        dismissed.set(true);
+                    }),
+                }
+            })
+            .collect();
+        // The drop-down is as wide as the field or its longest name, whichever is wider.
+        let style: crate::styles::SettingsWindowStyle =
+            crate::styles::resolve(&crate::styles::Theme::tengen());
+        let widest = self
+            .names
+            .iter()
+            .map(|name| crate::menu::measure_text(name, style.title_font.size as f32))
+            .fold(0.0, f32::max)
+            + 2.0 * (style.result_padding_x + style.popover_padding);
+        let mut field = *anchor.read();
+        field.size.width = field.size.width.max(widest.ceil());
+        use_search_popover(
+            (!*dismissed.read()).then_some(SearchResults {
+                entries,
+                accent_highlight: false,
+                active: None,
+            }),
+            field,
+            &crate::styles::Theme::tengen(),
+            move || {
+                let mut dismissed = dismissed;
+                dismissed.set(true);
+            },
+        );
+        rect()
+            .width(Size::fill())
+            .height(Size::px(0.0))
+            .on_sized(move |event: Event<SizedEventData>| anchor.set_if_modified(event.area))
     }
 }
 
