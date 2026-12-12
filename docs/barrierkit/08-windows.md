@@ -94,6 +94,7 @@ method changes one field (the fields are also public).
 | `.tabbing_identifier(id)` | `None` | Windows with the same id can be tabs of one window ([Tabs](#tabs)); a window without one never becomes a tab |
 | `.hud(bool)` | `false` | The HUD panel look ([Utility windows](#utility-windows)) |
 | `.panel(PanelBehavior)` | `None` (a utility window: `PanelBehavior::UTILITY`) | Makes a scene's window a panel that floats and need not take the keyboard ([Utility windows](#utility-windows)) |
+| `.level(WindowLevel)` | `Normal` | `DesktopIcon` makes an `Application` scene the desktop, as AppKit's `.desktopIcon` level, Finder's desktop: over the wallpaper, under every window, with no frame, bar or background. It opens once the app runs and is no main window: New Window, Activate and the Window menu skip it, yet it keeps a service (`--gapplication-service`) from idling out. On Linux it is a `zwlr_layer_shell_v1` surface per output (layer Bottom, namespace `desktop`, all four edges, keyboard on demand) that opens and closes with its output, takes popups, drags and drops, and exports the menu bar; without layer shell it does not open. On macOS it is one borderless window over the main display |
 | `.theme(Theme)` | `Theme::tengen()` | The [`Theme`](../../.claude/skills/barrierkit-app/styles.md#levels) of every control of the window, its title bar and full-screen band included. `Application::theme` sets it |
 | `scene` (field) | `None` | The scene id that names the saved size. `Application` sets it for every scene but `MAIN_WINDOW` |
 

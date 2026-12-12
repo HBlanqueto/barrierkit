@@ -5,7 +5,8 @@ use std::borrow::Cow;
 use crate::app::commands::Commands;
 use crate::app::windows::{MAIN_WINDOW, Scene, Scenes, WindowGroup};
 use crate::platform::{
-    RunError, WindowOptions, app_name, open_utility_window, run_application, run_service,
+    RunError, WindowFactory, WindowOptions, app_name, open_utility_window, run_application,
+    run_service,
 };
 use crate::styles::Theme;
 
@@ -92,16 +93,20 @@ impl Application {
         let stays_open = !self.terminates_after_last_window_closed;
         let items = self.windowless_menu_items.clone();
         let (scenes, launch) = self.launch()?;
+        let desktop = scenes.desktop().map(|index| {
+            let scenes = scenes.clone();
+            Box::new(move || scenes.window(index, None)) as WindowFactory
+        });
         let window = move || scenes.window(launch, None);
         match crate::app::service_requests() {
-            Some(requests) => run_service(&id, window, requests, stays_open, items),
+            Some(requests) => run_service(&id, window, desktop, requests, stays_open, items),
             None => match crate::app::primary_requests().filter(|_| stays_open) {
                 // A start by hand opens its first window as an activation would.
                 Some(requests) => {
                     crate::app::present(&requests, None);
-                    run_service(&id, window, requests, true, items)
+                    run_service(&id, window, desktop, requests, true, items)
                 }
-                None => run_application(&id, window),
+                None => run_application(&id, window, desktop),
             },
         }
     }

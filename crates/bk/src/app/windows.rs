@@ -18,7 +18,9 @@ use crate::document::first_edited;
 use crate::i18n::text;
 use crate::main_menu::{MenuHandle, use_menu_enabled, use_menu_label};
 use crate::patterns::about::AboutView;
-use crate::platform::{WindowControls, WindowOptions, WindowResizability, WindowStyle};
+use crate::platform::{
+    WindowControls, WindowLevel, WindowOptions, WindowResizability, WindowStyle,
+};
 use crate::titlebar::{Titlebar, use_window_drag};
 use crate::traffic::TrafficLights;
 
@@ -32,6 +34,7 @@ enum Kind {
     Window,
     Settings,
     About,
+    Desktop,
 }
 
 #[derive(Clone, Copy)]
@@ -198,9 +201,17 @@ pub(crate) struct Scenes(Rc<Inner>);
 impl Scenes {
     pub(crate) fn new(
         app: String,
-        scenes: Vec<Scene>,
+        mut scenes: Vec<Scene>,
         commands: Commands,
     ) -> (Self, Option<usize>) {
+        // A desktop scene is no window: it neither launches, nor lists in the Window menu, nor opens from New Window.
+        for scene in scenes
+            .iter_mut()
+            .filter(|scene| scene.options.level == WindowLevel::DesktopIcon)
+        {
+            scene.kind = Kind::Desktop;
+            scene.options.window_style = WindowStyle::Borderless;
+        }
         let launch = scenes
             .iter()
             .position(|scene| matches!(scene.kind, Kind::Group | Kind::Window));
@@ -229,6 +240,13 @@ impl Scenes {
         let scenes = self.clone();
         let root = AppComponent::from(move || scene_root(&scenes, index, value.clone()));
         (options, root)
+    }
+
+    pub(crate) fn desktop(&self) -> Option<usize> {
+        self.0
+            .scenes
+            .iter()
+            .position(|scene| scene.kind == Kind::Desktop)
     }
 
     fn layout(&self, open: &[Open], active: Option<u32>, zoom: bool) -> Layout {
@@ -482,7 +500,7 @@ fn scene_root(scenes: &Scenes, index: usize, value: Option<Rc<dyn Any>>) -> Elem
         Kind::Settings if scene.options.window_resizability == WindowResizability::ContentSize => {
             fitted(&scene.options, 0.0, content)
         }
-        Kind::Settings => content.into_element(),
+        Kind::Settings | Kind::Desktop => content.into_element(),
         Kind::Group | Kind::Window | Kind::About => window_root(&scene.options, content),
     }
 }

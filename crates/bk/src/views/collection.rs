@@ -1942,6 +1942,9 @@ impl Component for Tile {
                         ))
                         .corner_radius(label_radius)
                         .painted(&paints, label_background)
+                        .map(style.label_shadow.filter(|_| !selected), |name, shadow| {
+                            name.text_shadow(shadow)
+                        })
                         .on_mouse_down(pressed(self.on_down.clone(), true))
                         .children(
                             lines

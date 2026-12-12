@@ -2,7 +2,7 @@ use ctdesign::{CALLOUT, COLLECTION, FOOTNOTE, Font, HAIRLINE, HEADLINE, Rgba, TI
 
 use crate::style::Palette;
 use crate::styles::button::rounded;
-use crate::styles::{ControlStyle, Edge, Role, Shape, ShapeStyle, StateValue};
+use crate::styles::{ControlStyle, Edge, Role, ShadowStyle, Shape, ShapeStyle, StateValue};
 
 #[derive(Clone, Debug)]
 pub struct CollectionViewStyle {
@@ -49,6 +49,8 @@ pub struct CollectionViewStyle {
     /// Tengen: `Role(Label)`, `Role(OnSelectedContent)` while the view has focus in the active
     /// window.
     pub selected_label: StateValue<ShapeStyle>,
+    /// Tengen: `None`; the shadow under an unselected name, as Finder's desktop draws its white names.
+    pub label_shadow: Option<ShadowStyle>,
     /// Tengen: `Color` of the label color at `COLLECTION.selection`, the rubber band's fill.
     pub band_background: ShapeStyle,
     /// Tengen: `Some((Role(SecondaryLabel), HAIRLINE))`, the rubber band's edge.
@@ -97,6 +99,7 @@ impl ControlStyle for CollectionViewStyle {
             label: StateValue::new(ShapeStyle::Role(Role::Label)),
             selected_label: StateValue::new(ShapeStyle::Role(Role::Label))
                 .focused(ShapeStyle::Role(Role::OnSelectedContent)),
+            label_shadow: None,
             band_background: shaded,
             band_border: Some((ShapeStyle::Role(Role::SecondaryLabel), HAIRLINE)),
             font: CALLOUT,

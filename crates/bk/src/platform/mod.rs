@@ -68,11 +68,11 @@ pub(crate) struct EditShortcut {
     pub(crate) key: String,
 }
 pub use window::{
-    DecorationResponse, PanelBehavior, WindowControls, WindowEdge, WindowOptions,
+    DecorationResponse, PanelBehavior, WindowControls, WindowEdge, WindowLevel, WindowOptions,
     WindowResizability, WindowStatus, WindowStyle, WindowToolbarFullScreenVisibility, run_window,
 };
 pub(crate) use window::{
-    app_name, open_utility_window, run_application, run_service, window_activated,
+    WindowFactory, app_name, open_utility_window, run_application, run_service, window_activated,
 };
 pub(crate) use window_style::Knob;
 pub use window_style::{Bar, PopoverShape};

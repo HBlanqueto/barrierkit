@@ -1,6 +1,5 @@
 use std::{fmt::Debug, rc::Rc};
 
-#[cfg(feature = "shell")]
 use sctk::reexports::protocols::xdg::shell::client::xdg_popup::XdgPopup;
 
 use freya_core::{integration::PlatformEvent, prelude::Color};
@@ -20,10 +19,13 @@ use sctk::{
         },
         protocols::wp::viewporter::client::{wp_viewport::WpViewport, wp_viewporter::WpViewporter},
     },
-    shell::xdg::{
-        XdgSurface,
-        popup::Popup,
-        window::{Window, WindowConfigure},
+    shell::{
+        wlr_layer::LayerSurface,
+        xdg::{
+            XdgSurface,
+            popup::Popup,
+            window::{Window, WindowConfigure},
+        },
     },
 };
 use torin::prelude::CursorPoint;
@@ -135,17 +137,26 @@ pub enum SurfaceRole {
     Extension(Box<dyn ExtensionRole>),
     Window(Window),
     Popup(Popup),
+    Desktop(LayerSurface),
+}
+
+impl SurfaceRole {
+    // xdg_popup: a popup of a layer surface gets its parent from zwlr_layer_surface_v1.get_popup.
+    pub(crate) fn parent_popup(&self, popup: &XdgPopup) -> bool {
+        match self {
+            #[cfg(feature = "shell")]
+            SurfaceRole::Extension(role) => role.parent_popup(popup),
+            SurfaceRole::Desktop(layer) => {
+                layer.get_popup(popup);
+                true
+            }
+            _ => false,
+        }
+    }
 }
 
 #[cfg(feature = "shell")]
 impl SurfaceRole {
-    pub(crate) fn parent_popup(&self, popup: &XdgPopup) -> bool {
-        match self {
-            SurfaceRole::Extension(role) => role.parent_popup(popup),
-            _ => false,
-        }
-    }
-
     pub fn as_extension_role<T: 'static>(&self) -> Option<&T> {
         match self {
             SurfaceRole::Extension(role) => role.as_any().downcast_ref::<T>(),

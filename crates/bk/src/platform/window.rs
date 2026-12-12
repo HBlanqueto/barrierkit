@@ -44,6 +44,14 @@ pub enum WindowResizability {
     ContentSize,
 }
 
+/// AppKit's `NSWindow.Level`: `DesktopIcon` puts a scene over the wallpaper and under every window, as Finder's desktop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WindowLevel {
+    #[default]
+    Normal,
+    DesktopIcon,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WindowStyle {
     #[default]
@@ -103,6 +111,7 @@ pub struct WindowOptions {
     pub window_resizability: WindowResizability,
     pub tabbing_identifier: Option<&'static str>,
     pub standard_window_buttons_hidden: bool,
+    pub level: WindowLevel,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,6 +157,7 @@ impl WindowOptions {
             window_resizability: WindowResizability::Automatic,
             tabbing_identifier: None,
             standard_window_buttons_hidden: false,
+            level: WindowLevel::Normal,
         }
     }
 
@@ -163,6 +173,11 @@ impl WindowOptions {
 
     pub fn window_resizability(mut self, resizability: WindowResizability) -> Self {
         self.window_resizability = resizability;
+        self
+    }
+
+    pub fn level(mut self, level: WindowLevel) -> Self {
+        self.level = level;
         self
     }
 
@@ -647,23 +662,33 @@ pub fn run_window(app: impl Into<AppComponent>, options: WindowOptions) -> Resul
     super::sys::run_window(app.into(), options)
 }
 
+pub(crate) type WindowFactory = Box<dyn Fn() -> (WindowOptions, AppComponent)>;
+
 pub(crate) fn run_application(
     app_id: &str,
     window: impl Fn() -> (WindowOptions, AppComponent) + 'static,
+    desktop: Option<WindowFactory>,
 ) -> Result<(), RunError> {
     crate::app::record_app_id(app_id);
-    super::sys::run_application(Box::new(window))
+    super::sys::run_application(Box::new(window), desktop)
 }
 
 pub(crate) fn run_service(
     app_id: &str,
     window: impl Fn() -> (WindowOptions, AppComponent) + 'static,
+    desktop: Option<WindowFactory>,
     requests: Arc<Mutex<Requests>>,
     stays_open: bool,
     windowless_items: Vec<String>,
 ) -> Result<(), RunError> {
     crate::app::record_app_id(app_id);
-    super::sys::run_service(Box::new(window), requests, stays_open, windowless_items)
+    super::sys::run_service(
+        Box::new(window),
+        desktop,
+        requests,
+        stays_open,
+        windowless_items,
+    )
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ use super::{
     vulkan::{GraphicsShared, IDLE_RESOURCE_RELEASE},
 };
 use crate::platform::{
-    EditShortcut, NATIVE_LIGHTS, ObjectId, RunError, Sent,
+    EditShortcut, NATIVE_LIGHTS, ObjectId, RunError, Sent, WindowFactory,
     linux::activation::TokenRequest,
     linux::seat::{RepeatState, cursor_shape_from_icon},
     main_menu_export::MainMenuAddress,
@@ -55,12 +55,13 @@ use sctk::{
         protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1,
     },
     registry::{ProvidesRegistryState, RegistryState},
+    registry_handlers,
     seat::{
         SeatState,
         keyboard::{Modifiers as SctkModifiers, RepeatInfo},
         pointer::cursor_shape::CursorShapeManager,
     },
-    shell::xdg::XdgShell,
+    shell::{wlr_layer::LayerShell, xdg::XdgShell},
     subcompositor::SubcompositorState,
 };
 use wayland_protocols::wp::fractional_scale::v1::client::wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1;
@@ -82,6 +83,8 @@ pub struct Runtime {
     pub(crate) subcompositor: Option<Rc<SubcompositorState>>,
     pub output: OutputState,
     pub(crate) xdg_shell: Option<XdgShell>,
+    pub(crate) layer_shell: Option<LayerShell>,
+    pub(crate) desktop: Option<WindowFactory>,
     pub surfaces: Vec<SurfaceWindow>,
     pub(crate) graphics: Rc<GraphicsShared>,
     // SAFETY: this pointer is the live wl_display of the connection that owns this Runtime;
@@ -531,6 +534,8 @@ impl Runtime {
             compositor,
             output: OutputState::new(&globals, &qh),
             xdg_shell: XdgShell::bind(&globals, &qh).ok(),
+            layer_shell: LayerShell::bind(&globals, &qh).ok(),
+            desktop: None,
             surfaces: Vec::new(),
             graphics: Rc::new(GraphicsShared::new(display_ptr)?),
             display: display_ptr,
@@ -723,17 +728,8 @@ impl ProvidesRegistryState for Runtime {
         &mut self.registry
     }
 
-    fn runtime_add_global(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: u32,
-        _: &str,
-        _: u32,
-    ) {
-    }
-
-    fn runtime_remove_global(&mut self, _: &Connection, _: &QueueHandle<Self>, _: u32, _: &str) {}
+    // An output plugged in or out after the start reaches `OutputHandler` only through the registry.
+    registry_handlers![OutputState];
 }
 
 impl OutputHandler for Runtime {
@@ -742,6 +738,7 @@ impl OutputHandler for Runtime {
     }
 
     fn new_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, output: wl_output::WlOutput) {
+        self.open_desktop(&output);
         if let Some(hooks) = self.extension_hooks() {
             (hooks.new_output)(self, qh, &output);
         }
@@ -761,11 +758,7 @@ impl OutputHandler for Runtime {
             .iter()
             .position(|surface| surface.output == gone)
         {
-            let owner = self.surfaces[index].surface.id();
-            self.close_popups_of(&owner);
-            if let Some(index) = self.surface_index_by_id(&owner) {
-                self.surfaces.remove(index);
-            }
+            self.close_surface(index);
         }
     }
 }

@@ -25,17 +25,17 @@ use objc2::{MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSApplicationActivationPolicy, NSAutoresizingMaskOptions, NSBackingStoreType,
-    NSColor, NSEvent, NSEventModifierFlags, NSEventType, NSLayoutAttribute, NSPanel,
+    NSColor, NSEvent, NSEventModifierFlags, NSEventType, NSLayoutAttribute, NSPanel, NSScreen,
     NSSplitViewController, NSSplitViewItemAccessoryViewController,
     NSTitlebarAccessoryViewController, NSTitlebarSeparatorStyle, NSToolbar, NSToolbarDisplayMode,
-    NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate,
+    NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowLevel,
     NSWindowOrderingMode, NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility,
     NSWindowToolbarStyle,
 };
 use objc2_core_foundation::{
     CFFileDescriptor, CFFileDescriptorContext, CFRunLoop, CGSize, kCFRunLoopCommonModes,
 };
-use objc2_core_graphics::{CGColorSpace, kCGColorSpaceSRGB};
+use objc2_core_graphics::{CGColorSpace, CGWindowLevelForKey, CGWindowLevelKey, kCGColorSpaceSRGB};
 use objc2_foundation::{
     NSEdgeInsets, NSLocale, NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSString,
 };
@@ -51,8 +51,8 @@ use super::clipboard::Clipboard;
 use super::popup::{PopupCommand, closing};
 use super::timer::{Wake, WakeQueue};
 use super::window::{
-    OpenUtility, PanelBehavior, WindowCommand, WindowControls, WindowOptions, WindowStyle,
-    below_bar,
+    OpenUtility, PanelBehavior, WindowCommand, WindowControls, WindowFactory, WindowLevel,
+    WindowOptions, WindowStyle, below_bar,
 };
 use super::window_style::{Bar as TitlebarBar, Edge, ScrollEdgeEffectStyle};
 use super::{EditShortcut, GlassPanels, PanelMaterial, RunError, Sent, calloop::ping::Ping};
@@ -170,8 +170,6 @@ pub(crate) use system::appearance;
 use blur::Pocket;
 use popups::PopupState;
 use view::{BarView, ChromeView, ContentView, Glass, HostScroll, Toplevel, WindowDelegate};
-
-type WindowFactory = Box<dyn Fn() -> (WindowOptions, AppComponent)>;
 
 thread_local! {
     static RUNTIME: RefCell<Option<Runtime>> = const { RefCell::new(None) };
@@ -1258,6 +1256,18 @@ impl Runtime {
             }
             None => window.center(),
         }
+        if options.level == WindowLevel::DesktopIcon {
+            window.setLevel(
+                CGWindowLevelForKey(CGWindowLevelKey::DesktopIconWindowLevelKey) as NSWindowLevel,
+            );
+            window.setCollectionBehavior(
+                NSWindowCollectionBehavior::Stationary
+                    | NSWindowCollectionBehavior::CanJoinAllSpaces,
+            );
+            if let Some(screen) = NSScreen::mainScreen(self.mtm) {
+                window.setFrame_display(screen.frame(), true);
+            }
+        }
 
         let controls = WindowControls::new(
             &options,
@@ -1320,7 +1330,7 @@ impl Runtime {
             controls: Some(controls),
             popup: None,
             ime_area: None,
-            main: !utility && panel.is_none(),
+            main: !utility && panel.is_none() && options.level == WindowLevel::Normal,
             needs_redraw: true,
         });
         if let Some(item) = &options.status_item {
@@ -2318,19 +2328,29 @@ fn serve_loop(event_loop: EventLoop<'static, ()>) -> Result<(), RunError> {
 // macOS has no D-Bus activation: Launch Services starts an app with its window.
 pub(super) fn run_service(
     window: WindowFactory,
+    desktop: Option<WindowFactory>,
     _requests: std::sync::Arc<std::sync::Mutex<crate::app::Requests>>,
     _stays_open: bool,
     _windowless_items: Vec<String>,
 ) -> Result<(), RunError> {
-    run_application(window)
+    run_application(window, desktop)
 }
 
 // An app of scenes stays open without windows, as a SwiftUI WindowGroup app on macOS; the Dock icon and New Window
 // open its first window again (13-app.md#quit).
-pub(super) fn run_application(window: WindowFactory) -> Result<(), RunError> {
-    let (options, app) = window();
+pub(super) fn run_application(
+    window: WindowFactory,
+    desktop: Option<WindowFactory>,
+) -> Result<(), RunError> {
+    let first = window();
     REOPEN.with(|slot| *slot.borrow_mut() = Some(window));
-    run_window(app, options)
+    run_windows(
+        desktop
+            .map(|desktop| desktop())
+            .into_iter()
+            .chain([first])
+            .collect(),
+    )
 }
 
 pub(super) fn stays_open() -> bool {
@@ -2355,10 +2375,17 @@ pub(super) fn reopen() -> bool {
 }
 
 pub(super) fn run_window(app: AppComponent, options: WindowOptions) -> Result<(), RunError> {
+    run_windows(vec![(options, app)])
+}
+
+fn run_windows(windows: Vec<(WindowOptions, AppComponent)>) -> Result<(), RunError> {
     let mtm = MainThreadMarker::new().ok_or(RunError::EventLoop("not on the main thread"))?;
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
-    menu::install(mtm, &application, &options.app_name);
+    let app_name = windows
+        .first()
+        .map(|(options, _)| options.app_name.as_str());
+    menu::install(mtm, &application, app_name.unwrap_or_default());
     delegate::install(mtm, &application);
 
     let event_loop: EventLoop<'static, ()> = EventLoop::try_new()
@@ -2392,7 +2419,11 @@ pub(super) fn run_window(app: AppComponent, options: WindowOptions) -> Result<()
     system::observe(&NSApplication::sharedApplication(mtm));
     serve_loop(event_loop)?;
 
-    with_runtime(|runtime| runtime.create_window(app, options, None, None));
+    with_runtime(|runtime| {
+        for (options, app) in windows {
+            runtime.create_window(app, options, None, None);
+        }
+    });
     ping.ping();
     application.activate();
     application.run();

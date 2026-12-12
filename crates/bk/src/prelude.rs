@@ -35,8 +35,8 @@ pub use crate::modifiers::{
     use_safe_area_insets,
 };
 pub use crate::platform::{
-    RunError, WindowOptions, WindowResizability, WindowStyle, WindowToolbarFullScreenVisibility,
-    run_window,
+    RunError, WindowLevel, WindowOptions, WindowResizability, WindowStyle,
+    WindowToolbarFullScreenVisibility, run_window,
 };
 pub use crate::popup_button::PopUpButton;
 pub use crate::progress::ProgressView;

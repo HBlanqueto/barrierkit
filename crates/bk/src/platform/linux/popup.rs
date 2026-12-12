@@ -224,14 +224,11 @@ impl Runtime {
             }
         };
 
-        #[cfg(feature = "shell")]
         let attached = parent_xdg_surface.is_some()
             || parent.is_none()
                 && self.surfaces[owner_index]
                     .role
                     .parent_popup(popup.xdg_popup());
-        #[cfg(not(feature = "shell"))]
-        let attached = parent_xdg_surface.is_some();
         // xdg_popup: a null parent must be set by another protocol before the first commit.
         if !attached {
             if let Some(dismissed) = &spec.on_dismissed {

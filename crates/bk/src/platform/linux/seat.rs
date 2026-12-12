@@ -345,7 +345,10 @@ impl PointerHandler for Runtime {
             }
             // xdg_popup's grab hands the client its own clicks; like AppKit, a click on the window closes its popups.
             if matches!(event.kind, PointerEventKind::Press { .. })
-                && matches!(self.surfaces[index].role, SurfaceRole::Window(_))
+                && matches!(
+                    self.surfaces[index].role,
+                    SurfaceRole::Window(_) | SurfaceRole::Desktop(_)
+                )
                 && self.dismiss_grabbed_popups_of(index)
             {
                 continue;
@@ -433,6 +436,7 @@ impl KeyboardHandler for Runtime {
         self.keyboard_focus = Some(surface.clone());
         if let Some(index) = self.surface_for(surface) {
             self.surfaces[index].app.set_focused(true);
+            self.surfaces[index].activate_desktop(true);
         }
     }
 
@@ -448,6 +452,7 @@ impl KeyboardHandler for Runtime {
             self.keyboard_focus = None;
             if let Some(index) = self.surface_for(surface) {
                 self.surfaces[index].app.set_focused(false);
+                self.surfaces[index].activate_desktop(false);
             }
         }
         stop_repeat(&mut self.repeat, &mut self.repeat_generation);

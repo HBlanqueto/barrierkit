@@ -22,7 +22,7 @@ use sctk::{
 
 use crate::app::Requests;
 use crate::platform::{
-    ObjectId, PanelBehavior, RunError,
+    ObjectId, PanelBehavior, RunError, WindowFactory,
     app::{AppInstance, InstanceRole},
     linux::{dbusmenu::server::AddressCallback, window_style::wire},
     runtime::{Connected, Runtime, WindowContext},
@@ -79,7 +79,8 @@ impl Runtime {
     pub(super) fn resize_edge(&self, index: usize, position: (f64, f64)) -> Option<WindowEdge> {
         let surface = &self.surfaces[index];
         let status = *surface.context.as_ref()?.controls.status.peek();
-        let resizable = status.decoration == DecorationResponse::Client
+        let resizable = matches!(surface.role, SurfaceRole::Window(_))
+            && status.decoration == DecorationResponse::Client
             && !status.maximized
             && !status.fullscreen
             && !status.fixed;
@@ -115,12 +116,21 @@ fn within(size: (u32, u32), min: Option<(u32, u32)>, max: Option<(u32, u32)>) ->
 }
 
 pub(crate) fn run_window(app: AppComponent, options: WindowOptions) -> Result<(), RunError> {
+    run(app, options, None)
+}
+
+fn run(
+    app: AppComponent,
+    options: WindowOptions,
+    desktop: Option<WindowFactory>,
+) -> Result<(), RunError> {
     let Connected {
         conn,
         event_queue,
         runtime: mut shell,
         ..
     } = Runtime::connect()?;
+    shell.set_desktop(desktop);
     shell
         .create_window(app, options, None)
         .ok_or(RunError::MissingGlobal("xdg_wm_base"))?;
@@ -132,7 +142,7 @@ pub(crate) fn run_window(app: AppComponent, options: WindowOptions) -> Result<()
 const SERVICE_IDLE: Duration = Duration::from_secs(10);
 
 pub(crate) struct Service {
-    window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
+    window: WindowFactory,
     requests: Arc<Mutex<Requests>>,
     // An app that stays open with no windows, as Finder: no idle expiry; Quit or SIGTERM ends it.
     stays_open: bool,
@@ -144,14 +154,16 @@ pub(crate) struct Service {
 
 // Without a menu bar to reach it, a Linux app ends with its last window (13-app.md#quit).
 pub(crate) fn run_application(
-    window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
+    window: WindowFactory,
+    desktop: Option<WindowFactory>,
 ) -> Result<(), RunError> {
     let (options, app) = window();
-    run_window(app, options)
+    run(app, options, desktop)
 }
 
 pub(crate) fn run_service(
-    window: Box<dyn Fn() -> (WindowOptions, AppComponent)>,
+    window: WindowFactory,
+    desktop: Option<WindowFactory>,
     requests: Arc<Mutex<Requests>>,
     stays_open: bool,
     windowless_items: Vec<String>,
@@ -162,6 +174,7 @@ pub(crate) fn run_service(
         runtime: mut shell,
         ..
     } = Runtime::connect()?;
+    shell.set_desktop(desktop);
     if let Ok(mut pending) = requests.lock() {
         pending.service = Some(shell.wake.ping.clone());
     }
@@ -211,6 +224,11 @@ fn main_window(surface: &SurfaceWindow) -> bool {
             .is_none_or(|context| context.parent.is_none())
 }
 
+// The desktop keeps a service from idling out as a main window does, but is none: Activate still opens a window.
+pub(super) fn keeps_running(surface: &SurfaceWindow) -> bool {
+    main_window(surface) || matches!(surface.role, SurfaceRole::Desktop(_))
+}
+
 impl Runtime {
     fn export_windowless_menu(&mut self, enabled: &[String]) {
         let wake = WakeHandle::from_ping(self.wake.ping.clone());
@@ -251,7 +269,7 @@ impl Runtime {
         }
     }
 
-    fn start_service_idle(&mut self) {
+    pub(super) fn start_service_idle(&mut self) {
         if let Some(service) = self.service.as_mut().filter(|service| !service.stays_open) {
             service.idle_since = Some(Instant::now());
             self.timers
@@ -264,11 +282,13 @@ impl Runtime {
     // Quit ends a service at once, as `g_application_quit` does, instead of waiting out the idle time.
     pub(crate) fn service_expired(&self) -> bool {
         self.service.as_ref().is_some_and(|service| {
-            service.requests.lock().is_ok_and(|pending| pending.quit)
-                || service
-                    .idle_since
-                    .is_some_and(|since| since.elapsed() >= SERVICE_IDLE)
-        }) && !self.surfaces.iter().any(main_window)
+            let quit = service.requests.lock().is_ok_and(|pending| pending.quit);
+            let idle = service
+                .idle_since
+                .is_some_and(|since| since.elapsed() >= SERVICE_IDLE);
+            quit && !self.surfaces.iter().any(main_window)
+                || idle && !self.surfaces.iter().any(keeps_running)
+        })
     }
 
     // A request a live `Instance::listen` took is gone by now; one left has no window to take it, unless the window
@@ -425,7 +445,7 @@ impl Runtime {
     }
 
     // What a window and each of its tabs own: the view, its controls, its menu and its resolved appearance.
-    fn tab_parts(
+    pub(super) fn tab_parts(
         &mut self,
         id: ObjectId,
         app: AppComponent,
@@ -886,6 +906,10 @@ impl Runtime {
         else {
             return;
         };
+        // The desktop closes only with its output, as Finder's has no Close.
+        if matches!(self.surfaces[index].role, SurfaceRole::Desktop(_)) {
+            return;
+        }
         if let Some(tab) = self.take_tab(index, &surface_id) {
             self.release_tab(tab, &surface_id);
             return;

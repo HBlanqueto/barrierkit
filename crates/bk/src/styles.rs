@@ -522,6 +522,17 @@ impl From<ShadowStyle> for Shadow {
     }
 }
 
+impl From<ShadowStyle> for TextShadow {
+    fn from(style: ShadowStyle) -> Self {
+        // Skia blurs text by a Gaussian sigma, half the blur radius a view's shadow takes.
+        TextShadow::new(
+            color(style.color),
+            (style.x, style.y),
+            f64::from(style.blur) / 2.0,
+        )
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Animation {
     None,
